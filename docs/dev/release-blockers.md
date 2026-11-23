@@ -19,7 +19,7 @@ Status: **interim classification for the maintainer; the consolidated readiness 
 | `p_holm`, gene `p_value`, `p_bh_lineage` families | Done (`c40487a`) |
 | aBSREL under realigned indels (every output fails FDR control) | Documented; the alignment confirmation (running) decides whether to propose an optional PRANK mode. *Blocker if aBSREL were to be stable* |
 | RELAX calibration | Confirmation failed (`fa90a79`): RELAX stays flagged, k descriptive. Docs must state that neither correction was confirmed. *Blocker if RELAX were to be stable* |
-| BUSTED-E | Not a remedy for non-homologous segments; forensics documented; mention in BUSTED docs that the error sink is capped at 1% of sites and targets residual errors |
+| BUSTED-E | **Closed for this release** (maintainer, 2026-11-23): pilot gates failed ([results](../validation/busted-e-pilot.md)), forensics final. BUSTED docs to state that BUSTED-E is experimental, targets residual misalignment, and did not protect against non-homologous segments in simulation; no default or setting changes |
 | Lineage summaries (`pooled_omega`) | Study L running; until it reports, docs keep the summaries descriptive and not for trait regressions. *Blocker if offered for trait models* |
 | F-all (all gene-by-branch) multiple testing | Stage 2 running; until then docs say no output controls it |
 | Supplied alignments: in frame is not homologous | Done (`e9537ad`) |

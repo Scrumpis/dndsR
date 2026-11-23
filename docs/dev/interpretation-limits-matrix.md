@@ -50,8 +50,8 @@ It is not a QC rule set. A diagnostic listed here does not mean a result is wron
 |---|---|
 | Question answered | BUSTED's question after an error-sink class (ω ≥ 100, at most 1% of sites by default) is allowed to absorb residual alignment error [L: Minus the Error, verified; V: HyPhy 2.5.103 `BUSTED.bf` lines 207-223]. |
 | Assumptions | Residual errors are rare and small; the heuristic sink can separate them from selection [L: the authors call the error component heuristic, missing many real errors and flagging some real variation, verified]. |
-| Known failure modes | A whole non-homologous foreground segment: 24-28% (5 taxa) and 32% (8 taxa) false positives, rising with segment length [V: stage 2B, busted-e pilot, [forensics](../validation/busted-e-forensics.md)]; power loss of 14-25 points on clean data [V: stage 2B]. |
-| Diagnostics [D] | Error-sink class weight and ω in the results (`fg_prop_1`, `fg_omega_1`). |
+| Known failure modes | A whole non-homologous foreground segment: 24-28% (5 taxa) and 32.3% (8 taxa) false positives, rising with segment length; in a 1,000-gene mixture, 55.6% false discoveries and 3.4% power against masked BUSTED's 0% and 13.8% [V: stage 2B; [pilot](../validation/busted-e-pilot.md), preregistered gates failed]. Mechanism (exploratory): the segment fits as moderate ω (about 8-12) in the ordinary class, which the error class (ω ≥ 100) cannot represent; raising its weight cap barely helps; dndsR reproduces HyPhy exactly [V: [forensics](../validation/busted-e-forensics.md)]. Power loss of 14-25 points on clean data [V: stage 2B]. Not tested: the residual misalignment BUSTED-E was designed for. |
+| Diagnostics [D] | Error-sink class weight and ω in the results (`fg_prop_1`, `fg_omega_1`); a zero error weight with a moderate ω > 1 class does not show the absence of alignment error. Flagged windows (`dissimilar_windows`) are the relevant diagnostic for segment corruption. |
 | Not justified | That BUSTED-E protects against misassembled, misannotated or non-homologous segments; any claim from BUSTED-E alone without the masking comparison. |
 
 ### aBSREL (`phylo_absrel`)
