@@ -55,7 +55,7 @@ ls "$out/unaligned" | sed 's/\.fasta$//' | xargs -P "$th" -I{} bash -c 'align_on
 tar -czf "$out/work.tar.gz" -C "$out" work && rm -rf "$out/work"
 # Reproducibility: both aligners again on the first 20 kept genes, compared byte for byte.
 mkdir -p "$out/A1rep" "$out/workrep" "$out/rep"
-ls "$out/unaligned" | sed 's/\.fasta$//' | head -20 > "$out/rep/genes.txt"
+ls "$out/unaligned" | sed 's/\.fasta$//' | awk 'NR <= 20' > "$out/rep/genes.txt"
 xargs -P "$th" -I{} bash -c 'align_one "$@"' _ {} "$out" "$AL" rep < "$out/rep/genes.txt"
 rm -rf "$out/workrep"
 mkdir -p "$out/rep/sim"; cp "$s"/{orthogroup_table.tsv,cds_table.tsv,species_tree.nwk,foreground.tsv} "$out/rep/sim/"

@@ -137,28 +137,28 @@ cost <- w(cost, "cost"); repro <- w(repro, "repro")
 
 # Criteria (alignment-confirmation.md)
 crit <- list(); add <- function(c, scope, ok, detail) crit[[length(crit) + 1L]] <<- data.frame(criterion = c, scope = scope, pass = ok, detail = detail)
-for (u in grep("^C-N", names(cost), value = TRUE)) {
+for (u in grep("^C-N", cost$unit, value = TRUE)) {
   d <- diffs[diffs$unit == u & diffs$arm == "A1", ]; s <- size[size$unit == u & size$arm == "A1", ]
   x <- d[d$measure == "p_raw false-positive rate", ]; y <- s[s$test == "p_raw per branch", ]
   add("1 branch Type I", u, x$hi < 0 && y$hi <= 0.075, sprintf("diff %.4f (%.4f to %.4f); A1 upper %.4f", x$diff, x$lo, x$hi, y$hi))
   x <- d[d$measure == "gene p_value false-positive rate", ]; y <- s[s$test == "gene p_value", ]
   add("2 gene Type I", u, x$hi < 0 && y$lo <= 0.05, sprintf("diff %.4f (%.4f to %.4f); A1 lower %.4f", x$diff, x$lo, x$hi, y$lo))
 }
-for (u in grep("^C-M", names(cost), value = TRUE)) for (o in c("gene p_adj", "p_bh_lineage, pooled over lineages")) {
+for (u in grep("^C-M", cost$unit, value = TRUE)) for (o in c("gene p_adj", "p_bh_lineage, pooled over lineages")) {
   f1 <- fdr[fdr$unit == u & fdr$arm == "A1" & fdr$output == o, ]; f0 <- fdr[fdr$unit == u & fdr$arm == "A0" & fdr$output == o, ]
   ok <- (is.na(f1$fdp_lo) || f1$fdp_lo <= 0.05) && (is.na(f1$fdp) || is.na(f0$fdp) || f1$fdp < f0$fdp)
   add("3 false discoveries", paste(u, o), ok, sprintf("A1 FDP %.3f (%.3f-%.3f), A0 %.3f", f1$fdp, f1$fdp_lo, f1$fdp_hi, f0$fdp))
 }
-for (u in grep("^C-S", names(cost), value = TRUE)) {
+for (u in grep("^C-S", cost$unit, value = TRUE)) {
   x <- diffs[diffs$unit == u & diffs$arm == "A1" & diffs$measure == "foreground p_raw power", ]
   add("4 power", u, x$diff > -0.05 && x$lo > -0.10, sprintf("diff %.3f (%.3f to %.3f)", x$diff, x$lo, x$hi))
 }
-for (u in names(cost)) {
+for (u in cost$unit) {
   a <- acc[acc$unit == u & acc$arm == "A1", ]; rp <- repro[repro$unit == u, ]
   add("5 completeness and reproducibility", u, mean(a$present & a$valid) >= 0.99 && all(rp$identical == rp$genes),
       sprintf("A1 valid %.3f; identical reruns A0 %d/%d, A1 %d/%d", mean(a$present & a$valid), rp$identical[1], rp$genes[1], rp$identical[2], rp$genes[2]))
 }
-for (u in grep("16", names(cost), value = TRUE)) {
+for (u in grep("16", cost$unit, value = TRUE)) {
   x <- cost[cost$unit == u, ]
   add("6 cost (16 taxa)", u, x$prank_over_absrel <= 1 && x$prank_max_rss_gb <= 4, sprintf("PRANK %.1f core-s/gene against aBSREL %.1f (ratio %.2f); peak %.2f GB", x$prank_core_s_per_gene, x$absrel_core_s_per_gene, x$prank_over_absrel, x$prank_max_rss_gb))
 }
