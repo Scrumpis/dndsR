@@ -102,6 +102,19 @@ Tracked, public-safe records: `STATUS.md`, `DECISIONS.md`, and `SESSION_LOG.md` 
 - `.audit` has no tamper protection. It is a local record, kept private with mode 700. Transcripts may contain anything shown in a session, so treat them as sensitive and do not share them unreviewed.
 - This clone's archive is in the home folder, mode 700, outside the scratch purge: `.audit` is a symlink to `~/.local/share/dndsr-audit`. The earlier copy stays beside the clone as `.audit.moved.*`. A new clone on scratch should do the same: `tools/dev/setup.sh --audit-dir <durable path>`.
 
+## Scratch file quotas
+
+HPC scratch file systems limit the number of files as well as bytes. Validation studies can exceed that limit and fail at random points: PRANK work directories, HyPhy JSON per gene, per-unit simulation folders. Rules:
+
+- **Before submitting**, estimate the number of files a study creates, and check the current footprint (`find <root> | wc -l`, `du -sb`). Include the other jobs already running.
+- **Node-local temporary storage:** prefer it (check `df /tmp`) for tools that write many intermediate files. Copy back only declared outputs.
+- **Pack finished units** into compressed archives. Verify the entry count before removing the source. Keep logs, manifests and checksums unpacked.
+- **Never let a failure look like success:**
+  - with `set -e`, a failing command inside `cmd && mv` does not stop the script, so check outputs explicitly;
+  - write `.tmp` files and rename them only after the checks pass;
+  - mark completion (`DONE`) as the last action, after output checks.
+- **A unit that failed** because of the file system is kept (archived) and rerun in full under the same settings. Its failure is recorded in the study's report.
+
 ## Safeguards
 
 | Layer | Enforces | Bypass and limits |
