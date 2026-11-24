@@ -20,7 +20,7 @@ Status: **interim classification for the maintainer; the consolidated readiness 
 | aBSREL under realigned indels (every output fails FDR control) | Documented; the alignment confirmation (running) decides whether to propose an optional PRANK mode. *Blocker if aBSREL were to be stable* |
 | RELAX calibration | Confirmation failed (`fa90a79`): RELAX stays flagged, k descriptive. Docs must state that neither correction was confirmed. *Blocker if RELAX were to be stable* |
 | BUSTED-E | **Closed for this release** (maintainer, 2026-11-23): pilot gates failed ([results](../validation/busted-e-pilot.md)), forensics final. BUSTED docs to state that BUSTED-E is experimental, targets residual misalignment, and did not protect against non-homologous segments in simulation; no default or setting changes |
-| Lineage summaries (`pooled_omega`) | Study L running; until it reports, docs keep the summaries descriptive and not for trait regressions. *Blocker if offered for trait models* |
+| Lineage summaries (`pooled_omega`) | Study L reported: no estimator meets the bias criterion; `pooled_omega` undercovers under gene variation; matched pairs remove selective-loss bias; L5 (trait test) invalid as designed, so adjusted trait models are untested. Docs and skill updated: summaries descriptive, not validated for trait models. *Blocker if offered for trait models; a redesigned L5 and an improved estimator with independent confirmation would be needed* |
 | F-all (all gene-by-branch) multiple testing | Stage 2 running; until then docs say no output controls it |
 | Supplied alignments: in frame is not homologous | Done (`e9537ad`) |
 | Limitations matrix's "not justified" statements per method | To be carried into the docs and skill (no code) |

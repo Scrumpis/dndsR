@@ -82,7 +82,7 @@ fit <- nlme::gls(log(pooled_omega) ~ ltr_fraction, data = species,
 round(summary(fit)$tTable, 3)
 ```
 
-This joins five species (spF has no estimate) and fits a phylogenetic generalised least squares model: `ltr_fraction` 4.09, standard error 1.53, p = 0.075. **These numbers mean nothing**: the traits are invented, and five species cannot support such a model. The block shows the mechanics. In a real analysis use dated or substitution-scaled branch lengths, many more species, weights or sensitivity checks for lineages with few genes (`n_pooled`) or saturated dS (`frac_high_ds`), and internal branches (joined by `branch_id`) when the trait is a change along a branch, such as genome-size change.
+This joins five species (spF has no estimate) and fits a phylogenetic generalised least squares model: `ltr_fraction` 4.09, standard error 1.53, p = 0.075. **These numbers mean nothing**: the traits are invented, and five species cannot support such a model. Beyond that, no lineage omega summary has been validated as the response of such a model (study L: none met the bias criteria, and branch-length adjustment is untested), so treat any real fit as exploratory. The block shows the mechanics. In a real analysis use dated or substitution-scaled branch lengths, many more species, weights or sensitivity checks for lineages with few genes (`n_pooled`) or saturated dS (`frac_high_ds`), and internal branches (joined by `branch_id`) when the trait is a change along a branch, such as genome-size change.
 
 ## 5. Your own data
 
