@@ -156,13 +156,17 @@ Matched comparisons (`_lineage_pairs.tsv`) remove the bias created by selective 
 - The user documentation's earlier suggestion of branch length as a covariate is accordingly changed from a recommendation to an untested option.
 
 **Gate 3 investigation (plan above; exploratory; reproduced exactly by the audit).**
-1. **Sampling.** In 25 disjoint sets of 40 L-S0 genes, computed exactly as the pilot gate did, **all 25 sets have at least one of the 12 branches outside ±10%**. Per branch, 8-40% of sets are outside, and set values range from 0.164 to 0.253. A single failure at 40 genes is what sampling alone produces. **The gate was too tight for its sample size. That is a design flaw of the gate, not a pass:** the pilot's gate 3 stays failed, and the launch stays a protocol deviation.
+1. **Sampling.** In 25 disjoint sets of 40 L-S0 genes, computed exactly as the pilot gate did, **all 25 sets have at least one of the 12 branches outside ±10%**. Per branch, 8-40% of sets are outside, and set values range from 0.164 to 0.253. Failures at 40 genes are therefore routine under resampling of these data. **The gate was too tight for its sample size. That is a design flaw of the gate, not a pass:** the pilot's gate 3 stays failed, and the launch stays a protocol deviation.
 2. **Full size.** At 1,000 genes every branch lies between 0.1997 and 0.2051 (−0.2% to +2.6%), and every bootstrap interval contains 0.2. t7 is 0.2038 (+1.9%), within the ±3% set in advance.
 3. **Systematic bias.** No branch is beyond ±5%. Bias shows no trend:
    - against median estimated length, Spearman ρ = 0.00 (p = 0.99);
    - against true length (two levels, confounded with internal against terminal), ρ = 0.15 (p = 0.63; audit).
    - The plan named true length; the script used estimated length. Both are reported.
-   - The pilot's t7 at −10.5% was sampling variation at 40 genes.
+   - **What this shows and does not show.** The 40-gene gate fails in every resample, so failure at that size is expected. That does not make the pilot's failure attributable *exclusively* to sampling:
+     - on L-S0 the full-size estimator has a small systematic positive bias (about +1% averaged over branches, up to +2.6%);
+     - in the cells with site or gene variation, the biases are much larger (L2 above).
+   - The pilot's t7 at −10.5% is consistent with sampling variation around a slightly biased estimator. These data cannot separate the two contributions for that one value.
+   - The resampled sets come from the same simulated genes, so they show the gate's variability, not an independent replication.
 
 **Defects in the summary scripts (recorded; numbers above use the audit's full-size values where it matters):**
 - `L_bias.tsv` is a subset-level median, not the full-unit bias.
