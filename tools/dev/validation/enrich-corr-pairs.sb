@@ -16,7 +16,10 @@ IFS=$'\t' read -r pair q s qa <<<"$row"
 D="$ROOT/data"; out="$ROOT/pairs/$pair"; mkdir -p "$out/inputs"; cd "$out"
 [ -f DONE ] && { echo "already done"; exit 0; }
 nuclear() { org=$(grep -P "\tregion\t" "$1" | grep -i -E "genome=chloroplast|genome=mitochondrion|genome=plastid" | cut -f1 | sort -u | paste -sd'|')
-  if [ -n "$org" ]; then grep -v -E "^($org)[[:space:]]" "$1"; else cat "$1"; fi; }
+  if [ -n "$org" ]; then grep -v -E "^($org)[[:space:]]" "$1"; else cat "$1"; fi | nospace; }
+# GFF3 IDs with spaces (G. max RefSeq: "gene-RNA polymerase II") are refused by extract_cds's name
+# check; spaces in ID and Parent values become underscores. A no-op for every other genome in the study.
+nospace() { awk -F'\t' 'BEGIN { OFS = "\t" } !/^#/ && NF >= 9 { n = split($9, a, ";"); for (i = 1; i <= n; i++) if (a[i] ~ /^(ID|Parent)=/) gsub(/ /, "_", a[i]); s = a[1]; for (i = 2; i <= n; i++) s = s ";" a[i]; $9 = s } { print }'; }
 if [ "$q" = Athaliana ]; then ln -sfn "$ATFA" inputs/q.fasta; ln -sfn "$ATGFF" inputs/q.gff
 else
   ln -sfn "$D/$q/genome.fna" inputs/q.fasta; nuclear "$D/$q/genomic.gff" > inputs/q_nuclear.gff
