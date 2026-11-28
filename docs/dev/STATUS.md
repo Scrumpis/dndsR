@@ -18,6 +18,13 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `main` | `957cfe1` | `v0.4.0` |
 | `dev` | See `git log` | `main` was merged into it at `3f86d42`, by the maintainer |
 
+## Resume here: lineage validation records and enrichment correction (2026-11-28)
+
+- **Multiple testing stage 2** reported in [validation/lineage-multiple-testing.md](../validation/lineage-multiple-testing.md): on true alignments P-BH and P-BY control, the preregistered rule proposes P-BH; every procedure fails on MAFFT-realigned data (null `p_raw` 8-10 times nominal at 0.001). Codex verified the numbers, decisions and family (`dndsr-runtime/codex_mt_1128/report.md`); its wording corrections are applied. Whether to add the column is open (`DECISIONS.md`). Nothing implemented; the user docs and skill do not yet carry the realignment limitations proposed there.
+- **Alignment confirmation** reported ([validation/alignment-confirmation.md](../validation/alignment-confirmation.md)): criteria 2 and 3 fail, PRANK not proposed.
+- **Enrichment correction:** phase D run on one of four pairs ([partial report](../validation/enrichment-correction-development.md)). **Open budget question** (`DECISIONS.md`): no further runs until decided. Pairs GmPv, GmVr, MtGm queued (array 21944690).
+- Unpushed on `feat/lineage-selection`; the maintainer pushes.
+
 ## Resume here: study B completion, alignment pilot, multiple-testing study (2026-11-22)
 
 The maintainer's seven rulings on the study B core results are in `DECISIONS.md` (2026-11-22). Reported, with proposals awaiting the maintainer: the alignment pilot ([report](../validation/alignment-pilot.md): no aligner nominated, cost criterion; option of documenting codon-aware user alignments) and the multiple-testing study ([report](../validation/lineage-multiple-testing.md): per-lineage `p_bh_lineage` and gene `p_adj` control false discoveries on correct alignments, every aBSREL output fails after realigning indels; proposed optional pooled-BH column, not implemented). Study B is complete (remaining arms reported 2026-11-23 in [lineage-robustness-core.md](../validation/lineage-robustness-core.md#remaining-arms-16-taxa-and-busted-2026-11-23): 16-taxon units confirm the 8-taxon conclusions; BUSTED is broken by a foreground corrupted segment, masking restores size at 12 points of power, and it is nearly unaffected by realigned indels). Jobs (all finished):

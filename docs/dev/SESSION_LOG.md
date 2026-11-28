@@ -2,6 +2,13 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-11-28: stage 2 records, realignment diagnosis
+
+- **Done:** reported multiple-testing stage 2 and the alignment confirmation; post hoc realignment diagnosis (`mt-realign-diagnosis.R`, job 21951884); partial enrichment phase D record; maintainer's 2026-11-28 instructions recorded.
+- **Found:** login shells on compute nodes spun in startup after a recursive `source` in the maintainer's `.bashrc` (fixed by the maintainer) with a `Stale file handle` error; three summary jobs never reached R and were cancelled and resubmitted. Jobs submitted afterwards reached their commands and finished.
+- **Verified:** Codex recomputed stage 2 and the alignment gate; numbers and decisions reproduce; overstated wording corrected, including an older arithmetic error (selected branches' mean omega is 1.12, not at most 1).
+- **Not done:** no code or default changed; roxygen wording fixes pending; nothing pushed.
+
 ## 2026-11-23: study B complete
 
 - **Session:** `36176ebf-ed04-471c-8141-7042748b4b80` (continued)

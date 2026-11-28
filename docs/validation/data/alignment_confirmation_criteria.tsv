@@ -1,0 +1,23 @@
+criterion	scope	pass	detail
+1 branch Type I	C-N16	TRUE	diff -0.0283 (-0.0326 to -0.0239); A1 upper 0.0309
+2 gene Type I	C-N16	TRUE	diff -0.2200 (-0.2733 to -0.1667); A1 lower 0.0412
+1 branch Type I	C-N8	TRUE	diff -0.0303 (-0.0364 to -0.0244); A1 upper 0.0408
+2 gene Type I	C-N8	TRUE	diff -0.1733 (-0.2167 to -0.1300); A1 lower 0.0257
+1 branch Type I	C-N8h	TRUE	diff -0.0354 (-0.0456 to -0.0256); A1 upper 0.0423
+2 gene Type I	C-N8h	FALSE	diff -0.1400 (-0.2133 to -0.0733); A1 lower 0.0520
+3 false discoveries	C-M16 gene p_adj	TRUE	A1 FDP 0.125 (0.000-0.278), A0 0.754
+3 false discoveries	C-M16 p_bh_lineage, pooled over lineages	FALSE	A1 FDP 0.138 (0.061-0.234), A0 0.674
+3 false discoveries	C-M8 gene p_adj	FALSE	A1 FDP 0.122 (0.053-0.200), A0 0.519
+3 false discoveries	C-M8 p_bh_lineage, pooled over lineages	TRUE	A1 FDP 0.055 (0.019-0.099), A0 0.407
+4 power	C-S16	TRUE	diff 0.000 (0.000 to 0.000)
+4 power	C-S8	TRUE	diff 0.000 (0.000 to 0.000)
+5 completeness and reproducibility	C-M16	TRUE	A1 valid 1.000; identical reruns A0 20/20, A1 20/20
+5 completeness and reproducibility	C-M8	TRUE	A1 valid 1.000; identical reruns A0 20/20, A1 20/20
+5 completeness and reproducibility	C-N16	TRUE	A1 valid 1.000; identical reruns A0 20/20, A1 20/20
+5 completeness and reproducibility	C-N8	TRUE	A1 valid 1.000; identical reruns A0 20/20, A1 20/20
+5 completeness and reproducibility	C-N8h	TRUE	A1 valid 1.000; identical reruns A0 20/20, A1 20/20
+5 completeness and reproducibility	C-S16	TRUE	A1 valid 1.000; identical reruns A0 20/20, A1 20/20
+5 completeness and reproducibility	C-S8	TRUE	A1 valid 1.000; identical reruns A0 20/20, A1 20/20
+6 cost (16 taxa)	C-M16	FALSE	PRANK 135.5 core-s/gene against aBSREL 101.8 (ratio 1.33); peak 0.01 GB
+6 cost (16 taxa)	C-N16	FALSE	PRANK 117.7 core-s/gene against aBSREL 81.7 (ratio 1.44); peak 0.01 GB
+6 cost (16 taxa)	C-S16	FALSE	PRANK 114.1 core-s/gene against aBSREL 98.7 (ratio 1.16); peak 0.01 GB

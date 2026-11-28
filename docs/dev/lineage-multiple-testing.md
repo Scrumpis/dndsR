@@ -92,3 +92,11 @@ Within a gene, branch tests share one alignment and tree, so they are dependent 
 ### Cost
 
 Q2-V8 and Q2-V16: aBSREL about 28 and 64 core-seconds per gene: about 17 core-hours. Everything else reuses existing p-values. **Ceiling 25 core-hours.** Summary: `lineage-mt2-summary.R`, written before the new results are read.
+
+## Clarifications added after independent review (2026-11-28; the design above is left as fixed)
+
+- The "Error controlled" column states theoretical targets under model-valid p-values and suitable dependence (PRDS for BH); valid marginal p-values alone are not enough, and positive correlation is not by itself sufficient.
+- Invalid null p-values remove the corrections' usual guarantees; this does not logically imply that every derived call fails. "Correcting more p-values does not fix false positives" should read: the corrections tested did not restore the criterion on the MAFFT mixtures.
+- Benjamini-Bogomolov's guarantee is for the average over selected genes, under independent gene families and valid within-family BH. It is not a bound on the pooled branch proportion, which this study measures separately.
+- `p_bh_lineage` families are exact `species_tree_branches` labels.
+- Future reuse: the stage 1 and alignment-confirmation summaries do not split combined labels when joining truth (no effect in their cells); fix before using them with random-lineage or pruned data. `omega_mean > 1` identifies selected branches only for these site classes.
