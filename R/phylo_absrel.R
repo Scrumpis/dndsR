@@ -18,8 +18,18 @@
 #' in advance. Branch identity follows the species tree: a branch of the pruned tree is
 #' named by the species-tree branches it joins (`species_tree_branches`).
 #'
+#' @section Alignment errors come first:
+#' Every p-value here, corrected or not, assumes the codons in a column are homologous.
+#' In three simulated mixtures with indels, realigned with MAFFT as [phylo_prepare()]
+#' does, every correction studied failed the study's criterion: 41 to 75 percent of
+#' discoveries were false (`p_bh_all_branches`: 48 to 74 percent), against 0 to 5
+#' percent on true alignments. Null `p_raw` values were too small too often, so the
+#' corrections' usual guarantees do not apply, and correcting over more tests did not help.
+#' An absent warning does not show that an alignment is correct; inspect the alignment
+#' of every gene you report (`docs/lineage-selection.md`).
+#'
 #' @section Multiple testing:
-#' Three levels, all reported. `p_raw` is HyPhy's uncorrected p-value for a branch.
+#' All levels are reported, and `p_raw` is never changed. `p_raw` is HyPhy's uncorrected p-value for a branch.
 #' `p_holm` is HyPhy's correction across the branches tested in that orthogroup: the k-th
 #' smallest of m p-values times (m - k + 1), without Holm's running maximum, so it lies
 #' between Holm's and Hochberg's procedures. Per orthogroup, `p_value` is the smallest
@@ -27,8 +37,16 @@
 #' when the branches' p-values are independent or positively dependent), and `p_adj`
 #' applies Benjamini-Hochberg to it across
 #' orthogroups. Per lineage, `p_bh_lineage` applies Benjamini-Hochberg to `p_raw` across the
-#' orthogroups in which that species-tree branch was tested: use it to ask in how many genes
-#' a given lineage shows episodic selection.
+#' orthogroups in which that branch label (`species_tree_branches`) was tested: use it to
+#' ask in how many genes a lineage chosen in advance shows episodic selection.
+#' `p_bh_all_branches` is one Benjamini-Hochberg correction over every branch test of the
+#' run, for asking which branches of which genes when no lineage was chosen in advance;
+#' `all_branches_family_size` gives the number of tests. In six simulated data sets with
+#' correct alignments its observed false-discovery proportion was 0 to 2.4 percent, with
+#' about 34 percent power (`docs/validation/lineage-multiple-testing.md`). That is support
+#' under those conditions, not a general guarantee: Benjamini-Hochberg needs valid
+#' p-values and independent or positively dependent tests, and branches of one gene share
+#' data. It was not evaluated with `branches = "foreground"`.
 #'
 #' @section Outputs:
 #' In `file.path(output_dir, run_name)`: `_results.tsv` (one row per orthogroup),

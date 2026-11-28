@@ -77,6 +77,8 @@ One cell design per condition: 8 taxa, 300 codons, 10% of genes selected on 3 of
 
 ## Stage 2: one family over every gene-by-branch test (results)
 
+*Implementation note (2026-11-28, after this study):* the development code now writes this exact P-BH family as `p_bh_all_branches` in aBSREL's `_branches.tsv`, without changing existing values. Statements below that nothing is implemented describe the study as run.
+
 Run to the [stage 2 design](../dev/lineage-multiple-testing.md#stage-2-hypothesis-families-and-candidate-corrections-design-approved-2026-11-23-fixed-before-running), fixed before the new results were read. No behaviour or default has changed. **Independent check (Codex, 2026-11-28):** all 45 rows' counts and proportions reproduced with separate code, intervals within 0.9 points with an independent bootstrap, no judgement changed, and the family confirmed (each tested edge once, combined labels as single tests).
 
 **Conditions.** aBSREL (HyPhy 2.5.103) with every branch tested, 300 codons, homologous indels where realigned, 10% of genes selected. Fixed-foreground mixtures (t1, t2 and their stem, ω 10 on 10% of sites): Q-MIX and Q-MIXh on its true alignment (8 taxa, 1,000 genes), C-M8 (8 taxa, 1,000), C-M16 (16 taxa, 500). Random-lineage mixtures (one branch with probability 0.7, two with 0.3): Q2-V8 (8 taxa, 1,000), Q2-V16 (16 taxa, 500). Q-MIX and Q-MIXh-true were already seen in stage 1 (M3) when stage 2 was designed; the other four data sets were not. "Realigned" sets are the same genes aligned by `phylo_prepare` (MAFFT); they are reported and not judged by the rule.

@@ -104,6 +104,30 @@ test_that("aBSREL's per-lineage correction is one BH family per species-tree bra
   expect_equal(out$lineage_family_size, c(3L, 3L, 3L, 1L, NA, NA))
 })
 
+test_that("aBSREL's all-branch correction is one BH family over every test of the run", {
+  # Row 7 is a branch with no species-tree label: still a test, so in the all-branch family only.
+  b <- data.frame(orthogroup = c("g1", "g2", "g3", "g1", "g2", "g4", "g3"),
+                  species_tree_branches = c("spA", "spA", "spA", "spB", "spB", "spA", NA),
+                  p_raw = c(0.01, 0.02, 0.5, 0.04, NA, 0.001, 0.03))
+  r <- data.frame(orthogroup = c("g1", "g2", "g3", "g4"), status = c("tested", "tested", "tested", "failed"))
+  out <- dndsR:::.absrel_adjust(b, r)
+  # Five tests (g4 failed, one p_raw missing). By hand, p times 5 / rank: 0.01*5/1, 0.02*5/2,
+  # 0.03*5/3 and 0.04*5/4 are all 0.05, and 0.5*5/5 = 0.5.
+  expect_equal(out$p_bh_all_branches, c(0.05, 0.05, 0.5, 0.05, NA, NA, 0.05))
+  expect_equal(out$all_branches_family_size, c(5L, 5L, 5L, 5L, NA, NA, 5L))
+  expect_identical(out$p_raw, b$p_raw)
+  expect_equal(out$p_bh_lineage, c(0.03, 0.03, 0.5, 0.04, NA, NA, NA))
+  none <- dndsR:::.absrel_adjust(b, data.frame(orthogroup = r$orthogroup, status = "failed"))
+  expect_true(all(is.na(none$p_bh_all_branches)))
+  expect_true(all(is.na(none$all_branches_family_size)))
+  # An excluded orthogroup is outside the family like a failed one, and a table with no rows keeps the columns.
+  excl <- dndsR:::.absrel_adjust(b, data.frame(orthogroup = r$orthogroup, status = c("tested", "excluded", "excluded", "excluded")))
+  expect_equal(excl$all_branches_family_size, c(2L, NA, NA, 2L, NA, NA, NA))
+  empty <- dndsR:::.absrel_adjust(b[0, ], r)
+  expect_true(all(c("p_bh_lineage", "p_bh_all_branches", "all_branches_family_size") %in% names(empty)))
+  expect_identical(nrow(empty), 0L)
+})
+
 test_that("branch identifiers follow the species tree, with ape's node numbers", {
   tree <- dndsR:::.phylo_read_species_tree(system.file("extdata", "phylo_example", "species_tree.nwk", package = "dndsR"))
   ids <- dndsR:::.phylo_branch_ids(tree, system.file("extdata", "phylo_example", "species_tree.nwk", package = "dndsR"))

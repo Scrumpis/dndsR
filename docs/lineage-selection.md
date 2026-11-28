@@ -22,7 +22,7 @@ Keep them apart when reporting:
 | Kind | Outputs | What it is | Uncertainty given |
 |---|---|---|---|
 | **Model-based estimates**, per gene | `omega_m0`, `omega_bg`, `omega_fg` (codeml); `omega_free` per branch; aBSREL's `baseline_omega`; RELAX's `k` and omega classes | A maximum-likelihood value under a model that is certainly simplified. Not a test | None per gene. Free-ratio omegas are noisy (see calibration) and are for exploration |
-| **Tests**, per gene or per branch in a gene | `p_two_vs_m0`, `p_free_vs_m0`, `p_fg_omega_gt1` and their `p_adj_*`; aBSREL `p_raw`, `p_holm`, `p_value`, `p_adj`, `p_bh_lineage`; RELAX `p_value`, `p_adj` | A likelihood-ratio test of one stated null, with a nominal error rate that holds only as far as the calibration shows (some do not hold it: `calibration` column) | p-values, corrected as stated |
+| **Tests**, per gene or per branch in a gene | `p_two_vs_m0`, `p_free_vs_m0`, `p_fg_omega_gt1` and their `p_adj_*`; aBSREL `p_raw`, `p_holm`, `p_value`, `p_adj`, `p_bh_lineage`, `p_bh_all_branches`; RELAX `p_value`, `p_adj` | A likelihood-ratio test of one stated null, with a nominal error rate that holds only as far as the calibration shows (some do not hold it: `calibration` column) | p-values, corrected as stated |
 | **Descriptive summaries**, per lineage | Everything in `phylo_summarize`'s tables: `pooled_omega` and its interval, medians, counts of significant genes, matched pairs | Summaries over genes of the estimates and tests above. Not tests of lineage hypotheses: genes are not independent, and a lineage difference is not evidence of adaptation or of a trait association | Bootstrap intervals over orthogroups; sign-test p-values described as descriptive |
 
 ## Branch identity
@@ -52,7 +52,9 @@ Per-branch flags in `_branches.tsv`, from the free-ratio fit: `zero_length`, `fe
 
 aBSREL (Smith et al. 2015) fits a variable number of omega classes per branch and tests each branch for a class above 1. `branches = "all"` (default) tests every branch, the exploratory analysis for comparing lineages; `"foreground"` tests only the foreground, with more power for a hypothesis fixed in advance. `baseline_omega`, from aBSREL's first stage, is one MG94 omega per branch for every branch; it is on a different scale from codeml's GY94 omega and is not interchangeable with it.
 
-Multiple testing. Each output answers a different question, over a different family:
+> **Alignment errors come before any multiple-testing correction.** All of aBSREL's p-values assume that the codons in each column are homologous. In three simulated mixtures with indels, aligned with `phylo_prepare`'s MAFFT step, all five correction procedures studied failed the study's criterion: 41-75% of branch or gene discoveries were false (`p_bh_all_branches`: 48-74%), against 0-5% on six data sets with true alignments. Null `p_raw` values were too small too often (at or below 0.001, 8-10 times as often as they should be in the two data sets examined), so the corrections' usual guarantees do not apply, and correcting over more tests did not help. The affected genes still had about 99% of residue pairs aligned correctly (median). The `dissimilar_window` flag fired in 2 of 92 and 9 of 99 genes with a false discovery; every flagged gene had one, and over 90% of such genes were unflagged. Inspect the alignment of every gene you report ([results](validation/lineage-multiple-testing.md#why-the-tested-corrections-fail-on-realigned-data-post-hoc-exploratory)). Other aligners, error processes and recalibrations of `p_raw` were not studied this way.
+
+Multiple testing. Each output answers a different question, over a different family. `p_raw` is never changed.
 
 | Output | Question | Family corrected over |
 |---|---|---|
@@ -61,17 +63,20 @@ Multiple testing. Each output answers a different question, over a different fam
 | `p_value` (per gene) | Was any tested branch of this gene selected? | the smallest `p_holm`: in effect Hochberg's global test, under the same condition |
 | `p_adj` (per gene) | the same, across many genes | Benjamini-Hochberg across tested genes |
 | `p_bh_lineage` | In which genes was this particular branch selected? | Benjamini-Hochberg across the genes in which that species-tree branch was tested, one family per branch. Nothing corrects across branches: counting discoveries over several lineages is not covered by it |
+| `p_bh_all_branches` | Which branches of which genes, with no lineage chosen in advance? | one Benjamini-Hochberg over every branch test of the run: all tested genes, every branch with a `p_raw`, each once (`all_branches_family_size`) |
 
-Each correction is valid only if `p_raw` is. In a simulated mixture of 1,000 genes (8 taxa, 10% selected on two terminal branches and their stem; [results](validation/lineage-multiple-testing.md)), with error-free alignments, `p_bh_lineage` kept the false-discovery proportion at or below 2.4% within each selected lineage. Lineages without selection made no rejections, and gene `p_adj` kept them at 2.3%. After realigning sequences with indels, about half of the discoveries from every aBSREL output were false, and every lineage without selection made some. The branch models' `p_adj_two_vs_m0` stayed at 1.4%. Which output to use, on correct alignments:
+Each correction is valid only if `p_raw` is. In a simulated mixture of 1,000 genes (8 taxa, 10% selected on two terminal branches and their stem; [results](validation/lineage-multiple-testing.md)), with error-free alignments, `p_bh_lineage` kept the false-discovery proportion at or below 2.4% within each selected lineage. Lineages without selection made no rejections, and gene `p_adj` kept them at 2.3%. After realigning sequences with indels, 47% of pooled `p_bh_lineage` and 58% of gene `p_adj` discoveries were false, and every lineage without selection made some. The branch models' `p_adj_two_vs_m0` stayed at 1.4%. Which output to use, on correct alignments:
 
 | Question | Output |
 |---|---|
 | Is this gene under episodic selection on some branch? | gene `p_adj` (`p_value` is not corrected across genes) |
 | In which genes is lineage X selected, for a lineage chosen in advance? | `p_bh_lineage` within that lineage |
-| Which branches of which genes, with no lineage chosen in advance? | no output guarantees this. Summing `p_bh_lineage` discoveries over lineages held in that simulation only because lineages without selection made no rejections; treat such counts as exploratory |
+| Which branches of which genes, with no lineage chosen in advance? (exploratory) | `p_bh_all_branches`, with every branch tested (the default) |
 | One branch of one gene, planned in advance | `p_raw` |
 
-`p_holm` corrects only across the branches of one gene, not across genes. One simulated design is limited evidence: other tree sizes, selection rates, or alignment problems may behave differently ([input errors](#input-errors)).
+`p_holm` corrects only across the branches of one gene, not across genes.
+
+`p_bh_all_branches` was evaluated afterwards on six simulated data sets with true alignments (8 and 16 taxa, fixed-foreground and random-lineage selection): observed false-discovery proportion 0-2.4% (upper 95% bounds up to 6.2%), power 27-44%, mean 34%, against 42-54% for per-lineage discoveries pooled. On the realigned versions it failed like the others (48-74%). This is support under those conditions, not a guarantee: two of the six sets had been seen when the evaluation was designed, genes were simulated independently, one selection strength and gene length were used, branches of one gene are dependent, and it was not evaluated with `branches = "foreground"`. Simulated designs are limited evidence: other tree sizes, selection rates, or alignment problems may behave differently ([input errors](#input-errors)).
 
 ## phylo_relax
 

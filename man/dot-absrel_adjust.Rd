@@ -2,13 +2,16 @@
 % Please edit documentation in R/phylo_hyphy.R
 \name{.absrel_adjust}
 \alias{.absrel_adjust}
-\title{Benjamini-Hochberg per species-tree branch, across orthogroups (aBSREL)}
+\title{Benjamini-Hochberg across orthogroups (aBSREL): per branch label, and over all tests}
 \usage{
 .absrel_adjust(branches, results)
 }
 \description{
-One family per species-tree branch (\code{species_tree_branches}): the tested orthogroups in
-which that branch was tested. Branches that exist only in a gene tree, or that merge
-several species-tree branches after pruning, form families of their own label.
+\code{p_bh_lineage}: one family per exact \code{species_tree_branches} label, the tested
+orthogroups in which that label was tested. Labels that exist only in a gene tree, or
+that merge several species-tree branches, form families of their own.
+\code{p_bh_all_branches}: one family of every branch test of the run (every tested
+orthogroup, every branch with a \code{p_raw}, each counted once, mapped to the species tree
+or not). Neither changes \code{p_raw}.
 }
 \keyword{internal}

@@ -9,7 +9,7 @@
 \description{
 Every branch has the baseline MG94xREV fit (one omega per branch, no site variation)
 and the adaptive model's rate classes; tested branches also have the likelihood ratio,
-HyPhy's uncorrected p-value, and HyPhy's Holm-Bonferroni p-value across the branches
+HyPhy's uncorrected p-value, and HyPhy's corrected p-value (Holm's step without the running maximum) across the branches
 tested in this gene.
 }
 \keyword{internal}

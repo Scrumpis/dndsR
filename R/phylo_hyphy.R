@@ -163,7 +163,8 @@
     adjust_branches = function(branches, results) .absrel_adjust(branches, results),
     testing = list(
       within_gene = "p_holm: HyPhy's correction across the branches tested in each orthogroup (k-th smallest p times m - k + 1, without Holm's running maximum); p_value (per orthogroup) is its smallest value, and p_adj applies BH to p_value across orthogroups",
-      per_lineage = "p_bh_lineage: BH over p_raw, across the tested orthogroups in which that species-tree branch was tested (one family per species-tree branch)"
+      per_lineage = "p_bh_lineage: BH over p_raw, across the tested orthogroups in which that species-tree branch was tested (one family per exact species_tree_branches label)",
+      all_branches = "p_bh_all_branches: one BH over p_raw of every branch test in the run (all tested orthogroups, every branch with a p_raw). Evaluated in simulation with every branch tested: met the study's criterion on true alignments and failed it on MAFFT-realigned mixtures"
     )
   ),
   relax = list(
@@ -248,21 +249,31 @@
   do.call(rbind, rows)
 }
 
-#' Benjamini-Hochberg per species-tree branch, across orthogroups (aBSREL)
+#' Benjamini-Hochberg across orthogroups (aBSREL): per branch label, and over all tests
 #'
-#' One family per species-tree branch (`species_tree_branches`): the tested orthogroups in
-#' which that branch was tested. Branches that exist only in a gene tree, or that merge
-#' several species-tree branches after pruning, form families of their own label.
+#' `p_bh_lineage`: one family per exact `species_tree_branches` label, the tested
+#' orthogroups in which that label was tested. Labels that exist only in a gene tree, or
+#' that merge several species-tree branches, form families of their own.
+#' `p_bh_all_branches`: one family of every branch test of the run (every tested
+#' orthogroup, every branch with a `p_raw`, each counted once, mapped to the species tree
+#' or not). Neither changes `p_raw`.
 #' @keywords internal
 .absrel_adjust <- function(branches, results) {
   tested_og <- results$orthogroup[results$status == "tested"]
   ok <- branches$orthogroup %in% tested_og & !is.na(branches$p_raw) & !is.na(branches$species_tree_branches)
-  branches$p_bh_lineage <- NA_real_
-  branches$lineage_family_size <- NA_integer_
+  branches$p_bh_lineage <- rep(NA_real_, nrow(branches))
+  branches$lineage_family_size <- rep(NA_integer_, nrow(branches))
   for (g in unique(branches$species_tree_branches[ok])) {
     i <- which(ok & branches$species_tree_branches == g)
     branches$p_bh_lineage[i] <- stats::p.adjust(branches$p_raw[i], method = "BH")
     branches$lineage_family_size[i] <- length(i)
+  }
+  all_tests <- which(branches$orthogroup %in% tested_og & !is.na(branches$p_raw))
+  branches$p_bh_all_branches <- rep(NA_real_, nrow(branches))
+  branches$all_branches_family_size <- rep(NA_integer_, nrow(branches))
+  if (length(all_tests)) {
+    branches$p_bh_all_branches[all_tests] <- stats::p.adjust(branches$p_raw[all_tests], method = "BH")
+    branches$all_branches_family_size[all_tests] <- length(all_tests)
   }
   branches
 }
