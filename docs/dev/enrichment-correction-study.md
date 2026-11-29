@@ -155,3 +155,35 @@ Approved by the maintainer 2026-11-29: ceiling 4,800, full polyploid sensitivity
 **What *P. persica*-*M. domestica* can and cannot support.** One development draw of its estimator scenarios `long` and `bylen` had 2 and 3 genes above 1. Null cells at dN/dS > 1 there would pass almost whatever the method. It can inform the `q0.9` and `q0.95` results and the unconfounded exact cells at 0.05 and 0.10; it **cannot** support criterion C1 or C3 at dN/dS > 1. The design's "confirmed on all three pairs" can therefore be met at most on two pairs at that threshold. *B. rapa* is similar in phase D.
 
 **Budget.** Spent about 500 core-hours. Remaining: phase D about 1,160; phase C about 3,350 (methods 3,170, `go_default` 180); OrthoFinder, checks, summaries and about 5% retries about 350. **Total about 5,350, above the 4,800 ceiling.** GmPv and its restricted table are unmeasured (assumed 25,000 gene pairs, times scaled from AtAl) and are about two thirds of phase C. Phase D completion alone would bring the total to about 1,700.
+
+## Proposed amended design (2026-11-29; written before any enrichment performance result has been read; needs the maintainer's decision before phase C)
+
+**The original confirmation design is infeasible.** It needs three new pairs on which criteria C1-C3 can be judged at dN/dS > 1. Genes above 1 in the built tables: *A. thaliana*-*lyrata* 206 and tomato-potato 96 (development); *A. thaliana*-*Capsella* 17, *Sorghum*-*Setaria* 14, *A. thaliana*-*B. rapa* 3, *Sorghum*-*Brachypodium* 3, *Prunus*-*Malus* 0. With so few, the exact generator's five-parameter fit is impossible or unstable, and in simulated estimator runs a handful of positives means almost nothing can be called, so any method passes. The registered criterion ("confirmed on all three pairs") stays as written; it has **not** been met, and a reduced study must not be reported as meeting it.
+
+**What is estimated.** For the procedure a user runs (genes *called* dN/dS > 1 from a pairwise estimate, tested for term enrichment): the probability of any false term under a complete null, the false-discovery proportion under mixed truth, and power, **under stated generators**. A "positive" is a call, not evidence of positive selection. In the null generators omega is drawn without regard to terms, and most calls above 1 arise from estimation noise in short or low-dS genes, which is the confounding under study. "True" terms exist only because the simulation planted them. Nothing here says anything about selection in real genomes.
+
+**Pair eligibility (decided from the pair table alone):**
+1. RefSeq genome and annotation for both species, and a UniProt reference proteome for the query;
+2. annotation gate: at least 60% of query genes in the table with a GO term and 60% with an InterPro entry;
+3. at least **50 genes with 1 < dN/dS < 10 and dS > 0** (about ten per parameter of the exact generator's fit);
+4. for confirmation, a query family not used in development (not Brassicaceae or Solanaceae).
+
+**Candidate order, fixed before any is built** (query first). Within a family the first eligible pair is taken; families are filled in this order until three qualify:
+
+| Order | Family | Pairs, in order |
+|---|---|---|
+| 1 | Rosaceae | *Prunus persica*-*P. dulcis* (GCF_902201215.1); *P. persica*-*P. mume* (GCF_029339155.1) |
+| 2 | Fabaceae | *Glycine max*-*G. soja* (GCF_004193775.1); *G. max*-*Phaseolus vulgaris* |
+| 3 | Poaceae | *Oryza sativa* japonica (GCF_034140825.1, UP000059680)-*O. glaberrima* (GCF_000147395.1); *Setaria italica* (UP000004995)-*S. viridis* (GCF_005286985.2) |
+| 4 | Salicaceae | *Populus trichocarpa* (GCF_000002775.5, UP000006729)-*P. euphratica* (GCF_000495115.2) |
+| 5 | Malvaceae | *Gossypium raimondii* (GCF_025698545.1, UP000032304)-*G. arboreum* (GCF_025698485.1) |
+| 6 | Cucurbitaceae | *Cucumis sativus* (GCF_000004075.3, UP000029981)-*C. melo* (GCF_025177605.1) |
+
+Shallow pairs have many genes with small or zero dS; each pair's share with dS < 0.05 and with dS = 0 is reported, and results are claimed only for the range of divergence actually covered.
+
+**Other proposed changes:**
+- **Informative cells.** A cell counts toward C1-C3 only if its runs average at least 20 positives (measured from labels, before method results). Others are run and reported as non-informative.
+- **Exact generator** must have a converged fit.
+- **Development:** selection uses *A. thaliana*-*lyrata* and tomato-potato for criteria at dN/dS > 1; the *Capsella* and *B. rapa* results are supplementary.
+- ***Prunus persica*-*Malus*** is retained for quantile thresholds and estimator cells, outside the confirmation count.
+- **If fewer than three pairs qualify**, confirmation under the original criterion is reported as infeasible; a two-pair or one-pair study is labelled as reduced evidence.
