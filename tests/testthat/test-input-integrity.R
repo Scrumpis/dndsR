@@ -76,7 +76,10 @@ test_that("a cached extraction shared by two genomes is not used", {
   writeLines(paste("x", g$q, g$qg, g$s, g$sg), cf)
   dir.create(file.path(dir, "out", "x"), recursive = TRUE)
   writeLines(c(">g1", "ATGAAATAA"), file.path(dir, "out", "x", "genome_CDS.fasta"))   # as 0.4.0 left behind
-  expect_error(suppressMessages(calculate_dnds(comparison_file = cf, output_dir = file.path(dir, "out"), comp_cores = 1, overwrite = TRUE)),
+  # The refusal comes before any alignment; aligner = "blast" skips the DIAMOND check, as in
+  # test-comparison-file.R, so this runs where DIAMOND is not installed (CI runners).
+  expect_error(suppressMessages(calculate_dnds(comparison_file = cf, output_dir = file.path(dir, "out"), comp_cores = 1,
+                                               overwrite = TRUE, aligner = "blast")),
                "same output file")
   expect_false(file.exists(file.path(dir, "out", "x", "x_dnds.tsv")))
 })
