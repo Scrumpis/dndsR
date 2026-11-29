@@ -322,7 +322,10 @@ extract_cds <- function(comparison_name = NULL,
     tasks$cds_path <- paste0(tasks$out_base, cds_suffix)
     tasks$prot_path <- paste0(tasks$out_base, protein_suffix)
 
-    # Deduplicate by the actual output file target
+    # Deduplicate by the actual output file target. Different inputs that would write the same file (for
+    # example query and subject both called genome.fasta) must not be merged: one would silently stand in
+    # for the other.
+    .stop_shared_outputs(tasks)
     dedup_key <- if (isTRUE(export_proteins)) tasks$prot_path else tasks$cds_path
     tasks_unique <- tasks[!duplicated(dedup_key), , drop = FALSE]
 

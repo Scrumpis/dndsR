@@ -62,14 +62,30 @@
   invisible(paths)
 }
 
-# Reads a delimited table, keeping identifier columns as text: type guessing would turn "007" into 7, and a
-# column of T and F into logicals.
+# Stops when extraction tasks with different inputs share an output file. `tasks` has cds_path, fasta, gff.
+.stop_shared_outputs <- function(tasks) {
+  full <- function(x) normalizePath(x, mustWork = FALSE)
+  key <- paste(full(tasks$fasta), full(tasks$gff), sep = "\r")
+  bad <- names(which(vapply(split(key, tasks$cds_path), function(k) length(unique(k)) > 1L, logical(1))))
+  if (length(bad)) {
+    stop("Different input files would write the same output file, so one would silently replace the other: ",
+         paste(utils::head(bad, 3), collapse = ", "),
+         ". Give the genome FASTA files different names (query and subject must not share a file name).", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# Reads a delimited table, keeping identifier columns as the exact text written: type guessing would turn
+# "007" into 7, a column of T and F into logicals, and a gene named NA into a missing value. Other columns
+# are converted as read.table would convert them.
 .id_columns <- c("query_id", "subject_id", "gene_id", "gene")
 .read_id_table <- function(file, ..., header = TRUE, sep = "\t", quote = "\"'", comment.char = "#") {
-  first <- utils::read.table(file, header = header, sep = sep, quote = quote, comment.char = comment.char,
-                             nrows = 1, check.names = FALSE, colClasses = "character")
-  keep <- intersect(.id_columns, names(first))
   args <- list(file = file, header = header, sep = sep, quote = quote, comment.char = comment.char, ...)
-  if (length(keep)) args$colClasses <- stats::setNames(rep("character", length(keep)), keep)
-  do.call(utils::read.table, args)
+  args$colClasses <- "character"
+  args$na.strings <- character()
+  out <- do.call(utils::read.table, args)
+  for (col in setdiff(seq_along(out), which(names(out) %in% .id_columns))) {
+    out[[col]] <- utils::type.convert(out[[col]], as.is = TRUE, na.strings = "NA")
+  }
+  out
 }

@@ -153,6 +153,38 @@ test_that("calculate_dnds stops on NCBI-tagged names before any alignment", {
                "start with an NCBI database tag.*'ref\\|g1\\|'")
 })
 
+test_that("identifier columns keep the exact text, and other columns read as before", {
+  f <- tempfile(fileext = ".tsv")
+  writeLines(c("query_id\tsubject_id\tdS\tq_go\tn", "NA\t007\t0.1\tNA\t1", "T\tNA\tNA\tGO:1\t2", "010\t\t0.3\t\tNA"), f)
+  t <- dndsR:::.read_id_table(f, quote = "", comment.char = "")
+  old <- utils::read.table(f, header = TRUE, sep = "\t", quote = "", comment.char = "", stringsAsFactors = FALSE)
+  expect_identical(t$query_id, c("NA", "T", "010"))
+  expect_identical(t$subject_id, c("007", "NA", ""))
+  expect_identical(t[c("dS", "q_go", "n")], old[c("dS", "q_go", "n")])
+})
+
+test_that("different inputs that would write one output file are refused", {
+  dir <- tempfile("shared-"); dir.create(file.path(dir, "a"), recursive = TRUE); dir.create(file.path(dir, "b"))
+  files <- file.path(dir, c("a", "b"), "genome.fasta"); invisible(file.create(files))
+  tasks <- data.frame(fasta = files, gff = files, cds_path = "out/genome_CDS.fasta")
+  expect_error(dndsR:::.stop_shared_outputs(tasks), "same output file")
+  same <- tasks[c(1, 1), ]                     # one genome used twice is one task, not a conflict
+  expect_true(dndsR:::.stop_shared_outputs(same))
+  tasks$cds_path <- c("out/a_CDS.fasta", "out/b_CDS.fasta")
+  expect_true(dndsR:::.stop_shared_outputs(tasks))
+})
+
+test_that("a rejected input leaves the working directory unchanged", {
+  skip_if_not_installed("orthologr")
+  skip_if_not_installed("Biostrings")
+  dir <- tempfile("wd-"); dir.create(dir)
+  q <- file.path(dir, "q.fasta"); s <- file.path(dir, "s.fasta")
+  writeLines(c(">g1", "ATGAAATAA", ">g1", "ATGAAATAA"), q); writeLines(c(">s1", "ATGAAATAA"), s)
+  before <- getwd()
+  expect_error(suppressMessages(dndsR::calculate_dnds(query_seq = q, subject_seq = s, comparison_name = "x", output_dir = dir, comp_cores = 1)), "unique")
+  expect_identical(getwd(), before)
+})
+
 test_that("temporary identifiers are unique, ordered like the originals, and reversible", {
   dir <- tempfile("map-"); dir.create(dir)
   f <- file.path(dir, "in.fasta"); out <- file.path(dir, "out.fasta")
@@ -250,6 +282,12 @@ test_that("awkward gene names give the same orthologs and estimates as plain one
   }
   # The discarded sequence is reported under its own name.
   bad <- readLines(file.path(a$dir, "q.fasta_corrupted_cds_seqs.fasta"))
+  # A second run over the same folder, with other names and nothing discarded, must not relabel or keep
+  # the earlier file of discarded sequences.
   expect_true(">bad-1" %in% bad)
   expect_false(any(grepl("dndsr", bad)))
+  write(query, plain(awkward_q, "q"), file.path(dirname(a$dir), "q.fasta"))
+  suppressMessages(suppressWarnings(dndsR::calculate_dnds(query_seq = file.path(dirname(a$dir), "q.fasta"), subject_seq = file.path(dirname(a$dir), "s.fasta"),
+                                                          comparison_name = "awkward", output_dir = dirname(a$dir), comp_cores = 1, overwrite = TRUE)))
+  expect_false(file.exists(file.path(a$dir, "q.fasta_corrupted_cds_seqs.fasta")))
 })

@@ -446,17 +446,26 @@ calculate_dnds <- function(comparison_file = NULL,
     codon_dir <- file.path(tempdir(), "_alignment", "codon_aln")
     unlink(codon_dir, recursive = TRUE)
     previous_wd <- setwd(comp_dir)
+    on.exit(setwd(previous_wd), add = TRUE)
     # orthologr sees temporary, parser-safe identifiers (see R/ids.R); originals are restored below. The
     # copies keep the input file names, which orthologr uses to name its files of discarded sequences.
     safe_dir <- tempfile("dndsr-ids-")
     dir.create(file.path(safe_dir, "query"), recursive = TRUE)
     dir.create(file.path(safe_dir, "subject"))
     on.exit(unlink(safe_dir, recursive = TRUE), add = TRUE)
-    safe <- c(query = file.path(safe_dir, "query", sub("\\.gz$", "", basename(q_in))),
-              subject = file.path(safe_dir, "subject", sub("\\.gz$", "", basename(s_in))))
+    safe_names <- sub("\\.gz$", "", basename(c(q_in, s_in)))
+    # orthologr names working files by file name alone: the two must differ.
+    if (safe_names[1] == safe_names[2]) safe_names <- paste0(c("query_", "subject_"), safe_names)
+    safe <- c(query = file.path(safe_dir, "query", safe_names[1]), subject = file.path(safe_dir, "subject", safe_names[2]))
     maps <- list(query = .write_safe_fasta(q_in, safe[["query"]], "dndsrq"),
                  subject = .write_safe_fasta(s_in, safe[["subject"]], "dndsrs"))
     call_args <- args
+    # Only files this run writes are restored: earlier copies of the same files are removed first (they are
+    # being replaced), and restoration also happens if the run stops.
+    written <- file.path(comp_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
+    unlink(c(written, file.path(comp_dir, "orthologr_alignment_files")), recursive = TRUE)
+    on.exit(.restore_fasta_ids(c(written[file.exists(written)],
+                                 list.files(file.path(comp_dir, "orthologr_alignment_files"), recursive = TRUE, full.names = TRUE)), maps), add = TRUE)
     call_args$query_file <- safe[["query"]]
     call_args$subject_file <- safe[["subject"]]
     res <- tryCatch(do.call(orthologr::dNdS, call_args),
@@ -466,7 +475,6 @@ calculate_dnds <- function(comparison_file = NULL,
                       stop(msg, call. = FALSE)
                     },
                     finally = setwd(previous_wd))
-    .restore_fasta_ids(list.files(comp_dir, pattern = "_corrupted_cds_seqs\\.fasta$", full.names = TRUE), maps)
     if (!is.null(kaks)) {
       work <- tempfile("kaks-"); dir.create(work)
       est <- tryCatch(.kaks_estimate(list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE),
