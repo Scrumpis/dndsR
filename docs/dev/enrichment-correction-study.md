@@ -116,3 +116,19 @@ Every run records the seed, generator, pair, commit, image digest, comparator en
 ## Deviation (2026-11-28, before any phase C result): gene names in the *G. max* pairs
 
 The second build of GmPv, GmVr and MtGm failed: `orthologr` misreads gene names that look like numbers or dates (`1-3-1A`, `100801599`). GmPv and GmVr stopped with a join error; MtGm **completed with every `subject_id` NA** and failed only at annotation. This is a dndsR defect in released versions (now guarded in development code; NEWS). For this study `enrich-corr-pairs.sb` gives such names the prefix `dsrX_` in both CDS files for `calculate_dnds`, removes it from the table before annotation, and requires every ID to be a CDS name. Pairs without such names are unaffected, and the six pairs already built were checked: every `query_id` and `subject_id` matches its CDS. Phase C therefore uses the CLI as users run it except for this renaming.
+
+## Accounting, verified independently (2026-11-28; Codex, `dndsr-runtime/codex_acct/report.md`). No further launch until the maintainer decides
+
+Table: `docs/validation/data/enrichment_correction_accounting.tsv`; script `tools/dev/validation/enrich-corr-accounting.py` (its two readings omit the polyploid sensitivity analysis and are superseded by the table).
+
+**Size** (one reading of a text that does not enumerate every planted cell): phase D 29,400 runs, primary phase C 43,650, polyploid sensitivity 14,550; about 1,515 + 1,919 + 779 = **4,213 core-hours** before the items below. Planning range 2,800-7,100 (other genomes, especially *G. max*, are unmeasured or have one timing run). Not counted: OrthoFinder, the `go_default` comparator (about 23,000 extra GO analyses), the missing generators, implementation checks, summaries, retries. The approval is about 3,400.
+
+**Defects that must be fixed before any selection or confirmation:**
+1. `enrich-corr-methods.R` writes no rows for a universe with no positive gene, and accepts a failed GOseq call; `enrich-corr-run.sb` and the accounting count such files as complete; `enrich-corr-summary.R` takes its denominators from the rows present, so all-negative draws vanish and false-term rates are inflated. At AtBr 32 of 269 files checked were incomplete. AtAl's 4,250 are complete. Labels are saved, so affected runs can be recomputed.
+2. `enrich-corr-summary.R` merges power with the oracle by cell without the pair (wrong with more than one pair), does not require every expected cell, and implements no phase C criterion or diagnostic evaluation.
+3. Not implemented: `go_default`; the NG86-dS and length-only noise generators; missing covariates; an estimator oracle. Not launched: `spike_0.02`, `spikeds_0.02`, `spikeds_0.2` (estimator) and the planted exact cells at 0.10. Full term tables are not kept (only significant terms, rounded).
+4. *P. persica*-*M. domestica* has no gene above dN/dS 1: its observed-rate exact cells cannot be generated. It passes the annotation gate, the only fallback rule.
+5. Seeds: phase D used 980,000-1,032,049, so "990,000 and up" for phase C overlaps it; pilot seeds 995,000-996,003 were reused by D cells; D pairs share seeds (as recorded).
+6. Mapping for some annotations is by protein sequence, not only the RefSeq cross-reference the design names.
+
+**Decisions needed before phase C:** the budget; the polyploid sensitivity's replication; PpMd (keep with cells not evaluable, or replace); a phase C seed range; which unimplemented items are built or formally dropped.

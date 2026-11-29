@@ -18,6 +18,11 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `main` | `957cfe1` | `v0.4.0` |
 | `dev` | See `git log` | `main` was merged into it at `3f86d42`, by the maintainer |
 
+## Resume here: gene-ID defect and enrichment accounting (2026-11-28, late)
+
+- **Defect in v0.2.0 to v0.4.0:** gene names that look like numbers or dates corrupt `_dnds.tsv` ID columns (orthologr type guessing). Development code stops (`calculate_dnds`); renaming inside dndsR is an open design choice. Mention in the next release notes.
+- **Enrichment correction:** nothing more to launch until the maintainer decides; harness defects listed in `enrichment-correction-study.md` (incomplete outputs shrink denominators). Pair builds 21959727 queued; null cells 21954515 running.
+
 ## Resume here: lineage validation records and enrichment correction (2026-11-28)
 
 - **Multiple testing stage 2** reported in [validation/lineage-multiple-testing.md](../validation/lineage-multiple-testing.md): on true alignments P-BH and P-BY control, the preregistered rule proposes P-BH; every procedure fails on MAFFT-realigned data (null `p_raw` 8-10 times nominal at 0.001). Codex verified the numbers, decisions and family (`dndsr-runtime/codex_mt_1128/report.md`); its wording corrections are applied. The column `p_bh_all_branches` is implemented and verified (2026-11-28); the realignment limitation is in the methods docs, tutorial, skill and function help. the user docs and skill do not yet carry the realignment limitations proposed there.
