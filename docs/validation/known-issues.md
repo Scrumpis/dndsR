@@ -23,6 +23,7 @@ Interpretation limits and the estimator's bias are covered in [interpretation](.
 
 | Issue | Status |
 |---|---|
+| Gene names that look like numbers or dates are misread inside `orthologr` (v0.2.0 to v0.4.0 wrote `NA` or altered IDs and reported success). Development code stops instead of writing such a table; renaming inside dndsR is not implemented | Add a letter prefix to such names. In older tables, check that every `query_id` and `subject_id` is a name in the CDS files |
 | The published image, `v0.2.0`, predates this code. It works with the current code on the tested example. A new image is needed for each release | Needs maintainer approval to publish |
 | What was run on which route is in [installation](installation.md) | See there |
 | A `git pull` in the clone reinstalls dndsR automatically on the next run, so the analysis version can change silently. Provenance records the version | Open; pin a tag for production analyses |

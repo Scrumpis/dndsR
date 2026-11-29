@@ -442,7 +442,14 @@ calculate_dnds <- function(comparison_file = NULL,
     codon_dir <- file.path(tempdir(), "_alignment", "codon_aln")
     unlink(codon_dir, recursive = TRUE)
     previous_wd <- setwd(comp_dir)
-    res <- tryCatch(do.call(orthologr::dNdS, args), finally = setwd(previous_wd))
+    res <- tryCatch(do.call(orthologr::dNdS, args),
+                    error = function(e) {
+                      # orthologr's own failure for the same cause as below: an ID column read as a date or number
+                      if (grepl("join .*(query|subject)_id", conditionMessage(e))) .stop_dnds_ids(comparison_basename, conditionMessage(e))
+                      stop(e)
+                    },
+                    finally = setwd(previous_wd))
+    .check_dnds_ids(res, q_in, s_in, comparison_basename)
     if (!is.null(kaks)) {
       work <- tempfile("kaks-"); dir.create(work)
       est <- tryCatch(.kaks_estimate(list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE),
@@ -575,4 +582,22 @@ calculate_dnds <- function(comparison_file = NULL,
   out <- run_dnds(comparison_basename = comparison_name, row = row)
   message("All dN/dS calculations complete.")
   invisible(out)
+}
+
+# orthologr reads each pair's result with type guessing, then stacks the pairs, so a gene name that looks
+# like a number or a date can turn other genes' names into NA, numbers, or dates while it reports success.
+# A dN/dS table is written only if every ID is one of the input sequence names.
+.stop_dnds_ids <- function(comparison, detail) {
+  stop(comparison, ": the gene IDs in the ortholog results do not match the input sequences, so no table was ",
+       "written (", detail, "). The dependency orthologr misreads names that look like numbers or dates ",
+       "(for example '1-3-1A' or '100801599'). Add a letter prefix to such sequence names in both CDS files ",
+       "and run again.", call. = FALSE)
+}
+
+.check_dnds_ids <- function(res, query_file, subject_file, comparison) {
+  known <- function(path) { n <- names(Biostrings::fasta.seqlengths(path)); c(n, sub("[[:space:]].*$", "", n)) }
+  bad <- c(query = sum(!as.character(res$query_id) %in% known(query_file)),
+           subject = sum(!as.character(res$subject_id) %in% known(subject_file)))
+  if (any(bad > 0)) .stop_dnds_ids(comparison, paste(sprintf("%d of %d %s IDs unknown", bad, nrow(res), names(bad))[bad > 0], collapse = "; "))
+  invisible(TRUE)
 }

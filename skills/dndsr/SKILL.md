@@ -128,6 +128,7 @@ Report the version, commit, image digest, command, and the number of excluded ge
 - `command not found: dndsr`: add `~/.local/bin` to `PATH`, then run `hash -r`.
 - `Unknown command` or `Unknown option`: dndsR stops on typos. Run `dndsr --help` or `dndsr <command> --help`.
 - `Sequence files not found`: run `extract_cds` first, with the same `-o`.
+- `gene IDs in the ortholog results do not match the input sequences`: names that look like numbers or dates are misread by a dependency. Tell the user, and with their agreement add a letter prefix to those names in both CDS files (and keep the mapping for annotation). With v0.4.0 or earlier images no error appears: verify that every `query_id` and `subject_id` in `_dnds.tsv` is a name from the CDS files before using the table.
 - `Some sequence names ... cannot be used` (v0.5.0 and later): GFF3 IDs, which become sequence names, contain whitespace or start with an NCBI tag such as `gnl|` or `ref|`, which DIAMOND rewrites. Rename them in the GFF3, with their `Parent` references, or use `--group-by gene` if only transcript IDs are affected. Evidence: [docs/validation/known-issues.md](../../docs/validation/known-issues.md).
 - `jobs failed`: the message gives each error, and logs are in the comparison folder. Retry with `-t 1`, and check memory if a worker died.
 - Enrichment writes no table: a small dataset may lose terms to `--max-prop` (default 0.2), `--min-pos`, or `--min-total`. Read the log before relaxing them.
