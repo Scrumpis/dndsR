@@ -1,5 +1,6 @@
 #!/bin/sh
-# dndsR hook: fast-forward pushes of dev or a feat/* branch only, and the skill must validate.
+# dndsR hook: fast-forward pushes of dev or of a temporary branch (feat/*, fix/*, release/v*) only,
+# and the skill must validate. main and tags are never pushed from a clone (docs/dev/BRANCHES.md).
 . "$(dirname "$0")/_common.sh"
 top=$(git rev-parse --show-toplevel)
 
@@ -15,8 +16,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       git merge-base --is-ancestor "$remote_sha" "$local_sha" ||
         block "non-fast-forward push to dev (force-push rewrites shared history)"
       ;;
-    refs/heads/feat/*)
-      # Feature branches for a pull request: create, or fast-forward only.
+    refs/heads/feat/*|refs/heads/fix/*|refs/heads/release/v*)
+      # Temporary branches for a pull request: create, or fast-forward only; never delete.
       [ "$local_sha" != "$ZERO" ] || block "deleting $remote_ref on the remote"
       if [ "$remote_sha" != "$ZERO" ]; then
         git cat-file -e "$remote_sha^{commit}" 2>/dev/null ||
@@ -26,7 +27,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       fi
       ;;
     *)
-      block "pushing to $remote_ref (only $DEV_BRANCH and feat/* are allowed)"
+      block "pushing to $remote_ref (only dev, feat/*, fix/* and release/v* are allowed)"
       ;;
   esac
 done

@@ -32,7 +32,7 @@ Validation evidence and its limits are in `docs/validation/`. Say which claims y
 
 Details are in `.claude/rules/`.
 
-- Commit only to `dev`. **Agents do not push**: finish with the exact command for the maintainer, normally `git push origin dev`.
+- Commit to `dev`, the canonical branch for all ongoing work; `main` holds authorized releases only. A temporary branch (`feat/*`, `fix/*`, `release/v*`) needs a compelling reason, is tested in CI, is merged back, and is then retired: [docs/dev/BRANCHES.md](docs/dev/BRANCHES.md). **Agents do not push** or delete branches: finish with the exact command for the maintainer, normally `git push origin dev`.
 - Never touch `main`, tags, releases, GitHub settings, or published images without explicit authorization for that specific action. Never rewrite shared history.
 - Never silently change an algorithm, numerical definition, default, output meaning, or public interface. Such changes need approval, a regression test, and documentation.
 - A software change is incomplete until the skill and tutorials have been reviewed and updated.

@@ -92,6 +92,12 @@ allowed "fast-forward push to feat/*" git push -q origin HEAD:refs/heads/feat/te
 blocked "force-push older feat/*"     git push -q -f origin HEAD~1:refs/heads/feat/test
 blocked "delete remote feat/*"        git push -q origin :refs/heads/feat/test
 blocked "push to another branch"      git push -q origin HEAD:refs/heads/other
+# The other temporary branches (docs/dev/BRANCHES.md) follow the same rules as feat/*.
+allowed "create a release/v* branch"  git push -q origin HEAD:refs/heads/release/v9.9.9
+allowed "create a fix/* branch"       git push -q origin HEAD:refs/heads/fix/test
+blocked "force-push older release/v*" git push -q -f origin HEAD~1:refs/heads/release/v9.9.9
+blocked "delete remote fix/*"         git push -q origin :refs/heads/fix/test
+blocked "push release/ without v"     git push -q origin HEAD:refs/heads/release/next
 git reset -q --hard origin/dev
 allowed "fetch"                       git fetch -q origin
 allowed "pack-refs"                   git pack-refs --all

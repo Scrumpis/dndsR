@@ -11,6 +11,8 @@ Three tiers. Each change runs the cheapest tier that can detect what it could br
 ## Choosing the tier
 
 - Docs, skill, or tests only: tier 1 is enough. CI skips R CMD check for docs-only pushes.
+- CI runs on pushes to `dev` and to temporary branches (`feat/**`, `fix/**`, `release/**`), on pull requests into `dev` or `main`, and by hand (`workflow_dispatch`), so a branch is tested before it is merged (`BRANCHES.md`).
+- The GitHub runners that run R CMD check have no DIAMOND, BLAST, MAFFT, HyPhy, PAML, or KaKs_Calculator. `tools/dev/rcmd-check.sh` removes them from PATH too (`tools/dev/without-engines.sh`), so a test that needs one must skip without it, or pass `aligner = "blast"` when it stops before any alignment. `tools/dev/run-tests.sh` and the container workflow run the suite with every engine.
 - R code that can reach pipeline output, such as a new option with its default unchanged: tiers 1 and 2. If tier 2 passes byte for byte, a whole-genome rerun adds nothing for that change.
 - A change meant to alter results (an approved fix, a new default): tiers 1 and 2, with the tier 2 baseline updated and the before and after values recorded (`.claude/rules/scientific-integrity.md`), and tier 3 before the release that carries it.
 - A new image or dependency versions: tier 2 in that image, which CI's `container.yaml` runs as an informative step on every image build, and tier 3 before release.

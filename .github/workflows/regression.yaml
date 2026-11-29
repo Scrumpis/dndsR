@@ -3,9 +3,11 @@
 # with the committed baseline. Runs when code that can change results changes.
 name: regression
 
+# Runs on dev, on temporary branches (feat/*, fix/*, release/v*; docs/dev/BRANCHES.md), on pull
+# requests into dev or main, and by hand (workflow_dispatch), so a branch is tested before it is merged.
 on:
   push:
-    branches: [dev]
+    branches: [dev, 'feat/**', 'fix/**', 'release/**']
     paths: ["R/**", "DESCRIPTION", "NAMESPACE", "tools/Dockerfile", "tools/dev/regression.sh", "tools/dev/in-container.sh", "tools/dev/fixtures/**", ".github/workflows/regression.yaml"]
   pull_request:
     paths: ["R/**", "DESCRIPTION", "NAMESPACE", "tools/Dockerfile", "tools/dev/regression.sh", "tools/dev/in-container.sh", "tools/dev/fixtures/**", ".github/workflows/regression.yaml"]

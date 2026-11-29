@@ -1,14 +1,17 @@
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
+# Runs on dev, on temporary branches (feat/*, fix/*, release/v*; docs/dev/BRANCHES.md), on pull
+# requests into dev or main, and by hand (workflow_dispatch), so a branch is tested before it is merged.
 on:
   push:
-    branches: [main, master, dev]
+    branches: [main, master, dev, 'feat/**', 'fix/**', 'release/**']
     paths-ignore:
       - "**/*.md"
       - "docs/**"
       - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: [main, master, dev]
+  workflow_dispatch:
 
 name: R-CMD-check.yaml
 

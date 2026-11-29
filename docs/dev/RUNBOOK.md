@@ -16,7 +16,7 @@ Then read `docs/dev/STATUS.md`, `docs/dev/DECISIONS.md`, and the latest entry in
 
 ## Commit and push
 
-Agents commit to `dev` and report the push command. The maintainer pushes:
+Agents commit to `dev` and report the push command. Temporary branches follow [BRANCHES.md](BRANCHES.md). The maintainer pushes:
 
 ```
 git push origin dev
@@ -121,7 +121,7 @@ HPC scratch file systems limit the number of files as well as bytes. Validation 
 |---|---|---|
 | GitHub ruleset `protect_main` (active) | On `main`: no deletion or force-push, pull request with 0 approvals, required `R-CMD-check`, `validate`, `conda`, and `build-and-test` | Repository admins may be able to bypass it; the public API does not show bypass actors. |
 | GitHub ruleset `protect_dev` (active) | On `dev`: no deletion or force-push | The same bypass limit. |
-| Git hooks, sourced from `tools/dev/githooks` and copied to `.git/hooks` | Commits and ref updates on `main`; bringing `main` into `dev` by merge or rebase; rewriting pushed `dev`; moving or deleting tags; pushing anything but a fast-forward of `dev`; unsafe staged files; the skill gate | Local to a clone. Agents rerun `tools/dev/setup.sh` after every sync (git-policy), because copies do not update themselves (`test-safeguards.sh` detects stale copies). `--no-verify` skips the commit and push hooks. `-c core.hooksPath=...` skips all of them. Cherry-picks from `main` are not detected. |
+| Git hooks, sourced from `tools/dev/githooks` and copied to `.git/hooks` | Commits and ref updates on `main`; bringing `main` into `dev` by merge or rebase; rewriting pushed `dev`; moving or deleting tags; pushing anything but a fast-forward of `dev`, or the creation or fast-forward of a temporary `feat/*`, `fix/*`, or `release/v*` branch (`BRANCHES.md`); deleting any remote branch; unsafe staged files; the skill gate | Local to a clone. Agents rerun `tools/dev/setup.sh` after every sync (git-policy), because copies do not update themselves (`test-safeguards.sh` detects stale copies). `--no-verify` skips the commit and push hooks. `-c core.hooksPath=...` skips all of them. Cherry-picks from `main` are not detected. |
 | Claude Code guard and `permissions` in `.claude/` | Denies agent pushes and bypass flags, publishing, and reconciliation with `main` | Pattern matching only; commands hidden in scripts or `Rscript -e` can evade it. It reads the whole command text, so a heredoc that merely mentions a blocked command is also denied: write such text with the file tools. Only applies inside Claude Code. |
 
 `protect_tags` is also active; a tag ruleset's rules are not readable without a login. Fast-forward merges to local `main` are blocked by the hooks, so read `origin/main` after `git fetch` instead. When the maintainer deliberately updates local `main`, use `git -c core.hooksPath=/dev/null ...`; the guard stops agents from doing so.

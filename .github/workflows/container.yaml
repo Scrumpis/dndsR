@@ -2,9 +2,11 @@
 # Nothing is published here. See publish.yaml.
 name: container
 
+# Runs on dev, on temporary branches (feat/*, fix/*, release/v*; docs/dev/BRANCHES.md), on pull
+# requests into dev or main, and by hand (workflow_dispatch), so a branch is tested before it is merged.
 on:
   push:
-    branches: [dev]
+    branches: [dev, 'feat/**', 'fix/**', 'release/**']
     paths: ["tools/Dockerfile", "tools/dndsr-install", "tools/dev/regression.sh", "tools/dev/fixtures/**", "tools/dev/container-checks.sh", "tools/dev/run-package-tests.R", "tests/**", "R/**", "DESCRIPTION", "NAMESPACE", "inst/**", ".dockerignore", ".github/workflows/container.yaml"]
   # Pull requests into dev too: a feature branch must pass in the image it will ship in.
   pull_request:
