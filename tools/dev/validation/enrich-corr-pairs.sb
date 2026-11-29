@@ -30,7 +30,25 @@ printf '%s inputs/q.fasta inputs/q.gff inputs/s.fasta inputs/s.gff\n' "$pair" > 
 run() { singularity exec --cleanenv --bind "$ROOT" --bind /mnt/gs21 --env R_LIBS_USER="$ROOT/lib" "$IMAGE" Rscript -e 'dndsR::cli_main()' -- "$@"; echo "rc=$? $*"; }
 t0=$SECONDS
 run extract_cds -c comparison.txt -t 4
+# orthologr misreads gene names that look like numbers or dates (G. max), corrupting the ID columns:
+# such names get the prefix dsrX_ in both CDS files for calculate_dnds, which is removed from its table
+# before annotation. A no-op for genomes without such names. Every ID is then checked against the CDS.
+unsafe='^>([0-9+.-]|(NA|TRUE|FALSE|True|False|true|false|T|F|Inf|NaN|NULL)($|[[:space:]]))'
+for f in "$pair"/*_CDS.fasta; do grep -qE "$unsafe" "$f" && { cp "$f" "$f.orig"; awk -v re="$unsafe" '$0 ~ re { sub(/^>/, ">dsrX_") } { print }' "$f.orig" > "$f"; }; done
 run calculate_dnds -c comparison.txt -t "$SLURM_CPUS_PER_TASK"
+for f in "$pair"/*_CDS.fasta.orig; do [ -e "$f" ] && mv "$f" "${f%.orig}"; done
+t="$pair/${pair}_dnds.tsv"
+[ -s "$t" ] && sed -i 's/\bdsrX_//g' "$t"
+python3 -I - "$t" "$pair/q_CDS.fasta" "$pair/s_CDS.fasta" <<'PY' || exit 1
+import sys
+t, q, s = sys.argv[1:]
+names = lambda p: {l[1:].split()[0] for l in open(p) if l.startswith(">")}
+q, s = names(q), names(s)
+rows = [l.rstrip("\n").split("\t") for l in open(t)]
+qi, si = rows[0].index("query_id"), rows[0].index("subject_id")
+bad = sum(r[qi] not in q or r[si] not in s for r in rows[1:])
+print(f"ID check: {len(rows) - 1} rows, {bad} with unknown IDs"); sys.exit(1 if bad or len(rows) < 2 else 0)
+PY
 run append_annotations -c comparison.txt -t 8
 echo "seconds $((SECONDS - t0)) cpus $SLURM_CPUS_PER_TASK" > timing.txt
 sha256sum inputs/*.gff "$pair/${pair}_dnds_annot.tsv" 2>/dev/null | cut -c1-16,65- > sha256.txt
