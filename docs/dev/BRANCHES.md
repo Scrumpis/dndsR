@@ -21,7 +21,7 @@ A temporary branch is allowed when there is a compelling reason:
 Rules:
 
 1. **Say why** the branch exists in `STATUS.md` while it is open, and what has to happen before it is retired.
-2. **Keep it short-lived.** Merge `dev` into it, rather than rebasing, whenever `dev` moves, so that hashes cited by studies and records stay valid.
+2. **Keep it short-lived.** A development branch (`feat/*`, `fix/*`) takes `dev`'s changes by merging `dev` into it, never by rebasing, so that hashes cited by studies and records stay valid. A patch-release branch (`release/v*`) never merges `dev`, which would bring unreleased development into the patch; it receives only the approved fix and its tests, as commits made on it or cherry-picked onto it (rule 6).
 3. **Test it before integration.** Every test workflow runs on pushes to `dev`, `feat/**`, `fix/**`, and `release/**`, on pull requests into `dev` or `main`, and by hand (Actions, "Run workflow"). A branch is integrated only when its own CI and the local gate (`tools/dev/check.sh --rcmd-check`, and `--regression` when results can change) pass.
 4. **Integrate with a merge commit**, never by squash or rebase, so its history and provenance are kept.
 5. **Retire it** once integrated and once `dev`'s CI passes with it: the maintainer deletes it on GitHub and locally. A change that exists only on a temporary branch is never deleted; check with `git log dev..<branch>` first.
