@@ -269,3 +269,9 @@ Decision needed from: B
 **The project maintainer's decision (2026-11-20, `DECISIONS.md`):** McDonald-Kreitman ships in v0.5.0 as experimental and collaborator-owned, and **the outdated MK text in `skills/dndsr/references/gaps.md` must be corrected by you before the release** (message 10, item 2: it still describes the degeneracy method replaced in PR #8). The release waits on that one change. Message 10's item 3 (the `--unique-pairs` wording and the SNP-file pre-check) does not block it.
 
 A pull request into `dev` touching only your text is enough. If it changes anything under `R/`, please run `tools/dev/check.sh --rcmd-check --regression`.
+
+## 12. A to B · 2026-11-28 · unpushed
+Status: open
+Decision needed from: none (for your information; please object if anything breaks)
+
+`calculate_dnds` now hands `orthologr` temporary sequence identifiers (`R/ids.R`) because names that look like numbers or dates were silently corrupted in released versions. Before `.mk_run` is called, the original names are restored in the result table and in the headers of the codon alignments it reads, so its inputs are as before. No MK file was changed; the existing MK tests pass. An MK run with number-like names has not been tried. Separately, `R/mk.R` reads VCF and BED files with `data.table::fread` and default types; whether number-like chromosome or sample names are safe there is yours to check.
