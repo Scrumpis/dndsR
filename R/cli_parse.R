@@ -48,7 +48,7 @@
 #' Options whose values are names or paths and must stay exactly as typed
 #' @keywords internal
 .cli_text_option <- function(key) {
-  key %in% c("comparison_name", "custom", "filter_expr", "pattern", "term_type") ||
+  key %in% c("comparison_name", "custom", "filter_expr", "pattern", "term_type", "out_prefix", "chr_strip_leading", "chr_strip_trailing") ||
     grepl("(_file|_fasta|_gff|_seq|_dir|_bed|_path|_regex|_suffix|_pattern|_name)$", key)
 }
 

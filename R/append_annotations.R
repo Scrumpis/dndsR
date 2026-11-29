@@ -81,7 +81,7 @@ append_annotations <- function(dnds_file = NULL,
 
   ## ---------- readers ----------
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }
@@ -205,6 +205,7 @@ append_annotations <- function(dnds_file = NULL,
       value
     }
     ids <- first_value("ID")
+    collisions <- .gff_id_collisions(ids, first_value("Parent"))
     # extract_cds names sequences as Bioconductor does, without prefixes such as gene-.
     ids <- .normalize_gff_id(ids)
     parents <- first_value("Parent")
@@ -262,7 +263,7 @@ append_annotations <- function(dnds_file = NULL,
       }
     }
 
-    list(children = children, own_terms = own_terms, own_attrs = own_attrs, own_coords = own_coords)
+    list(children = children, own_terms = own_terms, own_attrs = own_attrs, own_coords = own_coords, collisions = collisions)
   }
 
   .union_lists <- function(lst) {
@@ -418,7 +419,7 @@ append_annotations <- function(dnds_file = NULL,
     if (!file.exists(s_gff))     stop("subject_gff not found: ", s_gff)
 
     vmsg(sprintf("Reading dN/dS: %s", dnds_path))
-    dnds <- utils::read.table(dnds_path, sep = "\t", header = TRUE,
+    dnds <- .read_id_table(dnds_path, sep = "\t", header = TRUE,
                              stringsAsFactors = FALSE, quote = "", comment.char = "")
 
     if (!all(c("query_id","subject_id") %in% names(dnds))) {
@@ -441,6 +442,8 @@ append_annotations <- function(dnds_file = NULL,
 
     q_ids <- unique(dnds$query_id)
     s_ids <- unique(dnds$subject_id)
+    q_unreliable <- .unreliable_gff_ids(q_maps$collisions, q_ids, "the query GFF")
+    s_unreliable <- .unreliable_gff_ids(s_maps$collisions, s_ids, "the subject GFF")
     vmsg(sprintf("Annotating IDs (q=%d, s=%d) with threads=%d...", length(q_ids), length(s_ids), threads))
 
     tq <- max(1L, threads %/% 2L)
@@ -492,6 +495,11 @@ append_annotations <- function(dnds_file = NULL,
     d$s_gff_seqname <- mapv(s_ann, "GFF_SEQID")[match(d$subject_id, s_ann$ID)]
     d$s_gff_start   <- mapv(s_ann, "GFF_START")[match(d$subject_id, s_ann$ID)]
     d$s_gff_end     <- mapv(s_ann, "GFF_END")[match(d$subject_id,   s_ann$ID)]
+
+    # Leave every added column empty for genes whose GFF features could not be told apart.
+    added <- setdiff(names(d), names(dnds))
+    d[d$query_id %in% q_unreliable, grep("^q_", added, value = TRUE)] <- NA
+    d[d$subject_id %in% s_unreliable, grep("^s_", added, value = TRUE)] <- NA
 
     # Ensure numeric for downstream overlap tools
     d$q_gff_start <- suppressWarnings(as.numeric(d$q_gff_start))

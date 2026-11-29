@@ -1,3 +1,13 @@
+# dndsR 0.4.1
+
+Fixes four defects in which a run succeeded while genes, genomes, or names were mixed up (v0.2.0 to v0.4.0). Check earlier results: `docs/advisories/gene-id-integrity.md`. No method or default changes; on the real genomes compared with v0.4.0, result tables are byte-identical.
+
+- Fixed: sequence names that look like numbers or dates could turn `query_id` or `subject_id` values into `NA` or other values. `calculate_dnds` now uses temporary identifiers inside and restores your names, never writes a table with an ID that is not an input name, and warns about an existing damaged table.
+- Fixed: query and subject genome files with the same name were silently replaced by one genome. `extract_cds` and `calculate_dnds` now stop.
+- Fixed: contig, comparison, and contrast names such as `001` or `007` were rewritten when read. Names are converted only where nothing changes.
+- Fixed: annotation merged unrelated GFF features whose IDs differ only by a type prefix, giving genes each other's coordinates and terms (seen in public potato RefSeq). `append_annotations` and `dnds_ideogram` now leave the affected genes unannotated and warn, naming them.
+- Fixed: repeated sequence names now give a clear error; `--out-prefix` and the chromosome-stripping patterns are kept as typed on the command line.
+
 # dndsR 0.4.0
 
 Nothing here changes an existing default, algorithm, or the content of an existing table.

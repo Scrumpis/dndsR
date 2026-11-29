@@ -103,7 +103,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
   ideogram_dots <- list(...)
 
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }
@@ -129,7 +129,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
   }
 
   .read_karyotype <- function(fai_path) {
-    fai <- utils::read.table(fai_path, sep = "\t", header = FALSE,
+    fai <- .read_names_table(fai_path, sep = "\t", header = FALSE,
                              stringsAsFactors = FALSE, quote = "", comment.char = "")
     if (!nrow(fai)) stop("FAI appears empty: ", fai_path, call. = FALSE)
     data.frame(
@@ -176,6 +176,13 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     g <- try(.read_gff_features(gff_path), silent = TRUE)
     if (inherits(g, "try-error")) die("Could not read GFF: %s", gff_path)
     names(g) <- paste0("V", 1:9)
+    attr_value <- function(key) {
+      has <- grepl(paste0("(^|;)", key, "="), g$V9)
+      value <- rep(NA_character_, nrow(g))
+      value[has] <- sub(paste0("^(?:[^;]*;)*?", key, "=([^;]*).*$"), "\\1", g$V9[has], perl = TRUE)
+      value
+    }
+    collisions <- .gff_id_collisions(attr_value("ID"), attr_value("Parent"))
     if (restrict_gene && "V3" %in% names(g) && any(g$V3 == "gene", na.rm = TRUE)) {
       g <- g[g$V3 == "gene", , drop = FALSE]
     }
@@ -201,6 +208,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     df <- data.frame(id = ids[keep], chr = seqid[keep], start = start[keep], stringsAsFactors = FALSE)
     df <- df[!duplicated(df$id), , drop = FALSE]
     rownames(df) <- df$id
+    attr(df, "collisions") <- collisions
     df
   }
 
@@ -208,10 +216,12 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     miss <- setdiff(id_col, names(d))
     if (length(miss)) die("Input missing required column(s): %s", paste(miss, collapse = ", "))
     ids <- d[[id_col]]
+    unreliable <- .unreliable_gff_ids(attr(id_map, "collisions"), ids, paste("the", if (out_prefix == "q") "query" else "subject", "GFF"))
     # Exact matching: rownames lookup would let g10 partially match g101.
     m   <- id_map[match(ids, rownames(id_map)), , drop = FALSE]
     d[[paste0(out_prefix, "_gff_seqname")]] <- m$chr
     d[[paste0(out_prefix, "_gff_start")]]   <- m$start
+    d[ids %in% unreliable, paste0(out_prefix, c("_gff_seqname", "_gff_start"))] <- NA
     d
   }
 
@@ -287,7 +297,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     }
 
     req_cli("Loading: %s", merged_path)
-    d <- utils::read.table(merged_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
+    d <- .read_id_table(merged_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
 
     # required cols
     need0 <- c("query_id","subject_id")
@@ -606,7 +616,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
         s_map <- .gff_index(df$subject_gff[i], restrict_gene = restrict_gff_to_gene)
 
         req_cli("Joining coords \u2192 intermediate: %s", basename(inter_path))
-        D <- utils::read.table(dnds_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
+        D <- .read_id_table(dnds_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
 
         # In either mode we need coords; numeric cols checked later in .one_side
         need0 <- c("query_id","subject_id")

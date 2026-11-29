@@ -161,7 +161,7 @@ calculate_dnds <- function(comparison_file = NULL,
 
     # ---- helper: read whitespace-delimited ----
     read_ws <- function(hdr) {
-      utils::read.table(
+      .read_names_table(
         x,
         header = hdr,
         sep = "",
@@ -247,7 +247,7 @@ calculate_dnds <- function(comparison_file = NULL,
   .read_seq_list <- function(x) {
 
     read_ws <- function(hdr) {
-      utils::read.table(
+      .read_names_table(
         x,
         header = hdr,
         sep = "",
@@ -332,6 +332,10 @@ calculate_dnds <- function(comparison_file = NULL,
 
     q_in <- file.path(comp_dir, paste0(q_base, suffix))
     s_in <- file.path(comp_dir, paste0(s_base, suffix))
+    # Two genomes with one file name share one extracted file, which holds only one of them (v0.2.0 to
+    # v0.4.0 made such files without complaint).
+    gff <- function(key) if (key %in% names(row) && !is.na(row[[key]])) as.character(row[[key]]) else ""
+    .stop_shared_outputs(data.frame(cds_path = c(q_in, s_in), fasta = c(qfa, sfa), gff = c(gff("query_gff"), gff("subject_gff"))))
 
     list(
       query_file = normalizePath(q_in, mustWork = FALSE),
@@ -354,6 +358,10 @@ calculate_dnds <- function(comparison_file = NULL,
 
     if (!isTRUE(overwrite) && file.exists(out_tsv) && file.info(out_tsv)$size > 0) {
       why <- .provenance_mismatch(prov_json, q_in, s_in)
+      if (.dnds_ids_look_damaged(out_tsv, q_in, s_in)) {
+        warning(comparison_basename, ": the existing ", basename(out_tsv), " has gene IDs that are not sequence names in ",
+                "the inputs (a defect in dndsR v0.2.0 to v0.4.0, or changed inputs). Do not use it; run with --overwrite.", call. = FALSE)
+      }
       if (is.null(why)) {
         message("Skipping ", comparison_basename, " (exists; inputs unchanged).")
       } else {
@@ -454,7 +462,40 @@ calculate_dnds <- function(comparison_file = NULL,
 
     # orthologr writes files about discarded sequences to the working directory.
     previous_wd <- setwd(comp_dir)
-    res <- tryCatch(do.call(orthologr::dNdS, args), finally = setwd(previous_wd))
+    on.exit(setwd(previous_wd), add = TRUE)
+    # orthologr sees temporary, parser-safe identifiers (see R/ids.R); originals are restored below. The
+    # copies keep the input file names, which orthologr uses to name its files of discarded sequences.
+    safe_dir <- tempfile("dndsr-ids-")
+    dir.create(file.path(safe_dir, "query"), recursive = TRUE)
+    dir.create(file.path(safe_dir, "subject"))
+    on.exit(unlink(safe_dir, recursive = TRUE), add = TRUE)
+    safe_names <- sub("\\.gz$", "", basename(c(q_in, s_in)))
+    # orthologr names working files by file name alone: the two must differ.
+    if (safe_names[1] == safe_names[2]) safe_names <- paste0(c("query_", "subject_"), safe_names)
+    safe <- c(query = file.path(safe_dir, "query", safe_names[1]), subject = file.path(safe_dir, "subject", safe_names[2]))
+    maps <- list(query = .write_safe_fasta(q_in, safe[["query"]], "dndsrq"),
+                 subject = .write_safe_fasta(s_in, safe[["subject"]], "dndsrs"))
+    call_args <- args
+    # Only files this run writes are restored: earlier copies of the same files are removed first (they are
+    # being replaced), and restoration also happens if the run stops.
+    run_dir <- normalizePath(comp_dir)   # absolute: the working directory is now comp_dir
+    written <- file.path(run_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
+    alignments <- file.path(run_dir, "orthologr_alignment_files")
+    unlink(c(written, alignments), recursive = TRUE)
+    on.exit(.restore_fasta_ids(c(written[file.exists(written)],
+                                 list.files(alignments, recursive = TRUE, full.names = TRUE)), maps), add = TRUE)
+    call_args$query_file <- safe[["query"]]
+    call_args$subject_file <- safe[["subject"]]
+    res <- tryCatch(do.call(orthologr::dNdS, call_args),
+                    error = function(e) {
+                      msg <- conditionMessage(e)
+                      msg <- gsub(safe[["query"]], q_in, gsub(safe[["subject"]], s_in, msg, fixed = TRUE), fixed = TRUE)
+                      stop(msg, call. = FALSE)
+                    },
+                    finally = setwd(previous_wd))
+    # Restore the original names, and check them, before anything is written.
+    res <- .restore_id_columns(res, maps, comparison_basename)
+    .check_dnds_ids(res, q_in, s_in, comparison_basename)
 
     utils::write.table(
       res,
@@ -532,4 +573,28 @@ calculate_dnds <- function(comparison_file = NULL,
   out <- run_dnds(comparison_basename = comparison_name, row = row)
   message("All dN/dS calculations complete.")
   invisible(out)
+}
+
+# The last check before a table is written (and the test of existing tables): every ID must be one of the
+# input sequence names. With temporary identifiers (R/ids.R) a failure here means something else went wrong.
+.stop_dnds_ids <- function(comparison, detail) {
+  stop(comparison, ": the gene IDs in the results do not match the input sequences, so no table was written (",
+       detail, "). Please report this with your sequence names.", call. = FALSE)
+}
+
+.check_dnds_ids <- function(res, query_file, subject_file, comparison) {
+  known <- function(path) .fasta_headers(path)$names
+  bad <- c(query = sum(!as.character(res$query_id) %in% known(query_file)),
+           subject = sum(!as.character(res$subject_id) %in% known(subject_file)))
+  if (any(bad > 0)) .stop_dnds_ids(comparison, paste(sprintf("%d of %d %s IDs unknown", bad, nrow(res), names(bad))[bad > 0], collapse = "; "))
+  invisible(TRUE)
+}
+
+# TRUE if an existing dN/dS table has IDs that are not sequence names of the present inputs. FALSE when it
+# cannot be checked (inputs or columns absent).
+.dnds_ids_look_damaged <- function(table_file, query_file, subject_file) {
+  if (is.na(query_file) || is.na(subject_file) || !file.exists(query_file) || !file.exists(subject_file)) return(FALSE)
+  t <- tryCatch(.read_id_table(table_file, quote = "", comment.char = "", stringsAsFactors = FALSE), error = function(e) NULL)
+  if (is.null(t) || !all(c("query_id", "subject_id") %in% names(t))) return(FALSE)
+  !all(t$query_id %in% .fasta_headers(query_file)$names) || !all(t$subject_id %in% .fasta_headers(subject_file)$names)
 }

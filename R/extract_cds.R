@@ -197,7 +197,7 @@ extract_cds <- function(comparison_name = NULL,
       df <- x
     } else {
       read_ws <- function(hdr) {
-        utils::read.table(
+        .read_names_table(
           x,
           header = hdr,
           sep = "",
@@ -321,6 +321,13 @@ extract_cds <- function(comparison_name = NULL,
       NULL
     }
 
+    # Query and subject with the same file name would write the same file, and one genome would silently
+    # stand in for the other.
+    if (!is.null(s_base) && !is.null(subject_gff) && nzchar(subject_gff)) {
+      .stop_shared_outputs(data.frame(cds_path = paste0(c(q_base, s_base), cds_suffix),
+                                      fasta = c(query_fasta, subject_fasta), gff = c(query_gff, subject_gff)))
+    }
+
     vmsg("== ", comparison_name, " ==")
     q_res <- .extract_one(query_fasta, query_gff, q_base)
 
@@ -374,7 +381,10 @@ extract_cds <- function(comparison_name = NULL,
     tasks$cds_path <- paste0(tasks$out_base, cds_suffix)
     tasks$prot_path <- paste0(tasks$out_base, protein_suffix)
 
-    # Deduplicate by the actual output file target
+    # Deduplicate by the actual output file target. Different inputs that would write the same file (for
+    # example query and subject both called genome.fasta) must not be merged: one would silently stand in
+    # for the other.
+    .stop_shared_outputs(tasks)
     dedup_key <- if (isTRUE(export_proteins)) tasks$prot_path else tasks$cds_path
     tasks_unique <- tasks[!duplicated(dedup_key), , drop = FALSE]
 

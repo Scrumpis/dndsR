@@ -37,3 +37,5 @@ Linux amd64 HPC node, singularity-ce 4.1.2, no Docker. Image `sha256:feb5e4b1ceb
 ## Not verified
 
 Docker; macOS; Windows; R from CRAN and Bioconductor on a working system; GitHub Actions; gene-level `dnds_state_contrast`; an agent completing the full workflow, unless recorded in `docs/dev/PROGRESS.md`.
+| v0.4.1 patch: package tests in the v0.4.0 image, with DIAMOND and orthologr | 114 tests | Pass |
+| v0.4.1 patch against v0.4.0: CDS, dN/dS, and annotated tables for a public genome pair and one further genome set | byte comparison | Identical |

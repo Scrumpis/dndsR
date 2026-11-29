@@ -493,7 +493,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
 
   # ---------- generic helpers (existing) ----------
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }
@@ -849,7 +849,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
   .load_df <- function(obj) {
     if (is.null(obj)) return(NULL)
     if (is.character(obj) && length(obj) == 1L && file.exists(obj)) {
-      return(utils::read.table(obj, header = TRUE, sep = "\t", quote = "", stringsAsFactors = FALSE, check.names = FALSE))
+      return(.read_id_table(obj, header = TRUE, sep = "\t", quote = "", stringsAsFactors = FALSE, check.names = FALSE))
     }
     if (is.data.frame(obj)) return(obj)
     NULL
@@ -1159,7 +1159,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
   # ---------- Decide release & load InterPro resources ----------
   .collect_all_iprs_from_comp <- function(path, term_sep = ";") {
     if (!file.exists(path)) return(character(0))
-    d <- utils::read.table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
+    d <- .read_id_table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
     .collect_iprs_from_df(d, term_sep = term_sep)
   }
 
@@ -1505,7 +1505,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
       stop("Annotated dN/dS file not found: ", in_file, ". Run append_annotations first.", call. = FALSE)
     }
 
-    d <- utils::read.table(in_file, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
+    d <- .read_id_table(in_file, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
 
     strat_types <- .infer_strat_types(d)
     if (isTRUE(stratify_by_type) && (is.null(strat_types) || !length(strat_types))) {

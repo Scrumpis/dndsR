@@ -4,7 +4,7 @@ description: Installs and runs dndsR, an R package and CLI for pairwise dN/dS an
 license: MIT
 compatibility: Needs bash and git, plus Singularity, Apptainer, or Docker, or an R installation with dndsR's dependencies. Only Linux amd64 with Singularity has been tested. Cloning and pulling the image need network access unless both are already present.
 metadata:
-  software-version: "0.4.0"
+  software-version: "0.4.1"
   skill-status: "core workflow tested on a designed example and public genomes; see references/verification.md"
 ---
 
@@ -28,9 +28,9 @@ If `dndsr --help` lists commands, go to step 3. Without containers, use the test
 Tell the user first: this downloads 1.3 GB, and writes to `~/.config/dndsr`, `~/.dndsr/rlib`, and `~/.local/bin`. The image holds dependencies; dndsR is installed from the clone, which must stay in place. Replace `singularity` with `apptainer` if that is what is available (untested).
 
 ```
-git clone --branch v0.4.0 https://github.com/Scrumpis/dndsR
+git clone --branch v0.4.1 https://github.com/Scrumpis/dndsR
 cd dndsR
-singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:feb5e4b1cebe574bb0a1962d0589a3325ddf5d12fa599def72d2b2ddd24d7e11
+singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da
 tools/dndsr-install install --engine singularity --sif dndsr.sif
 export PATH="$HOME/.local/bin:$PATH"
 ```
@@ -70,6 +70,8 @@ dndsr dnds_summary -c comparison_file.txt --regions-bed regions.bed
 `calculate_dnds` can take many hours on whole genomes, so on a cluster use the scheduler. Commands and options: [references/commands.md](references/commands.md). Output columns: [docs/output-files.md](../../docs/output-files.md).
 
 Check `<comparison>/<genome>_CDS_qc.tsv` for exclusions, and the number of pairs in `<comparison>_dnds.tsv`, before interpreting results. `calculate_dnds` reports undefined, low-dS, high-dS, and outlier pairs: pass that on to the user.
+
+**Integrity (check before reusing old results).** v0.2.0 to v0.4.0 could silently mix up genes or genomes: sequence names like numbers or dates, query and subject genome files with the same name, contig or comparison names like `001`, and GFF IDs such as `gene-A` beside `A`. For results made with those versions, run the checks in [the advisory](../../docs/advisories/gene-id-integrity.md), tell the user what they show, and rerun affected comparisons from `extract_cds` into a new folder. v0.4.1 stops on shared genome file names: rename, do not work around. It leaves genes with colliding GFF IDs unannotated and warns: tell the user which.
 
 `covariate_enrichment` needs v0.4.0 or later, so check that `dndsr --help` lists it. `go_enrichment` and `term_enrichment` give a calibration warning on every run, and record it in `<comparison>_go_enrichment_notice.json` or `<comparison>_term_enrichment_notice.json`: pass it on to the user. Their defaults and tables are unchanged.
 

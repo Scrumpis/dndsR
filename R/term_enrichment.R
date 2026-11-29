@@ -137,7 +137,7 @@ term_enrichment <- function(dnds_annot_file = NULL,
   .msg <- function(...) if (isTRUE(verbose)) message(...)
 
   .read_dnds_annot <- function(path) {
-    utils::read.table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
+    .read_id_table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
                       quote = "", comment.char = "", check.names = FALSE)
   }
 
@@ -148,7 +148,7 @@ term_enrichment <- function(dnds_annot_file = NULL,
   }
 
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }
@@ -203,7 +203,7 @@ term_enrichment <- function(dnds_annot_file = NULL,
   .load_df <- function(obj) {
     if (is.null(obj)) return(NULL)
     if (is.character(obj) && length(obj) == 1L && file.exists(obj)) {
-      return(utils::read.table(obj, header = TRUE, sep = "\t", quote = "",
+      return(.read_id_table(obj, header = TRUE, sep = "\t", quote = "",
                                stringsAsFactors = FALSE, check.names = FALSE))
     }
     if (is.data.frame(obj)) return(obj)

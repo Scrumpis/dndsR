@@ -85,7 +85,7 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
   files <- if (!is.null(dnds_annot_file)) {
     dnds_annot_file
   } else {
-    comparisons <- utils::read.table(comparison_file, header = FALSE, sep = "", quote = "\"", comment.char = "",
+    comparisons <- .read_names_table(comparison_file, header = FALSE, sep = "", quote = "\"", comment.char = "",
                                      stringsAsFactors = FALSE, strip.white = TRUE, blank.lines.skip = TRUE)
     names_found <- setdiff(comparisons[[1]], "comparison_name")
     file.path(output_dir, names_found, paste0(names_found, "_dnds_annot.tsv"))
@@ -179,7 +179,7 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
 
 #' @noRd
 .covariate_enrichment_side <- function(path, side, terms, ontologies, pos_threshold, max_dnds, filter_expr, min_total, min_pos, verbose) {
-  d <- utils::read.table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "", check.names = FALSE)
+  d <- .read_id_table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "", check.names = FALSE)
   prefix <- if (side == "query") "q" else "s"
   len_col <- paste0(prefix, "_len")
   needed <- c("dS", "dNdS", len_col)

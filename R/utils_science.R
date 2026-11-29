@@ -133,6 +133,61 @@
   sub("^(gene|rna|transcript|cds|exon)-", "", x)
 }
 
+# Annotation looks every feature up by its ID without the type prefix, so features whose IDs normalize to one
+# key are merged. Within one top-level gene that is harmless (RefSeq gene-X and rna-X, or an exon and a
+# transcript of the same gene). Across genes (gene-A and A, or one gene's exon-T-2 and the gene T-2) each
+# takes the other's coordinates and terms. Returns the names of the genes and features so affected; `ids` and
+# `parents` are the raw ID and Parent values, one per GFF line. Public RefSeq genomes have such collisions
+# among tRNA genes, which are never in a dN/dS table, and potato has some among coding genes, so only the
+# affected genes being annotated are treated, and the run continues.
+.gff_id_collisions <- function(ids, parents) {
+  use <- !is.na(ids) & nzchar(ids)
+  raw <- unique(ids[use])
+  key <- .normalize_gff_id(raw)
+  shared <- unique(key[duplicated(key)])
+  if (!length(shared)) return(character(0))
+  has_parent <- use & !is.na(parents) & nzchar(parents)
+  # Hashed lookup: a large annotation has hundreds of thousands of features, and many shared keys.
+  parent_of <- list2env(lapply(split(parents[has_parent], ids[has_parent]),
+                               function(p) unique(unlist(strsplit(p, ",", fixed = TRUE)))), hash = TRUE)
+  lineage <- function(id) {                       # the feature and all its ancestors
+    seen <- id; queue <- id
+    while (length(queue)) {
+      up <- unlist(mget(queue, envir = parent_of, ifnotfound = list(NULL)), use.names = FALSE)
+      queue <- setdiff(up, seen)
+      seen <- c(seen, queue)
+    }
+    seen
+  }
+  has_own_parent <- function(x) vapply(x, exists, logical(1), envir = parent_of, inherits = FALSE)
+  affected <- character(0)
+  for (group in split(raw[key %in% shared], key[key %in% shared])) {
+    lines <- lapply(group, lineage)
+    roots <- lapply(lines, function(l) l[!has_own_parent(l)])
+    joined <- seq_along(group) == 1L
+    repeat {                                      # members are one gene's if their top-level features connect
+      top <- unlist(roots[joined], use.names = FALSE)
+      more <- joined | vapply(roots, function(r) any(r %in% top), logical(1))
+      if (identical(more, joined)) break
+      joined <- more
+    }
+    if (!all(joined)) affected <- c(affected, .normalize_gff_id(unlist(lines, use.names = FALSE)))
+  }
+  unique(affected)
+}
+
+# Returns the genes being annotated whose annotation cannot be trusted, with a warning naming them. Their
+# coordinates and terms are left empty: an empty value is recognisable, another gene's value is not.
+.unreliable_gff_ids <- function(affected, wanted, gff) {
+  hit <- intersect(wanted, affected)
+  if (length(hit)) {
+    warning(length(hit), " gene(s) get no annotation from ", gff, ": IDs that differ only by a type prefix would ",
+            "give them another gene's coordinates and terms (", paste(utils::head(sort(hit), 6), collapse = ", "),
+            if (length(hit) > 6) ", ...", "). See docs/advisories/gene-id-integrity.md.", call. = FALSE)
+  }
+  hit
+}
+
 #' Stop or report when dN/dS gene IDs are not found in a GFF
 #'
 #' @param seqid Sequence name found for each gene; NA or empty where the gene was not found.

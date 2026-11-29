@@ -19,7 +19,7 @@
 #'
 #' @keywords internal
 .read_ws <- function(path, header_try = TRUE) {
-  utils::read.table(path,
+  .read_names_table(path,
                     header           = header_try,
                     sep              = "",
                     quote            = "\"",
@@ -827,7 +827,7 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
   }
 
   .read_tsv <- function(path) {
-    d <- utils::read.table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
+    d <- .read_id_table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
                            quote = "", comment.char = "", check.names = FALSE)
     .clean_colnames(d)
   }
