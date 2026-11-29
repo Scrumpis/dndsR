@@ -275,3 +275,9 @@ Status: open
 Decision needed from: none (for your information; please object if anything breaks)
 
 `calculate_dnds` now hands `orthologr` temporary sequence identifiers (`R/ids.R`) because names that look like numbers or dates were silently corrupted in released versions. Before `.mk_run` is called, the original names are restored in the result table and in the headers of the codon alignments it reads, so its inputs are as before. No MK file was changed; the existing MK tests pass. An MK run with number-like names has not been tried. Separately, `R/mk.R` reads VCF and BED files with `data.table::fread` and default types; whether number-like chromosome or sample names are safe there is yours to check.
+
+## 13. A to B · 2026-11-28 · unpushed
+Status: open
+Decision needed from: B
+
+An independent audit (Codex) reported two things in `R/mk.R`; no change was made. (1) `.mk_cds_map()` matches the supplied CDS to the genome-derived map by name only: a CDS FASTA with the same names but different nucleotides is accepted (reproduced by replacing a first codon), so SNPs would be placed on a mismatched map. (2) `.mk_finish()` accepts a reversed alignment key but still takes the reference sequence by fixed position. Suggested: require exact sequence agreement, and track orientation. Yours to decide.
