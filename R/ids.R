@@ -82,7 +82,8 @@
   text <- x
   text[text %in% "NA"] <- NA_character_
   out <- utils::type.convert(text, as.is = TRUE, na.strings = "NA")
-  if (identical(as.character(out), text)) out else text
+  # A value that would become missing (NaN) stays as written.
+  if (identical(as.character(out), text) && !any(is.na(out) & !is.na(text))) out else text
 }
 
 # read.table for files of names (comparisons, contrasts, regions, FASTA indexes).

@@ -497,6 +497,11 @@ append_annotations <- function(dnds_file = NULL,
     d$q_attributes <- mapv(q_ann, "ATTR")[match(d$query_id,   q_ann$ID)]
     d$s_attributes <- mapv(s_ann, "ATTR")[match(d$subject_id, s_ann$ID)]
 
+    # Term columns an earlier annotation left, for which nothing is found now, are emptied, not kept.
+    for (L in setdiff(labs, present_labs)) {
+      for (col in intersect(paste0(c("q_", "s_"), tolower(L)), names(d))) d[[col]] <- NA
+    }
+
     for (L in present_labs) {
       lname <- tolower(L)
       d[[paste0("q_", lname)]] <- mapv(q_ann, L)[match(d$query_id,   q_ann$ID)]

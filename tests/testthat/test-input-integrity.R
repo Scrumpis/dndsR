@@ -97,10 +97,13 @@ test_that("GFF features are merged only along one line of descent", {
   # Potato RefSeq: one gene's exon and another gene's transcript. The name means the transcript.
   potato <- lookup("gene-L", NA, "gene", "rna-T", "gene-L", "mRNA", "exon-T-2", "rna-T", "exon", "gene-L-2", NA, "gene", "rna-T-2", "gene-L-2", "mRNA")
   expect_setequal(potato$separate, c("exon-T-2", "rna-T-2"))
-  expect_identical(potato$resolve[["T-2"]], "rna-T-2")
+  expect_identical(potato$resolve[["T-2"]], "\001rna-T-2")
   # RefSeq tRNA: an exon and another gene with that name. The name means the gene.
   trna <- lookup("gene-Y", NA, "gene", "exon-Y-2", "gene-Y", "exon", "gene-Y-2", NA, "gene", "rna-Y-2", "gene-Y-2", "tRNA")
-  expect_identical(trna$resolve[["Y-2"]], "gene-Y-2")
+  expect_identical(trna$resolve[["Y-2"]], "\001gene-Y-2")
+  # A separated feature cannot share a node with another whose normalized ID equals its full ID.
+  nested <- lookup("gene-A", NA, "gene", "exon-A", "gene-B", "exon", "gene-B", NA, "gene", "gene-gene-A", NA, "gene")
+  expect_identical(anyDuplicated(dndsR:::.gff_node(c("gene-A", "exon-A", "gene-B", "gene-gene-A"), nested$separate)), 0L)
 })
 
 test_that("annotation gives each gene its own coordinates and terms despite colliding IDs", {
@@ -125,10 +128,13 @@ test_that("annotation gives each gene its own coordinates and terms despite coll
   expect_identical(grepl("GO:0005524", out$q_attributes), c(FALSE, TRUE, FALSE))
   # Annotating a table that already carries wrong values replaces them, including by nothing.
   out$q_attributes[3] <- "stale"
+  out$q_ipr <- "IPR000001"                     # a term column for which this GFF has nothing
   again <- file.path(dir, "again_dnds.tsv")
   utils::write.table(out, again, sep = "\t", quote = FALSE, row.names = FALSE)
   suppressWarnings(run(again, file.path(dir, "again.tsv")))
-  expect_true(is.na(utils::read.delim(file.path(dir, "again.tsv"), quote = "")$q_attributes[3]))
+  second <- utils::read.delim(file.path(dir, "again.tsv"), quote = "")
+  expect_true(is.na(second$q_attributes[3]))
+  expect_true(all(is.na(second$q_ipr)))
 })
 
 test_that("plain numeric gene IDs still compare as numbers", {
@@ -137,6 +143,7 @@ test_that("plain numeric gene IDs still compare as numbers", {
   t <- dndsR:::.read_id_table(f, quote = "", comment.char = "")
   expect_identical(t$query_id, c(7L, 200L))
   expect_identical(t$subject_id, c("007", "10"))
+  expect_identical(dndsR:::.convert_lossless(c("NaN", "1")), c("NaN", "1"))
 })
 
 test_that("command-line names and patterns stay as typed", {

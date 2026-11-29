@@ -69,6 +69,6 @@ collides("genome.gff3")
 
 ## What to do
 
-- **With v0.4.1:** rerun affected comparisons from `extract_cds` with `--overwrite`, in a new output folder. Defect 2 now stops with a message: rename one genome file. Defect 4 needs no renaming: affected genes come out unannotated, with a warning.
+- **With v0.4.1:** rerun affected comparisons from `extract_cds` with `--overwrite`, in a new output folder. Defect 2 now stops with a message: rename one genome file. Defect 4 needs no renaming: rerun `append_annotations`. Only a name that fits two different features comes out empty, with a warning.
 - **Containers:** the published images contain the dndsR of their release. Install v0.4.1 from the clone (`tools/dndsr-install`) or use a v0.4.1 image once one is published.
 - **Until then:** give every sequence a letter prefix in both CDS files (and map it back for annotation); give genome files distinct names; use contig and comparison names that start with a letter.

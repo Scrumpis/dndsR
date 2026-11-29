@@ -148,7 +148,7 @@
 # Annotation looks features up by ID without the type prefix. Features whose IDs then coincide may be merged
 # only if they lie on one line of descent (RefSeq gene-X and its child rna-X). Any others (gene-A and A; one
 # gene's exon-T-2 and another's rna-T-2, as in public potato RefSeq) keep their full IDs as separate features.
-# Returns those IDs, and for each affected name the one feature it means: the single candidate that is not an
+# Returns those IDs, and for each affected name the node of the one feature it means: the single candidate that is not an
 # exon or CDS and has no other candidate above it, or NA when two different features fit the name.
 # `ids`, `parents`, and `types` are the raw ID and Parent values and the type, one per GFF line.
 .gff_lookup <- function(ids, parents, types) {
@@ -183,13 +183,14 @@
     if (!length(candidates)) candidates <- seq_along(group)
     top <- candidates[vapply(candidates, function(i) !any(group[setdiff(candidates, i)] %in% lines[[i]]), logical(1))]
     separate <- c(separate, group)
-    resolve[.normalize_gff_id(group[1])] <- if (length(top) == 1L) group[top] else NA_character_
+    resolve[.normalize_gff_id(group[1])] <- if (length(top) == 1L) .gff_node(group[top], group) else NA_character_
   }
   list(separate = separate, resolve = resolve)
 }
 
-# The name a feature is filed under: its ID without the type prefix, unless it must stay separate.
-.gff_node <- function(ids, separate) ifelse(ids %in% separate, ids, .normalize_gff_id(ids))
+# The name a feature is filed under: its ID without the type prefix. A feature that must stay separate is filed
+# under its full ID behind a control character, which no ID contains, so no other feature can share it.
+.gff_node <- function(ids, separate) ifelse(ids %in% separate, paste0("\001", ids), .normalize_gff_id(ids))
 
 # Warns about names that fit two different features; their annotation is left empty.
 .warn_ambiguous <- function(names, gff) {
