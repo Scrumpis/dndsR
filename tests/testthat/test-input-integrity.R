@@ -81,35 +81,69 @@ test_that("a cached extraction shared by two genomes is not used", {
   expect_false(file.exists(file.path(dir, "out", "x", "x_dnds.tsv")))
 })
 
-test_that("GFF ID collisions matter only across genes, and only for genes being annotated", {
-  # Features given as ID, Parent pairs; returns the affected names.
-  hit <- function(...) { x <- matrix(c(...), ncol = 2, byrow = TRUE); sort(dndsR:::.gff_id_collisions(x[, 1], x[, 2])) }
-  expect_identical(hit("gene-A", NA, "A", NA), "A")
-  # One gene's transcript taking another gene's name: both genes are affected.
-  expect_setequal(hit("gene-A", NA, "gene-B", NA, "A", "gene-B"), c("A", "B"))
-  # Within one gene: RefSeq's gene and transcript, and an exon sharing its sister transcript's key.
-  expect_length(hit("gene-X", NA, "rna-X", "gene-X", "cds-X", "rna-X"), 0)
-  expect_length(hit("gene-X", NA, "rna-X", "gene-X", "exon-X-2", "rna-X", "rna-X-2", "gene-X"), 0)
-  # Public RefSeq tRNA genes: exon 2 of one gene and the gene named the same. Only those two names are affected.
-  trna <- hit("gene-TRNY", NA, "rna-TRNY", "gene-TRNY", "exon-TRNY-2", "rna-TRNY", "gene-TRNY-2", NA, "rna-TRNY-2", "gene-TRNY-2")
-  expect_setequal(trna, c("TRNY", "TRNY-2"))
-  expect_silent(expect_length(dndsR:::.unreliable_gff_ids(trna, c("GENE1", "GENE2"), "g"), 0))
-  expect_warning(expect_identical(dndsR:::.unreliable_gff_ids(trna, c("GENE1", "TRNY-2"), "the query GFF"), "TRNY-2"), "1 gene.*query GFF.*TRNY-2")
+# Features given as ID, Parent, type triples.
+lookup <- function(...) { x <- matrix(c(...), ncol = 3, byrow = TRUE); dndsR:::.gff_lookup(x[, 1], x[, 2], x[, 3]) }
+
+test_that("GFF features are merged only along one line of descent", {
+  # RefSeq gene and its transcript, and a CDS below: merged as before, nothing to resolve.
+  expect_length(lookup("gene-X", NA, "gene", "rna-X", "gene-X", "mRNA", "cds-X", "rna-X", "CDS")$separate, 0)
+  # Two genes fit the name A: neither is chosen.
+  two <- lookup("gene-A", NA, "gene", "A", NA, "gene")
+  expect_setequal(two$separate, c("gene-A", "A"))
+  expect_true(is.na(two$resolve[["A"]]))
+  # Two genes in one operon share an ancestor but are not one line of descent.
+  operon <- lookup("op", NA, "operon", "gene-A", "op", "gene", "A", "op", "gene")
+  expect_true(is.na(operon$resolve[["A"]]))
+  # Potato RefSeq: one gene's exon and another gene's transcript. The name means the transcript.
+  potato <- lookup("gene-L", NA, "gene", "rna-T", "gene-L", "mRNA", "exon-T-2", "rna-T", "exon", "gene-L-2", NA, "gene", "rna-T-2", "gene-L-2", "mRNA")
+  expect_setequal(potato$separate, c("exon-T-2", "rna-T-2"))
+  expect_identical(potato$resolve[["T-2"]], "\001rna-T-2")
+  # RefSeq tRNA: an exon and another gene with that name. The name means the gene.
+  trna <- lookup("gene-Y", NA, "gene", "exon-Y-2", "gene-Y", "exon", "gene-Y-2", NA, "gene", "rna-Y-2", "gene-Y-2", "tRNA")
+  expect_identical(trna$resolve[["Y-2"]], "\001gene-Y-2")
+  # A separated feature cannot share a node with another whose normalized ID equals its full ID.
+  nested <- lookup("gene-A", NA, "gene", "exon-A", "gene-B", "exon", "gene-B", NA, "gene", "gene-gene-A", NA, "gene")
+  expect_identical(anyDuplicated(dndsR:::.gff_node(c("gene-A", "exon-A", "gene-B", "gene-gene-A"), nested$separate)), 0L)
+})
+
+test_that("annotation gives each gene its own coordinates and terms despite colliding IDs", {
   dir <- withr::local_tempdir()
+  line <- function(chr, type, from, to, attr) paste(chr, ".", type, from, to, ".", "+", ".", attr, sep = "\t")
   gff <- file.path(dir, "g.gff3")
-  # gene-A and A are unrelated; gene B is fine and must be annotated as usual.
-  line <- function(type, from, to, attr) paste("c1", ".", type, from, to, ".", "+", ".", attr, sep = "\t")
-  writeLines(c("##gff-version 3", line("gene", 30, 269, "ID=gene-A;Note=GO:0003677"), line("CDS", 30, 269, "Parent=gene-A"),
-               line("gene", 700, 999, "ID=A"), line("CDS", 700, 999, "Parent=A"),
-               line("gene", 1200, 1500, "ID=gene-B"), line("CDS", 1200, 1500, "Parent=gene-B")), gff)
+  writeLines(c("##gff-version 3",
+    # gene L on c1; its second exon's ID collides with the transcript of gene L-2 on c2.
+    line("c1", "gene", 100, 900, "ID=gene-L"), line("c1", "mRNA", 100, 900, "ID=rna-T;Parent=gene-L"),
+    line("c1", "exon", 100, 200, "ID=exon-T-1;Parent=rna-T"), line("c1", "exon", 800, 900, "ID=exon-T-2;Parent=rna-T"),
+    line("c2", "gene", 5000, 6000, "ID=gene-L-2"), line("c2", "mRNA", 5000, 6000, "ID=rna-T-2;Parent=gene-L-2;Note=GO:0005524"),
+    # two different genes both fit the name A
+    line("c1", "gene", 1000, 1100, "ID=gene-A;Note=GO:0003677"), line("c1", "gene", 2000, 2100, "ID=A")), gff)
   f <- file.path(dir, "x_dnds.tsv")
-  writeLines(c("query_id\tsubject_id\tdN\tdS\tdNdS", "A\tA\t0.1\t0.2\t0.5", "B\tB\t0.1\t0.2\t0.5"), f)
-  expect_warning(suppressMessages(append_annotations(dnds_file = f, query_gff = gff, subject_gff = gff,
-                                                     output_file = file.path(dir, "out.tsv"))), "1 gene\\(s\\) get no annotation")
+  writeLines(c("query_id\tsubject_id\tdN\tdS\tdNdS", "L\tL\t0.1\t0.2\t0.5", "L-2\tL-2\t0.1\t0.2\t0.5", "A\tA\t0.1\t0.2\t0.5"), f)
+  run <- function(input, out) suppressMessages(append_annotations(dnds_file = input, query_gff = gff, subject_gff = gff, output_file = out))
+  expect_warning(expect_warning(run(f, file.path(dir, "out.tsv")), "1 gene\\(s\\) get no annotation"), "1 gene")
   out <- utils::read.delim(file.path(dir, "out.tsv"), quote = "")
-  expect_identical(out$dNdS, c(0.5, 0.5))
-  expect_true(all(is.na(out[1, grep("^q_|^s_", names(out))])))
-  expect_identical(c(out$q_gff_start[2], out$q_gff_end[2]), c(1200L, 1500L))
+  expect_identical(out$q_gff_seqname, c("c1", "c2", NA))
+  expect_identical(out$q_gff_start, c(100L, 5000L, NA))
+  expect_identical(out$q_gff_end, c(900L, 6000L, NA))
+  expect_identical(grepl("GO:0005524", out$q_attributes), c(FALSE, TRUE, FALSE))
+  # Annotating a table that already carries wrong values replaces them, including by nothing.
+  out$q_attributes[3] <- "stale"
+  out$q_ipr <- "IPR000001"                     # a term column for which this GFF has nothing
+  again <- file.path(dir, "again_dnds.tsv")
+  utils::write.table(out, again, sep = "\t", quote = FALSE, row.names = FALSE)
+  suppressWarnings(run(again, file.path(dir, "again.tsv")))
+  second <- utils::read.delim(file.path(dir, "again.tsv"), quote = "")
+  expect_true(is.na(second$q_attributes[3]))
+  expect_true(all(is.na(second$q_ipr)))
+})
+
+test_that("plain numeric gene IDs still compare as numbers", {
+  f <- tempfile(fileext = ".tsv")
+  writeLines(c("query_id\tsubject_id", "7\t007", "200\t10"), f)
+  t <- dndsR:::.read_id_table(f, quote = "", comment.char = "")
+  expect_identical(t$query_id, c(7L, 200L))
+  expect_identical(t$subject_id, c("007", "10"))
+  expect_identical(dndsR:::.convert_lossless(c("NaN", "1")), c("NaN", "1"))
 })
 
 test_that("command-line names and patterns stay as typed", {

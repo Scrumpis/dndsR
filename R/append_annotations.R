@@ -205,9 +205,9 @@ append_annotations <- function(dnds_file = NULL,
       value
     }
     ids <- first_value("ID")
-    collisions <- .gff_id_collisions(ids, first_value("Parent"))
+    lookup <- .gff_lookup(ids, first_value("Parent"), as.character(gff_df$type))
     # extract_cds names sequences as Bioconductor does, without prefixes such as gene-.
-    ids <- .normalize_gff_id(ids)
+    ids <- .gff_node(ids, lookup$separate)
     parents <- first_value("Parent")
     matches_term <- grepl(any_rx, attributes, perl = TRUE, ignore.case = TRUE)
     text <- .term_text(attributes)
@@ -221,7 +221,7 @@ append_annotations <- function(dnds_file = NULL,
 
       # children edges
       if (!is.na(par) && nzchar(par)) {
-        for (p in .normalize_gff_id(strsplit(par, ",", fixed = TRUE)[[1]])) {
+        for (p in .gff_node(strsplit(par, ",", fixed = TRUE)[[1]], lookup$separate)) {
           if (identical(p, id)) next
           cur <- if (exists(p, envir = children, inherits = FALSE)) get(p, envir = children) else character(0)
           assign(p, unique(c(cur, id)), envir = children)
@@ -263,7 +263,7 @@ append_annotations <- function(dnds_file = NULL,
       }
     }
 
-    list(children = children, own_terms = own_terms, own_attrs = own_attrs, own_coords = own_coords, collisions = collisions)
+    list(children = children, own_terms = own_terms, own_attrs = own_attrs, own_coords = own_coords, resolve = lookup$resolve)
   }
 
   .union_lists <- function(lst) {
@@ -442,8 +442,17 @@ append_annotations <- function(dnds_file = NULL,
 
     q_ids <- unique(dnds$query_id)
     s_ids <- unique(dnds$subject_id)
-    q_unreliable <- .unreliable_gff_ids(q_maps$collisions, q_ids, "the query GFF")
-    s_unreliable <- .unreliable_gff_ids(s_maps$collisions, s_ids, "the subject GFF")
+    # Names that fit more than one feature are looked up as nothing, so their columns stay empty.
+    nodes <- function(ids, maps, gff) {
+      x <- as.character(ids)
+      hit <- x %in% names(maps$resolve)
+      x[hit] <- unname(maps$resolve[x[hit]])
+      .warn_ambiguous(as.character(ids)[is.na(x)], gff)
+      x[is.na(x)] <- ""
+      x
+    }
+    q_nodes <- nodes(q_ids, q_maps, "the query GFF")
+    s_nodes <- nodes(s_ids, s_maps, "the subject GFF")
     vmsg(sprintf("Annotating IDs (q=%d, s=%d) with threads=%d...", length(q_ids), length(s_ids), threads))
 
     tq <- max(1L, threads %/% 2L)
@@ -451,21 +460,23 @@ append_annotations <- function(dnds_file = NULL,
 
     if (.Platform$OS.type != "windows" && threads > 1L) {
       j1 <- parallel::mcparallel(
-        .annotate_id_set(q_ids, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq),
+        .annotate_id_set(q_nodes, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq),
         silent = TRUE
       )
       j2 <- parallel::mcparallel(
-        .annotate_id_set(s_ids, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts),
+        .annotate_id_set(s_nodes, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts),
         silent = TRUE
       )
       res <- parallel::mccollect(list(j1, j2), wait = TRUE)
       .check_workers(res, "append_annotations", lost = length(res) < 2L || any(vapply(res, is.null, logical(1))))
       q_ann <- res[[1]]; s_ann <- res[[2]]
     } else {
-      q_ann <- .annotate_id_set(q_ids, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq)
-      s_ann <- .annotate_id_set(s_ids, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts)
+      q_ann <- .annotate_id_set(q_nodes, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq)
+      s_ann <- .annotate_id_set(s_nodes, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts)
     }
 
+    q_ann$ID <- as.character(q_ids)    # same order as asked for
+    s_ann$ID <- as.character(s_ids)
     .check_id_match(q_ann$GFF_SEQID, "query")
     .check_id_match(s_ann$GFF_SEQID, "subject")
 
@@ -481,6 +492,11 @@ append_annotations <- function(dnds_file = NULL,
     d$q_attributes <- mapv(q_ann, "ATTR")[match(d$query_id,   q_ann$ID)]
     d$s_attributes <- mapv(s_ann, "ATTR")[match(d$subject_id, s_ann$ID)]
 
+    # Term columns an earlier annotation left, for which nothing is found now, are emptied, not kept.
+    for (L in setdiff(labs, present_labs)) {
+      for (col in intersect(paste0(c("q_", "s_"), tolower(L)), names(d))) d[[col]] <- NA
+    }
+
     for (L in present_labs) {
       lname <- tolower(L)
       d[[paste0("q_", lname)]] <- mapv(q_ann, L)[match(d$query_id,   q_ann$ID)]
@@ -495,11 +511,6 @@ append_annotations <- function(dnds_file = NULL,
     d$s_gff_seqname <- mapv(s_ann, "GFF_SEQID")[match(d$subject_id, s_ann$ID)]
     d$s_gff_start   <- mapv(s_ann, "GFF_START")[match(d$subject_id, s_ann$ID)]
     d$s_gff_end     <- mapv(s_ann, "GFF_END")[match(d$subject_id,   s_ann$ID)]
-
-    # Leave every added column empty for genes whose GFF features could not be told apart.
-    added <- setdiff(names(d), names(dnds))
-    d[d$query_id %in% q_unreliable, grep("^q_", added, value = TRUE)] <- NA
-    d[d$subject_id %in% s_unreliable, grep("^s_", added, value = TRUE)] <- NA
 
     # Ensure numeric for downstream overlap tools
     d$q_gff_start <- suppressWarnings(as.numeric(d$q_gff_start))

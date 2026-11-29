@@ -82,7 +82,8 @@
   text <- x
   text[text %in% "NA"] <- NA_character_
   out <- utils::type.convert(text, as.is = TRUE, na.strings = "NA")
-  if (identical(as.character(out), text)) out else text
+  # A value that would become missing (NaN) stays as written.
+  if (identical(as.character(out), text) && !any(is.na(out) & !is.na(text))) out else text
 }
 
 # read.table for files of names (comparisons, contrasts, regions, FASTA indexes).
@@ -92,8 +93,8 @@
   out
 }
 
-# Reads a result table. Gene identifier columns are always the exact text written, and are never missing: a
-# gene may be named NA. Sequence-name columns are converted only without loss, and "NA" there still means
+# Reads a result table. Gene identifier columns are converted only without loss, so plain numbers still compare
+# as numbers in filters, and are never missing: a gene may be named NA. Sequence-name columns are converted only without loss, and "NA" there still means
 # missing (a gene not found in its GFF). Other columns are converted as read.table would convert them.
 .id_columns <- c("query_id", "subject_id", "gene_id", "gene")
 .name_columns <- c("q_gff_seqname", "s_gff_seqname", "seqname")
@@ -104,9 +105,13 @@
   out <- do.call(utils::read.table, args)
   for (col in seq_along(out)) {
     name <- names(out)[col]
-    if (name %in% .id_columns) next
-    out[[col]] <- if (name %in% .name_columns) .convert_lossless(out[[col]]) else
+    out[[col]] <- if (name %in% .id_columns) {
+      if (any(out[[col]] == "NA")) out[[col]] else .convert_lossless(out[[col]])
+    } else if (name %in% .name_columns) {
+      .convert_lossless(out[[col]])
+    } else {
       utils::type.convert(out[[col]], as.is = TRUE, na.strings = "NA")
+    }
   }
   out
 }

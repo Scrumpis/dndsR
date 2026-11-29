@@ -478,7 +478,7 @@ calculate_dnds <- function(comparison_file = NULL,
     call_args <- args
     # Only files this run writes are restored: earlier copies of the same files are removed first (they are
     # being replaced), and restoration also happens if the run stops.
-    run_dir <- normalizePath(comp_dir)   # absolute: the working directory is now comp_dir
+    run_dir <- getwd()                   # comp_dir as an absolute path: we are in it
     written <- file.path(run_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
     alignments <- file.path(run_dir, "orthologr_alignment_files")
     unlink(c(written, alignments), recursive = TRUE)
