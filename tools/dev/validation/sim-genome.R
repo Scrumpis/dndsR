@@ -42,6 +42,10 @@ long <- d$dNdS[n_aa >= 600L & d$dS >= 0.02]
 decile <- cut(rank(n_aa, ties.method = "first"), 10, labels = FALSE)
 scale_bin <- tapply(d$dNdS, decile, stats::median) / stats::median(long)
 omega <- sample(long, ng, TRUE)
+# ng86_<scenario>: simulate exactly as <scenario>, and also estimate dS by Nei-Gojobori (1986) from the same
+# simulated pair, to be the covariate the enrichment tests see (no random draws are added).
+scenario_label <- scenario
+ng86 <- startsWith(scenario, "ng86_"); if (ng86) scenario <- sub("^ng86_", "", scenario)
 spiked <- character(0); spiked_genes <- integer(0)
 if (scenario != "long") omega <- omega * scale_bin[decile]
 halved <- integer(0)
@@ -79,7 +83,7 @@ model <- function(k) {
   models[[k]]
 }
 wd <- tempfile("sim"); dir.create(wd); setwd(wd)
-est <- matrix(NA_real_, ng, 2L)
+est <- matrix(NA_real_, ng, 2L); ds_ng <- rep(NA_real_, ng)
 for (g in seq_len(ng)) {
   m <- model(bin[g])
   t <- pmax(true_ds[g], 0.002) / m$ds_per_t
@@ -89,12 +93,18 @@ for (g in seq_len(ng)) {
   writeLines(c(">q", paste(sense[x], collapse = ""), ">s", paste(sense[y], collapse = "")), "p.fa")
   r <- tryCatch(orthologr::substitutionrate("p.fa", est.method = "Comeron", quiet = TRUE), error = function(e) NULL)
   if (!is.null(r)) est[g, ] <- c(r$dN, r$dS)
+  if (ng86) {
+    k <- dndsR:::.ng86_counts(paste(sense[x], collapse = ""), paste(sense[y], collapse = ""))
+    ps <- k$syn_differences / k$syn_sites
+    if (is.finite(ps) && ps < 0.75) ds_ng[g] <- -0.75 * log(1 - 4 * ps / 3)
+  }
 }
 res <- data.frame(query_id = d$query_id, true_omega = signif(grid[bin], 4), true_dS = pmax(true_ds, 0.002),
                   n_codons = n_aa, dN = est[, 1], dS = est[, 2], spiked = seq_len(ng) %in% spiked_genes)
 res$dNdS <- ifelse(res$dS > 0, res$dN / res$dS, NA_real_)
+if (ng86) res$dS_cov <- ds_ng
 con <- gzfile(out, "w")
-writeLines(paste0("# scenario=", scenario, " seed=", seed, " kappa=", kappa, " spiked_terms=", if (scenario == "tlds") "" else paste(spiked, collapse = ","),
+writeLines(paste0("# scenario=", scenario_label, " seed=", seed, " kappa=", kappa, " spiked_terms=", if (scenario == "tlds") "" else paste(spiked, collapse = ","),
                   if (div != 1 || length(halved)) paste0(" div=", div, " halved_terms=", if (length(halved)) paste(spiked, collapse = ",") else "") else ""), con)
 write.table(res, con, sep = "\t", quote = FALSE, row.names = FALSE)
 close(con)

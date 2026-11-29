@@ -132,3 +132,26 @@ Table: `docs/validation/data/enrichment_correction_accounting.tsv`; script `tool
 6. Mapping for some annotations is by protein sequence, not only the RefSeq cross-reference the design names.
 
 **Decisions needed before phase C:** the budget; the polyploid sensitivity's replication; PpMd (keep with cells not evaluable, or replace); a phase C seed range; which unimplemented items are built or formally dropped.
+
+## Reconciliation of the whole design (2026-11-29, ceiling 4,800 core-hours). Nothing launched
+
+Approved by the maintainer 2026-11-29: ceiling 4,800, full polyploid sensitivity and the original design kept, *Prunus*-*Malus* retained with non-evaluable cells reported, launch only if the reconciled design fits and passes independent review.
+
+**Source:** `tools/dev/validation/enrich-corr-design.py` enumerates every cell (`docs/validation/data/enrichment_correction_design_cells.tsv`, `..._cost.tsv`) and writes the launch blocks. It replaces the earlier accounting's two readings.
+
+**Amendments, prospective (no selection or confirmation result has been read):**
+- Added generators: `LENNOISE` (length noise only), `ng86_bylen` (the tests see NG86 dS). Added cells: planted exact at 0.10; estimator `spike_0.02_3`, `spikeds_0.02_3`, `spikeds_0.2_3`.
+- Every result has a status per method and family; full term tables are kept; a summary stops on any missing or incomplete run.
+- `go_default`: every run whose seed is a multiple of five, on the saved labels.
+- Phase C seeds: 2,000,000 + 1,000 x cell position; the polyploid sensitivity uses the same seeds as its primary.
+- Label and gene-set files are read without quote processing (tomato gene names contain apostrophes).
+- **Evaluability rule** (`enrich-corr-preflight.R`, from the generator alone): an exact-label cell is evaluable if the generator runs, its target rate is above 0, and, where the scenario is meant to carry confounding, the true probability is not constant.
+
+**Defect found: the exact generator needs observed positives.** It fits the length and dS dependence to the genes above dN/dS 1.
+- *A. thaliana*-*B. rapa* (3 such genes): 45 of 57 exact cells are not evaluable. In the launched runs the 0.05 and 0.10 confounded cells all failed (1,600 runs, logged only in Slurm output), and the completed observed-rate confounded cells have **constant** probability, so they are not the nulls their names say. They are excluded, not deleted.
+- *P. persica*-*M. domestica* (0): 45 of 57 not evaluable.
+- The other built pairs: 0 (SbBd 1). GmPv: not yet built.
+
+**What *P. persica*-*M. domestica* can and cannot support.** One development draw of its estimator scenarios `long` and `bylen` had 2 and 3 genes above 1. Null cells at dN/dS > 1 there would pass almost whatever the method. It can inform the `q0.9` and `q0.95` results and the unconfounded exact cells at 0.05 and 0.10; it **cannot** support criterion C1 or C3 at dN/dS > 1. The design's "confirmed on all three pairs" can therefore be met at most on two pairs at that threshold. *B. rapa* is similar in phase D.
+
+**Budget.** Spent about 500 core-hours. Remaining: phase D about 1,160; phase C about 3,350 (methods 3,170, `go_default` 180); OrthoFinder, checks, summaries and about 5% retries about 350. **Total about 5,350, above the 4,800 ceiling.** GmPv and its restricted table are unmeasured (assumed 25,000 gene pairs, times scaled from AtAl) and are about two thirds of phase C. Phase D completion alone would bring the total to about 1,700.

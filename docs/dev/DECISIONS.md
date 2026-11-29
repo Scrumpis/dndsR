@@ -106,3 +106,12 @@ Decisions for release are in `RELEASE-READINESS.md`.
 | The Docker Hub `latest` tag still points at the v0.2.0 image, and `publish.yaml` never moves it. | Someone who pulls `latest` gets older dependencies. | Maintainer |
 | McDonald-Kreitman site classes: degeneracy (0-fold/4-fold, PR #6) or allele-aware counting (PR #8, now in `dev`). The MK owner develops and evaluates this; the project maintainer has made no formal ruling either way (2026-11-14, US Eastern). Review evidence: channel `docs/dev/channels/mcdonald-kreitman.md`, message 1 (direction dependence, 38 of 526 single-step codon pairs; 31.5% of divergence steps mid-fold on 1,472 public genes). The MK owner chose allele-aware counting, merged in PR #8 (`b4522b2`, 2026-11-14 US Pacific); the row above records it as their choice | It defines `Pn`, `Ps`, `Dn`, `Ds`, and so every MK result | MK maintainer; project maintainer for merging |
 | Phylogenetic module, phase 3: calibration, multistart, multiple hits, BUSTED-E, and masking are decided (row above, 2026-11-14). Still open: member dropping and duplication-aware orthology (v1.0 questions). Decided 2026-11-20: BH-corrected `p_best_fits` (`p_best_fits_adj`) and the release (v0.5.0, experimental); rows above. | See `phylo-design.md`, open questions for P3. | Maintainer |
+
+## 2026-11-29: maintainer rulings (session instructions) and the questions that follow
+
+- Enrichment study: ceiling 4,800 core-hours; full polyploid sensitivity and design kept; *P. persica*-*M. domestica* retained with non-evaluable cells reported; launch only if the reconciled design fits and passes independent review, otherwise report first.
+- v0.4.1: prepare a narrow bug-fix release with tests, safeguards, documentation and notes; assess the GFF and number-like-name issues; do not publish before approval.
+- Upstream orthologr report: authorized to file, with synthetic examples only.
+- **Open:** the reconciled enrichment design is about 5,350 core-hours (`enrichment-correction-study.md`, "Reconciliation"); raise the ceiling, or change the design.
+- **Open:** whether criteria C1 and C3 at dN/dS > 1 may be judged on two confirmation pairs, since the third cannot support them.
+

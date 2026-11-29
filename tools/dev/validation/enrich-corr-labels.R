@@ -15,6 +15,7 @@
 #   TL          eta, and the genes of 5 InterPro terms (20-300 genes) get dS halved before eta is
 #               evaluated; the tests see it. Their call rate rises only through dS: null terms
 #   NOISY       eta on the true covariates; the tests see length x exp(N(0, 0.2)) and dS x exp(N(0, 0.3))
+#   LENNOISE    eta on the true covariates; the tests see length x exp(N(0, 0.2)), dS unchanged
 #   <base>s_<F> as <base>, then a share F of the genes of 5 InterPro terms (20-300 genes) are made positive
 #   N1sds_<F>   N1_1 with the 5 spiked terms' genes' dS halved first (signal together with low dS)
 # Output columns: query_id, dNdS (2 if positive, else 0.5), dS and q_len as the tests must see them,
@@ -62,7 +63,9 @@ p <- switch(sub("_[0-9.]+$", "", base),
   N1c = to_rate(eta_of(ln, lds_seen)),
   TL = to_rate(eta_of(ln, lds_seen)),
   NOISY = to_rate(eta_of(ln, lds)),
+  LENNOISE = to_rate(eta_of(ln, lds)),
   stop("unknown scenario ", scenario))
+if (base == "LENNOISE") len_seen <- d$q_len * exp(stats::rnorm(nrow(d), 0, 0.2))   # the design's length noise alone
 if (base == "NOISY") { len_seen <- d$q_len * exp(stats::rnorm(nrow(d), 0, 0.2)); ds_seen <- d$dS * exp(stats::rnorm(nrow(d), 0, 0.3)) }
 y <- stats::runif(nrow(d)) < p
 spiked <- rep(FALSE, nrow(d)); spiked_terms <- character()
