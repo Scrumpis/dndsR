@@ -117,6 +117,14 @@ test_that("awkward gene names give the same orthologs and estimates as plain one
   values <- setdiff(names(p$dnds), c("query_id", "subject_id"))
   expect_identical(a$dnds[values], p$dnds[values])                            # every estimate and hit statistic
   expect_true(all(a$dnds$query_id %in% awkward_q) && all(a$dnds$subject_id %in% awkward_s))
+  # Saved alignments carry the original names, however "yes" is written.
+  k <- file.path(dir, "kept"); dir.create(k)
+  write(query, plain(awkward_q, "q"), file.path(k, "q.fasta")); write(subject, awkward_s, file.path(k, "s.fasta"))
+  suppressMessages(suppressWarnings(dndsR::calculate_dnds(query_seq = file.path(k, "q.fasta"), subject_seq = file.path(k, "s.fasta"),
+                                                          comparison_name = "kept", output_dir = k, comp_cores = 1, store_locally = 1)))
+  kept <- list.files(file.path(k, "kept", "orthologr_alignment_files"), recursive = TRUE, full.names = TRUE)
+  expect_gt(length(kept), 0L)
+  expect_false(any(grepl("^>dndsr", unlist(lapply(kept, readLines, warn = FALSE)))))
   # The discarded sequence is reported under its own name.
   bad <- readLines(file.path(a$dir, "q.fasta_corrupted_cds_seqs.fasta"))
   # A second run over the same folder, with other names and nothing discarded, must not relabel or keep
