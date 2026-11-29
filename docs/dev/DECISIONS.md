@@ -114,4 +114,6 @@ Decisions for release are in `RELEASE-READINESS.md`.
 - Upstream orthologr report: authorized to file, with synthetic examples only.
 - **Open:** the reconciled enrichment design is about 5,350 core-hours (`enrichment-correction-study.md`, "Reconciliation"); raise the ceiling, or change the design.
 - **Open:** whether criteria C1 and C3 at dN/dS > 1 may be judged on two confirmation pairs, since the third cannot support them.
+- 2026-11-29, maintainer, mid-session: work without stopping on questions ("You have permission to do whatever you want for this project"). Read as covering how to work, not publishing: no push, tag, release or deletion of data was made under it.
+- Taken without asking, for the maintainer to revisit: v0.4.1 also fixes number-like names and colliding GFF IDs (beyond the two defects first named); GFF features are kept apart rather than the run stopped.
 

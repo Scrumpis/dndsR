@@ -237,3 +237,12 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 - **Verified:** see `skills/dndsr/references/verification.md` and `tools/dev/test-safeguards.sh`.
 - **Failed or not done:** this machine has no GitHub credentials, so a push dry-run failed; the maintainer now handles pushes. No analysis was run.
 - **Found by testing:** the first hook design left `main` unprotected once it was checked out, missed merges from `main`, and blocked `git pack-refs`. All were redesigned and retested. A real subagent run also showed that plan mode and a frontmatter hook left the auditors able to write through Bash, so a project-level hook now enforces read-only Bash; the probe left one empty file, which was removed. The guard also falsely denied a command that wrote documentation mentioning a blocked flag; those files were written with the file tools and the behavior is documented.
+
+## 2026-11-29: v0.4.1 patch, enrichment reconciliation
+
+- Found three further silent defects in released versions beyond gene IDs (shared genome file names; number-like names; colliding GFF IDs, real in public potato RefSeq: v0.4.0 gave 0 of 8 affected genes their own coordinates, the patch 8 of 8, other 19,816 rows identical).
+- No existing project result is affected: 129 dN/dS tables and 5,772 GFF files scanned; the only hits were deliberate reproductions and one known failed study build.
+- Byte comparisons of the patch with v0.4.0: 18 of 18 real-genome outputs identical; downstream example outputs differ only in version and timestamps.
+- Enrichment: generator cannot work where almost no gene exceeds dN/dS 1 (B. rapa and Prunus-Malus pairs); reconciliation independently reviewed; nothing launched.
+- The maintainer asked (mid-session) not to stop on questions; choices that would have been questions are recorded instead, and nothing was pushed, tagged or published.
+

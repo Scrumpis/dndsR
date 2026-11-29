@@ -18,6 +18,14 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `main` | `957cfe1` | `v0.4.0` |
 | `dev` | See `git log` | `main` was merged into it at `3f86d42`, by the maintainer |
 
+## Resume here: v0.4.1 prepared; enrichment and records (2026-11-29)
+
+- **v0.4.1 is prepared, not tagged or published**, on local branch `release/v0.4.1` (from `v0.4.0`): four silent data-integrity defects (`docs/advisories/gene-id-integrity.md`, `release-notes-0.4.1.md`). Three independent reviews; the third's four code findings are fixed and verified on its own cases, with no fourth review. Remaining before tagging: the maintainer's approval; R CMD check of the tarball and the agent test (`RELEASE.md` steps 3-4); CI.
+- The same fixes are on `dev` and `feat/lineage-selection`. `dev` now has five commits not pushed.
+- **Enrichment correction:** not launchable. Reconciled total about 5,350 (independent estimate about 5,650) core-hours against 4,800, and the review lists harness defects to fix first (`dndsr-runtime/codex_enrich/review.txt`). Array 21954515 stays held. GmPv not yet built.
+- **Upstream orthologr issue:** authorized; needs `gh` login (`upstream-orthologr-report.md`).
+- **MK:** channel messages 13-14 await the MK owner.
+
 ## Resume here: gene-ID defect and enrichment accounting (2026-11-28, late)
 
 - **Defect in v0.2.0 to v0.4.0:** gene names that look like numbers or dates corrupt `_dnds.tsv` ID columns (orthologr type guessing). Development code stops (`calculate_dnds`); renaming inside dndsR is an open design choice. Mention in the next release notes.
