@@ -4,7 +4,7 @@ Only checks actually run are listed. Update these when the relevant software cha
 
 ## Environment
 
-Linux amd64 HPC node, singularity-ce 4.1.2, no Docker. Image `sha256:feb5e4b1cebe574bb0a1962d0589a3325ddf5d12fa599def72d2b2ddd24d7e11` (v0.3.0): R 4.6.2, DIAMOND 2.1.14, orthologr 0.4.3, pwalign 1.8.0, topGO 2.64.0, GO.db 3.23.1, IHW 1.40.0, qvalue 2.44.0, RIdeogram 0.2.2. It contains dndsR 0.3.0, and dndsr-install puts the clone's code ahead of it. Evidence from before v0.4.0 used the v0.2.0 image, which has older versions: `docs/validation/stack-comparison.md`.
+Linux amd64 HPC node, singularity-ce 4.1.2, no Docker. Image `sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da` (v0.4.0, built from `957cfe1`): R 4.6.2, DIAMOND 2.1.14, orthologr 0.4.3, pwalign 1.8.0, topGO 2.64.0, GO.db 3.23.1, IHW 1.40.0, qvalue 2.44.0, RIdeogram 0.2.2. It contains dndsR 0.4.0, and dndsr-install puts the clone's code ahead of it. Its installed R packages are the same versions as the v0.3.0 image's (digest in `docs/validation/stack-comparison.md`), except dndsR itself, so evidence gathered on the v0.3.0 image below applies to the same dependency stack. Evidence from before v0.4.0 used the v0.2.0 image, which has older versions: `docs/validation/stack-comparison.md`.
 
 ## Tested
 
