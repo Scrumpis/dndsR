@@ -145,6 +145,61 @@
   sub("^(gene|rna|transcript|cds|CDS|exon)[-:]", "", x)
 }
 
+# Annotation looks features up by ID without the type prefix. Features whose IDs then coincide may be merged
+# only if they lie on one line of descent (RefSeq gene-X and its child rna-X). Any others (gene-A and A; one
+# gene's exon-T-2 and another's rna-T-2, as in public potato RefSeq) keep their full IDs as separate features.
+# Returns those IDs, and for each affected name the one feature it means: the single candidate that is not an
+# exon or CDS and has no other candidate above it, or NA when two different features fit the name.
+# `ids`, `parents`, and `types` are the raw ID and Parent values and the type, one per GFF line.
+.gff_lookup <- function(ids, parents, types) {
+  use <- !is.na(ids) & nzchar(ids)
+  raw <- unique(ids[use])
+  key <- .normalize_gff_id(raw)
+  shared <- unique(key[duplicated(key)])
+  if (!length(shared)) return(list(separate = character(0), resolve = stats::setNames(character(0), character(0))))
+  has_parent <- use & !is.na(parents) & nzchar(parents)
+  # Hashed lookup: a large annotation has hundreds of thousands of features.
+  parent_of <- list2env(lapply(split(parents[has_parent], ids[has_parent]),
+                               function(p) unique(unlist(strsplit(p, ",", fixed = TRUE)))), hash = TRUE)
+  lineage <- function(id) {                       # the feature and all its ancestors
+    seen <- id; queue <- id
+    while (length(queue)) {
+      up <- unlist(mget(queue, envir = parent_of, ifnotfound = list(NULL)), use.names = FALSE)
+      queue <- setdiff(up, seen)
+      seen <- c(seen, queue)
+    }
+    seen
+  }
+  type_of <- stats::setNames(as.character(types[use])[match(raw, ids[use])], raw)
+  separate <- character(0)
+  resolve <- character(0)
+  for (group in split(raw[key %in% shared], key[key %in% shared])) {
+    lines <- lapply(group, lineage)
+    one_line <- all(vapply(seq_along(group), function(i) {
+      all(vapply(seq_along(group), function(j) group[j] %in% lines[[i]] || group[i] %in% lines[[j]], logical(1)))
+    }, logical(1)))
+    if (one_line) next
+    candidates <- which(!type_of[group] %in% c("exon", "CDS"))
+    if (!length(candidates)) candidates <- seq_along(group)
+    top <- candidates[vapply(candidates, function(i) !any(group[setdiff(candidates, i)] %in% lines[[i]]), logical(1))]
+    separate <- c(separate, group)
+    resolve[.normalize_gff_id(group[1])] <- if (length(top) == 1L) group[top] else NA_character_
+  }
+  list(separate = separate, resolve = resolve)
+}
+
+# The name a feature is filed under: its ID without the type prefix, unless it must stay separate.
+.gff_node <- function(ids, separate) ifelse(ids %in% separate, ids, .normalize_gff_id(ids))
+
+# Warns about names that fit two different features; their annotation is left empty.
+.warn_ambiguous <- function(names, gff) {
+  if (length(names)) {
+    warning(length(names), " gene(s) get no annotation from ", gff, ": two different features have IDs that differ ",
+            "only by a type prefix (", paste(utils::head(sort(names), 6), collapse = ", "), if (length(names) > 6) ", ...",
+            "). See docs/advisories/gene-id-integrity.md.", call. = FALSE)
+  }
+}
+
 #' Stop or report when dN/dS gene IDs are not found in a GFF
 #'
 #' @param seqid Sequence name found for each gene; NA or empty where the gene was not found.

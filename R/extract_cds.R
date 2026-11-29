@@ -138,10 +138,9 @@ extract_cds <- function(comparison_name = NULL,
       df <- x
     } else {
       read_ws <- function(hdr) {
-        utils::read.table(
+        .read_names_table(
           x,
-          header = hdr,
-          sep = "",
+          header = hdr,          sep = "",
           quote = "\"",
           stringsAsFactors = FALSE,
           comment.char = "",
@@ -266,6 +265,13 @@ extract_cds <- function(comparison_name = NULL,
       file.path(comp_dir, tools::file_path_sans_ext(basename(subject_fasta)))
     } else {
       NULL
+    }
+
+    # Query and subject with the same file name would write the same file, and one genome would silently
+    # stand in for the other.
+    if (!is.null(s_base) && !is.null(subject_gff) && nzchar(subject_gff)) {
+      .stop_shared_outputs(data.frame(cds_path = paste0(c(q_base, s_base), cds_suffix),
+                                      fasta = c(query_fasta, subject_fasta), gff = c(query_gff, subject_gff)))
     }
 
     vmsg("== ", comparison_name, " ==")

@@ -24,9 +24,9 @@ Interpretation limits and the estimator's bias are covered in [interpretation](.
 | Issue | Status |
 |---|---|
 | v0.2.0 to v0.4.0 can alter gene IDs that look like numbers or dates (fixed in development code; not yet released) | Check old tables: [advisory](../advisories/gene-id-integrity.md) |
-| v0.2.0 to v0.4.0: batch `extract_cds` silently merges two genomes with the same file name (fixed in development code) | Give query and subject files different names |
-| GFF3 IDs that differ only by a type prefix (`gene-A` and `A`) are merged by annotation, and percent-encoded IDs (`a%2Cb`) are decoded by extraction but not by annotation | Open. Avoid such IDs; check unmatched-gene messages |
-| Contig, region, comparison, contrast and orthogroup names that look like numbers (`001`, `007`) or `NA` are still read with type guessing by several commands, so `001` and `1` can merge | Open. Use names that start with a letter |
+| v0.2.0 to v0.4.0: `extract_cds` silently uses one genome for two with the same file name; number-like names (`001`) are rewritten; GFF IDs differing only by a type prefix are merged (all fixed in development code) | `docs/advisories/gene-id-integrity.md` |
+| Percent-encoded GFF IDs (`a%2Cb`) are decoded by extraction but not by annotation | Open. Check unmatched-gene messages |
+| `NA` written as a contig, comparison or orthogroup name is read as missing | Open. Use another name |
 | The published image, `v0.2.0`, predates this code. It works with the current code on the tested example. A new image is needed for each release | Needs maintainer approval to publish |
 | What was run on which route is in [installation](installation.md) | See there |
 | A `git pull` in the clone reinstalls dndsR automatically on the next run, so the analysis version can change silently. Provenance records the version | Open; pin a tag for production analyses |

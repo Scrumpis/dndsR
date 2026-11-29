@@ -75,17 +75,42 @@
   invisible(TRUE)
 }
 
-# Reads a delimited table, keeping identifier columns as the exact text written: type guessing would turn
-# "007" into 7, a column of T and F into logicals, and a gene named NA into a missing value. Other columns
-# are converted as read.table would convert them.
+# Type conversion that cannot change a name: a column is converted as read.table would convert it only if
+# every value survives the round trip as written. "1" and "200" become integers, as before; "007", "1e5" and
+# "T" stay text, so contig 001 is not renamed to 1.
+.convert_lossless <- function(x) {
+  text <- x
+  text[text %in% "NA"] <- NA_character_
+  out <- utils::type.convert(text, as.is = TRUE, na.strings = "NA")
+  if (identical(as.character(out), text)) out else text
+}
+
+# read.table for files of names (comparisons, contrasts, regions, FASTA indexes).
+.read_names_table <- function(file, ...) {
+  out <- utils::read.table(file, ..., colClasses = "character")
+  out[] <- lapply(out, .convert_lossless)
+  out
+}
+
+# Reads a result table. Gene identifier columns are converted only without loss, so plain numbers still compare
+# as numbers in filters, and are never missing: a gene may be named NA. Sequence-name columns are converted only without loss, and "NA" there still means
+# missing (a gene not found in its GFF). Other columns are converted as read.table would convert them.
 .id_columns <- c("query_id", "subject_id", "gene_id", "gene")
+.name_columns <- c("q_gff_seqname", "s_gff_seqname", "seqname")
 .read_id_table <- function(file, ..., header = TRUE, sep = "\t", quote = "\"'", comment.char = "#") {
   args <- list(file = file, header = header, sep = sep, quote = quote, comment.char = comment.char, ...)
   args$colClasses <- "character"
   args$na.strings <- character()
   out <- do.call(utils::read.table, args)
-  for (col in setdiff(seq_along(out), which(names(out) %in% .id_columns))) {
-    out[[col]] <- utils::type.convert(out[[col]], as.is = TRUE, na.strings = "NA")
+  for (col in seq_along(out)) {
+    name <- names(out)[col]
+    out[[col]] <- if (name %in% .id_columns) {
+      if (any(out[[col]] == "NA")) out[[col]] else .convert_lossless(out[[col]])
+    } else if (name %in% .name_columns) {
+      .convert_lossless(out[[col]])
+    } else {
+      utils::type.convert(out[[col]], as.is = TRUE, na.strings = "NA")
+    }
   }
   out
 }

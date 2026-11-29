@@ -148,10 +148,9 @@ go_enrichment <- function(
 
   # --- helpers ---
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(
+    .read_names_table(
       path,
-      header = header_try,
-      sep = "",
+      header = header_try,      sep = "",
       quote = "\"",
       stringsAsFactors = FALSE,
       comment.char = "",

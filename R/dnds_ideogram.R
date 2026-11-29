@@ -108,7 +108,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
   ideogram_dots <- list(...)
 
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }
@@ -134,8 +134,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
   }
 
   .read_karyotype <- function(fai_path) {
-    fai <- utils::read.table(fai_path, sep = "\t", header = FALSE,
-                             stringsAsFactors = FALSE, quote = "", comment.char = "")
+    fai <- .read_names_table(fai_path, sep = "\t", header = FALSE,                             stringsAsFactors = FALSE, quote = "", comment.char = "")
     if (!nrow(fai)) stop("FAI appears empty: ", fai_path, call. = FALSE)
     data.frame(
       Chr   = as.character(fai[[1]]),
@@ -181,6 +180,16 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     g <- try(.read_gff_features(gff_path), silent = TRUE)
     if (inherits(g, "try-error")) die("Could not read GFF: %s", gff_path)
     names(g) <- paste0("V", 1:9)
+    attr_value <- function(key) {
+      has <- grepl(paste0("(^|;)", key, "="), g$V9)
+      value <- rep(NA_character_, nrow(g))
+      value[has] <- sub(paste0("^(?:[^;]*;)*?", key, "=([^;]*).*$"), "\\1", g$V9[has], perl = TRUE)
+      value
+    }
+    lookup <- .gff_lookup(attr_value("ID"), attr_value("Parent"), as.character(g$V3))
+    # The features that ambiguous or separated names mean, from the whole file.
+    raw <- attr_value("ID")
+    chosen <- lapply(lookup$resolve, function(id) if (is.na(id)) NULL else g[which(raw == id)[1], ])
     if (restrict_gene && "V3" %in% names(g) && any(g$V3 == "gene", na.rm = TRUE)) {
       g <- g[g$V3 == "gene", , drop = FALSE]
     }
@@ -201,11 +210,20 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
       }
       NA_character_
     }
-    ids <- .normalize_gff_id(vapply(split_attrs, collect_first, character(1)))
+    ids <- .gff_node(vapply(split_attrs, collect_first, character(1)), lookup$separate)
     keep <- !is.na(ids) & nzchar(ids)
+    has_id <- vapply(split_attrs, function(x) !is.na(grab_val(x, "ID")), logical(1))
     df <- data.frame(id = ids[keep], chr = seqid[keep], start = start[keep], stringsAsFactors = FALSE)
+    # A line with its own ID outranks a line named only by another attribute (Name, gene, ...).
+    df <- df[order(!has_id[keep]), , drop = FALSE]
     df <- df[!duplicated(df$id), , drop = FALSE]
+    for (name in names(lookup$resolve)) {
+      line <- chosen[[name]]
+      df <- df[df$id != name, , drop = FALSE]
+      if (!is.null(line)) df <- rbind(df, data.frame(id = name, chr = line$V1, start = suppressWarnings(as.integer(line$V4))))
+    }
     rownames(df) <- df$id
+    attr(df, "ambiguous") <- names(lookup$resolve)[is.na(lookup$resolve)]
     df
   }
 
@@ -213,6 +231,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     miss <- setdiff(id_col, names(d))
     if (length(miss)) die("Input missing required column(s): %s", paste(miss, collapse = ", "))
     ids <- d[[id_col]]
+    .warn_ambiguous(intersect(ids, attr(id_map, "ambiguous")), paste("the", if (out_prefix == "q") "query" else "subject", "GFF"))
     # Exact matching: rownames lookup would let g10 partially match g101.
     m   <- id_map[match(ids, rownames(id_map)), , drop = FALSE]
     d[[paste0(out_prefix, "_gff_seqname")]] <- m$chr

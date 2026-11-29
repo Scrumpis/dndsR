@@ -287,7 +287,8 @@ test_that("awkward gene names give the same orthologs and estimates as plain one
   expect_true(">bad-1" %in% bad)
   expect_false(any(grepl("dndsr", bad)))
   write(query, plain(awkward_q, "q"), file.path(dirname(a$dir), "q.fasta"))
-  suppressMessages(suppressWarnings(dndsR::calculate_dnds(query_seq = file.path(dirname(a$dir), "q.fasta"), subject_seq = file.path(dirname(a$dir), "s.fasta"),
-                                                          comparison_name = "awkward", output_dir = dirname(a$dir), comp_cores = 1, overwrite = TRUE)))
+  # With a relative output directory, as on the command line.
+  withr::with_dir(dirname(a$dir), suppressMessages(suppressWarnings(
+    dndsR::calculate_dnds(query_seq = "q.fasta", subject_seq = "s.fasta", comparison_name = "awkward", output_dir = ".", comp_cores = 1, overwrite = TRUE))))
   expect_false(file.exists(file.path(a$dir, "q.fasta_corrupted_cds_seqs.fasta")))
 })
