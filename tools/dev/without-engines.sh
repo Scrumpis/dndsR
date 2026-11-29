@@ -11,11 +11,14 @@ new=
 IFS=: read -r -a dirs <<<"$PATH"
 for d in "${dirs[@]}"; do
   [ -d "$d" ] || continue
+  case ":$new:" in *":$d:"*) continue ;; esac            # PATH may list a directory twice
+  link="$farm/$(printf '%s' "$d" | tr / _)"
+  [ -d "$link" ] && continue
   found=
   for b in $hide; do [ -e "$d/$b" ] && found=1; done
   if [ -z "$found" ]; then new="$new${new:+:}$d"; continue; fi
   # A copy of the directory without the engines, as symbolic links.
-  link="$farm/$(printf '%s' "$d" | tr / _)"; mkdir -p "$link"
+  mkdir -p "$link"
   for f in "$d"/*; do
     n=$(basename "$f")
     case " $hide " in *" $n "*) ;; *) ln -s "$f" "$link/$n" ;; esac
