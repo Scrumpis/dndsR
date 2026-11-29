@@ -1,6 +1,6 @@
 # Enrichment-correction study summary (docs/dev/enrichment-correction-study.md; rules fixed there).
 #   Rscript enrich-corr-summary.R <runs dir> <annot dir map tsv: pair annot custom go_ancestors> <out prefix>
-#     <phase: D|C> <expected blocks tsv>[,<more>]
+#     <phase: D|C> <ledger tsv from enrich-corr-ledger.py> [frozen method]
 # Every cell (pair, kind, scenario, rate or threshold, divergence) x family x method:
 #   complete nulls (no spiked term): share of runs with any significant term (every term is null), Wilson 95%;
 #   planted cells: per run, a significant term is TRUE if spiked, RELATED if its genes overlap the spiked
@@ -30,15 +30,18 @@ members_of <- function(pair) {
               CUSTOM = split(cs$gene, cs$set), n = nrow(d))
   assign(pair, res, members_cache); res
 }
-# expected runs
-cell_dir <- function(b) file.path(b$pair, paste0(b$kind, "-", b$scenario, "-", b$rate, "-div", b$div))
-expected <- do.call(rbind, lapply(seq_len(nrow(blocks)), function(i) { b <- blocks[i, ]
-  data.frame(pair = b$pair, cell = basename(cell_dir(b)), dir = cell_dir(b), seed = b$first + seq_len(b$runs) - 1L, kind = b$kind, offset = seq_len(b$runs) - 1L) }))
-expected <- expected[!duplicated(expected[c("dir", "seed")]), ]
-missing <- expected[!file.exists(file.path(runs, expected$dir, paste0("terms_", expected$seed, ".tsv"))), ]
-if (nrow(missing)) stop(nrow(missing), " expected runs have no result, e.g. ", paste(utils::head(file.path(missing$dir, missing$seed), 5), collapse = ", "))
-no_godef <- expected[expected$seed %% 5L == 0L & !file.exists(file.path(runs, expected$dir, paste0("godef_", expected$seed, ".tsv"))), ]
-if (nrow(no_godef)) stop(nrow(no_godef), " runs lack their go_default result, e.g. ", paste(utils::head(file.path(no_godef$dir, no_godef$seed), 5), collapse = ", "))
+# expected runs: every evaluable designed run, from the ledger (enrich-corr-ledger.py), which derives them from
+# the design enumeration. Nothing is summarized unless every one of them is complete or legitimately empty.
+ledger <- utils::read.delim(a[5], stringsAsFactors = FALSE)
+ledger <- ledger[ledger$phase == phase, ]
+if (!nrow(ledger)) stop("The ledger has no cell for phase ", phase)
+open_cells <- ledger[ledger$evaluable == 1 & ledger$complete + ledger$complete_empty != ledger$designed, ]
+if (nrow(open_cells)) stop(nrow(open_cells), " cells are not complete (", sum(open_cells$incomplete), " incomplete, ", sum(open_cells$failed), " failed, ", sum(open_cells$not_run),
+  " not run), e.g. ", paste(utils::head(paste(open_cells$pair, open_cells$scenario, open_cells$rate), 5), collapse = "; "))
+use <- ledger[ledger$evaluable == 1, ]
+expected <- do.call(rbind, lapply(seq_len(nrow(use)), function(i) { u <- use[i, ]
+  rate <- as.character(u$rate); cell <- paste0(u$kind, "-", u$scenario, "-", rate, "-div", u$div)
+  data.frame(pair = u$pair, cell = cell, dir = file.path(u$pair, cell), seed = u$first_seed + seq_len(u$designed) - 1L, kind = u$kind) }))
 split_cells <- split(expected, expected$dir)
 nulls <- list(); planted <- list(); unavailable <- list(); incomplete <- character()
 for (dir in names(split_cells)) {
@@ -81,7 +84,7 @@ for (dir in names(split_cells)) {
           g <- mem[[z$family]][[t]]; if (is.null(g)) return("false")
           k <- sum(g %in% sg); if (stats::phyper(k - 1, length(sg), N - length(sg), length(g), lower.tail = FALSE) < 0.001) "related" else "false"
         }, "")
-        planted[[length(planted) + 1L]] <- cbind(base, fdp = if (nrow(h2)) sum(status == "false") / nrow(h2) else 0,
+        planted[[length(planted) + 1L]] <- cbind(base, fdp = if (nrow(h2)) sum(status == "false") / nrow(h2) else 0, related = sum(status == "related"), called = nrow(h2),
                                                  power = if (z$family == "IPR") mean(spiked_terms %in% h2$term) else NA_real_)
       }
     }
@@ -97,7 +100,7 @@ if (!is.null(nl)) { ns <- do.call(rbind, lapply(split(nl, nl$key), function(x) {
                unflagged_any_false = sum(x$any_false & !(x$diag_p < 0.05), na.rm = TRUE)) })); w(ns, "nulls") }
 if (!is.null(pl)) { ps <- do.call(rbind, lapply(split(pl, pl$key), function(x) { set.seed(1); bs <- replicate(2000, mean(sample(x$fdp, replace = TRUE)))
     bp <- if (all(is.na(x$power))) c(NA, NA) else stats::quantile(replicate(2000, mean(sample(x$power, replace = TRUE))), c(0.025, 0.975), names = FALSE)
-    data.frame(x[1, c("pair", "cell", "family", "threshold", "method")], runs = nrow(x), mean_fdp = mean(x$fdp), fdp_lo = stats::quantile(bs, 0.025, names = FALSE),
+    data.frame(x[1, c("pair", "cell", "family", "threshold", "method")], runs = nrow(x), mean_fdp = mean(x$fdp), related_terms = sum(x$related), called_terms = sum(x$called), fdp_lo = stats::quantile(bs, 0.025, names = FALSE),
       fdp_hi = stats::quantile(bs, 0.975, names = FALSE), power = mean(x$power), power_lo = bp[1], power_hi = bp[2]) })); w(ps, "planted") }
 if (length(unavailable)) { u <- as.data.frame(table(key = do.call(rbind, unavailable)$key)); w(u, "unavailable") }
 at_one <- function(t) grepl("^exact-.*-obs-", t$cell) | (grepl("^estimator-", t$cell) & t$threshold == "1")
@@ -132,7 +135,8 @@ if (phase == "D") {
     add(p, "C2 mixed nulls", t, nrow(y) > 0 && all(y$mean_fdp <= 0.05), sprintf("%d cells; worst mean FDP %.3f (upper %.3f)", nrow(y), max(y$mean_fdp), max(y$fdp_hi)))
   }
   # C3: power non-inferiority to Fisher in the N0 planted cells (loss under 5 points, interval lower bound above -10), paired by run.
-  q <- pl[grepl("^exact-N0s_", pl$cell) & pl$family == "IPR" & pl$method %in% c(frozen, "fisher"), ]
+  q <- pl[grepl("^exact-N0s_.*-obs-", pl$cell) & pl$family == "IPR" & pl$method %in% c(frozen, "fisher"), ]   # dN/dS > 1 only
+  for (p in setdiff(unique(ledger$pair), unique(q$pair))) add(p, "C3 power vs Fisher (N0)", "1", NA, "not evaluable: no observed-rate planted cell")
   for (p in unique(q$pair)) { z <- q[q$pair == p, ]; u <- split(z, z$cell)
     d <- unlist(lapply(u, function(v) v$power[v$method == frozen] - v$power[v$method == "fisher"]))
     set.seed(1); bs <- replicate(2000, mean(sample(d, replace = TRUE))); lo <- stats::quantile(bs, 0.025, names = FALSE)
@@ -143,7 +147,7 @@ if (phase == "D") {
   diag <- data.frame(positive_cells = sum(pos), sensitivity = sum(f$flagged[pos]) / sum(f$flagged[pos] + f$unflagged[pos]),
                      specificity = sum(f$unflagged[!pos]) / sum(f$flagged[!pos] + f$unflagged[!pos]),
                      worst_unflagged_rate = max(ifelse(f$unflagged > 0, f$unflagged_any_false / f$unflagged, 0)),
-                     worst_unflagged_upper = max(mapply(function(k, n) if (n > 0) wilson(k, n)[2] else 0, f$unflagged_any_false, f$unflagged)))
+                     worst_unflagged_upper = if (sum(f$unflagged) == 0) NA_real_ else max(mapply(function(k, n) if (n > 0) wilson(k, n)[2] else 0, f$unflagged_any_false, f$unflagged)))
   diag$criterion_met <- diag$worst_unflagged_rate <= 0.05 && diag$worst_unflagged_upper <= 0.075
   w(diag, "diagnostic"); print(diag, row.names = FALSE)
 }

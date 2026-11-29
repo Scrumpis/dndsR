@@ -16,16 +16,23 @@ IFS=$'\t' read -r pair annot cds custom kind scenario rt div first runs <<<"$row
 v="${SRC:-$ROOT/src}/tools/dev/validation"; go="$ROOT/inputs/go_ancestors.tsv"
 out="$ROOT/runs${TAG:+-$TAG}/$pair/$kind-$scenario-$rt-div$div"; mkdir -p "$out"
 run() { singularity exec --cleanenv --bind "$ROOT" --bind /mnt/gs21 --env R_LIBS_USER="$ROOT/lib" --env DNDSR_SIM_DIV="$div" "$IMAGE" "$@"; }
+# Provenance, once per job: the code (by content), image and node that made these runs.
+{ date -Is; echo "job ${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-?}}_${SLURM_ARRAY_TASK_ID:-?} node $(hostname) image $IMAGE"; sha256sum "$v"/enrich-corr-{run.sb,labels.R,methods.R,godefault.R,goseq.R,ledger.py} "$v/sim-genome.R" | cut -c1-16,65-; } > "$out/provenance_${SLURM_ARRAY_JOB_ID:-0}_${SLURM_ARRAY_TASK_ID:-0}.txt"
 for ((k = 0; k < runs; k++)); do
   s=$((first + k))
   # go_default (the real go_enrichment defaults) on every run whose seed is a multiple of five, on the saved labels.
   gd=0; [ $((s % 5)) -eq 0 ] && gd=1
+  # Only a complete result counts as done: an incomplete one is set aside and recomputed from its saved labels.
+  if [ -s "$out/terms_$s.tsv" ] && ! python3 -I "$v/enrich-corr-ledger.py" --file "$out/terms_$s.tsv" "$kind"; then
+    cp "$out/terms_$s.tsv" "$out/terms_$s.tsv.incomplete" && : > "$out/terms_$s.tsv"
+  fi
   [ -s "$out/terms_$s.tsv" ] && { [ $gd = 0 ] || [ -s "$out/godef_$s.tsv" ]; } && continue
   fail() { printf '%s\t%s\t%s\t%s\t%s\n' "$pair" "$kind" "$scenario" "$s" "$1" >> "$out/failures.tsv"; rm -f "$out/terms_$s.tmp"; }
   t0=$SECONDS
   thr=1; [ "$kind" = exact ] || thr=$rt
   if [ ! -s "$out/terms_$s.tsv" ]; then
-  if [ "$kind" = exact ]; then
+  if [ -s "$out/labels_$s.tsv.gz" ] && gzip -t "$out/labels_$s.tsv.gz" 2>/dev/null; then :     # saved labels are reused
+  elif [ "$kind" = exact ]; then
     run Rscript --vanilla "$v/enrich-corr-labels.R" "$annot" "$scenario" "$rt" "$s" "$out/labels_$s.tsv.gz" || { fail labels; continue; }
   else
     run Rscript --vanilla "$v/sim-genome.R" "$annot" "$cds" "$scenario" "$s" "$out/labels_$s.tsv.gz" || { fail labels; continue; }

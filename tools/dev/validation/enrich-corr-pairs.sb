@@ -27,7 +27,7 @@ else
 fi
 ln -sfn "$D/$s/genome.fna" inputs/s.fasta; nuclear "$D/$s/genomic.gff" > inputs/s.gff
 printf '%s inputs/q.fasta inputs/q.gff inputs/s.fasta inputs/s.gff\n' "$pair" > comparison.txt
-run() { singularity exec --cleanenv --bind "$ROOT" --bind /mnt/gs21 --env R_LIBS_USER="$ROOT/lib" "$IMAGE" Rscript -e 'dndsR::cli_main()' -- "$@"; echo "rc=$? $*"; }
+run() { singularity exec --cleanenv --bind "$ROOT" --bind /mnt/gs21 --env R_LIBS_USER="$ROOT/lib" "$IMAGE" Rscript -e 'dndsR::cli_main()' -- "$@"; local rc=$?; echo "rc=$rc $*"; [ $rc -eq 0 ] || exit $rc; }
 t0=$SECONDS
 run extract_cds -c comparison.txt -t 4
 # orthologr misreads gene names that look like numbers or dates (G. max), corrupting the ID columns:

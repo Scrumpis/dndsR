@@ -67,7 +67,9 @@ test_universe <- function(terms, min_total, thr) {
   if (!length(members) || K == 0L) return(list(m = NULL, universe = N, positive = K, diag_p = NA_real_, cut = cut))
   fitp <- function(f) stats::fitted(suppressWarnings(stats::glm(f, family = stats::binomial())))
   p_add3 <- fitp(y ~ ns(ln, 3) + ns(lds, 3)); rate <- K / N
-  p_gam <- tryCatch(stats::fitted(mgcv::gam(y ~ te(ln, lds), family = stats::binomial(), method = "REML")), error = function(e) p_add3)
+  # A model that cannot be fitted makes its own method unavailable; it is never replaced by another model.
+  g_fit <- tryCatch(mgcv::gam(y ~ te(ln, lds), family = stats::binomial(), method = "REML"), error = function(e) NULL)
+  p_gam <- if (is.null(g_fit) || !isTRUE(g_fit$converged)) rep(NA_real_, N) else stats::fitted(g_fit)
   p_rich <- fitp(y ~ ns(ln, 3) + ns(lds, 3) + ns(lr, 2)); p_len <- fitp(y ~ ns(ln, 3))
   probs <- list(pb_floor = pmax(p_add3, 0.1 * rate), pb_floor05 = pmax(p_add3, 0.05 * rate), pb_floor20 = pmax(p_add3, 0.2 * rate),
                 pb_gam = pmax(p_gam, 0.1 * rate), pb_rich = pmax(p_rich, 0.1 * rate), pb_len = pmax(p_len, 0.1 * rate))
@@ -76,13 +78,13 @@ test_universe <- function(terms, min_total, thr) {
   diag_p <- stats::pchisq(null0$deviance - full$deviance, null0$df.residual - full$df.residual, lower.tail = FALSE)
   # GOglm: one-sided logistic score test of the term indicator, given ns(log length, 3) + ns(log dS, 3)
   X0 <- stats::model.matrix(~ ns(ln, 3) + ns(lds, 3)); W <- p_add3 * (1 - p_add3); r <- y - p_add3
-  XtWX_inv <- solve(crossprod(X0 * sqrt(W)))
+  XtWX_inv <- tryCatch(solve(crossprod(X0 * sqrt(W))), error = function(e) matrix(NA_real_, ncol(X0), ncol(X0)))
   bins <- interaction(ntile(ln, 10), ntile(lds, 10), drop = TRUE)
   m <- do.call(rbind, lapply(members, function(i) {
     k <- sum(y[i]); xw <- colSums(X0[i, , drop = FALSE] * W[i]); info <- sum(W[i]) - drop(t(xw) %*% XtWX_inv %*% xw)
     c(fisher = stats::phyper(k - 1L, K, N - K, length(i), lower.tail = FALSE),
-      vapply(probs, function(pp) pb_tail(pp[i], k), 0),
-      goglm = if (info > 1e-12) stats::pnorm(sum(r[i]) / sqrt(info), lower.tail = FALSE) else 1,
+      vapply(probs, function(pp) if (anyNA(pp[i])) NA_real_ else pb_tail(pp[i], k), 0),
+      goglm = if (!is.finite(info)) NA_real_ else if (info > 1e-12) stats::pnorm(sum(r[i]) / sqrt(info), lower.tail = FALSE) else 1,
       cmh_10x10 = stratified(y, i, bins),
       goseq_len = NA, goseq_both = NA,
       oracle = if (all(is.finite(pt[i]))) pb_tail(pt[i], k) else NA,
@@ -120,7 +122,7 @@ emit <- function(family, thr, all_parts) {
     if (method == "oracle" && all(!is.finite(p_true))) next      # the generator does not know the probability
     if (is.null(m)) { family_row(method, 0L, "no_positive"); next }
     pv <- m[, method]
-    if (all(is.na(pv))) { family_row(method, 0L, "method_unavailable"); next }
+    if (anyNA(pv)) { family_row(method, 0L, "method_unavailable"); next }   # partly failed counts as failed
     q <- stats::p.adjust(pv, "BH"); hit <- which(q <= 0.05)
     family_row(method, sum(!is.na(pv)), "ok")
     if (length(hit)) rows[[length(rows) + 1L]] <<- data.frame(kind = kind, family = family, threshold = thr, method = method, term = rownames(m)[hit], n_tested = NA,
