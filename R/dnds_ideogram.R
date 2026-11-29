@@ -189,7 +189,8 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     lookup <- .gff_lookup(attr_value("ID"), attr_value("Parent"), as.character(g$V3))
     # The features that ambiguous or separated names mean, from the whole file.
     node <- .gff_node(attr_value("ID"), lookup$separate)
-    chosen <- lapply(lookup$resolve, function(id) if (is.na(id)) NULL else g[which(node == id)[1], ])
+    # Every line of the feature a separated name means; none if two features fit it.
+    chosen <- lapply(lookup$resolve, function(id) if (is.na(id)) NULL else g[which(node == id), , drop = FALSE])
     genes_only <- restrict_gene && any(g$V3 == "gene", na.rm = TRUE)
     if (restrict_gene && "V3" %in% names(g) && any(g$V3 == "gene", na.rm = TRUE)) {
       g <- g[g$V3 == "gene", , drop = FALSE]
@@ -214,15 +215,24 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     ids <- .gff_node(vapply(split_attrs, collect_first, character(1)), lookup$separate)
     keep <- !is.na(ids) & nzchar(ids)
     has_id <- vapply(split_attrs, function(x) !is.na(grab_val(x, "ID")), logical(1))
-    df <- data.frame(id = ids[keep], chr = seqid[keep], start = start[keep], stringsAsFactors = FALSE)
-    # A line with its own ID outranks a line named only by another attribute (Name, gene, ...).
-    df <- df[order(!has_id[keep]), , drop = FALSE]
-    df <- df[!duplicated(df$id), , drop = FALSE]
+    df <- data.frame(id = ids[keep], chr = seqid[keep], start = start[keep], own = has_id[keep], stringsAsFactors = FALSE)
     for (name in names(lookup$resolve)) {
-      line <- chosen[[name]]
+      lines <- chosen[[name]]
+      if (genes_only && !is.null(lines)) lines <- lines[lines$V3 == "gene", , drop = FALSE]
       df <- df[df$id != name, , drop = FALSE]
-      if (!is.null(line) && (!genes_only || line$V3 == "gene")) df <- rbind(df, data.frame(id = name, chr = line$V1, start = suppressWarnings(as.integer(line$V4))))
+      if (!is.null(lines) && nrow(lines)) {
+        df <- rbind(df, data.frame(id = name, chr = lines$V1, start = suppressWarnings(as.integer(lines$V4)), own = TRUE))
+      }
     }
+    # A name's position comes from all its features that have their own ID (else from those named by another
+    # attribute): the smallest start, as in annotation, and no sequence if they lie on several. Never from
+    # whichever line happens to come first.
+    df <- df[df$own | !df$id %in% df$id[df$own], , drop = FALSE]
+    lowest <- vapply(split(df$start, df$id), function(x) if (all(is.na(x))) NA_integer_ else min(x, na.rm = TRUE), integer(1))
+    several <- vapply(split(df$chr, df$id), function(x) length(unique(x)) > 1L, logical(1))
+    df <- df[!duplicated(df$id), c("id", "chr", "start"), drop = FALSE]
+    df$start <- unname(lowest[df$id])
+    df$chr[several[df$id]] <- NA
     rownames(df) <- df$id
     attr(df, "ambiguous") <- names(lookup$resolve)[is.na(lookup$resolve)]
     df

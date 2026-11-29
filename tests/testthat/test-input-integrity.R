@@ -146,6 +146,28 @@ test_that("plain numeric gene IDs still compare as numbers", {
   expect_identical(dndsR:::.convert_lossless(c("NaN", "1")), c("NaN", "1"))
 })
 
+test_that("ideogram positions do not depend on the order of GFF lines", {
+  skip_if_not_installed("RIdeogram")
+  dir <- withr::local_tempdir()
+  fa <- file.path(dir, "genome.fasta")
+  writeLines(c(">c1", strrep("A", 1000)), fa)
+  writeLines("c1\t1000000\t4\t1000\t1001", paste0(fa, ".fai"))
+  line <- function(type, from, attr) paste("c1", ".", type, from, from + 5, ".", "+", ".", attr, sep = "\t")
+  features <- c(line("gene", 10, "ID=gene-X"), line("mRNA", 400020, "ID=rna-X;Parent=gene-X"), line("CDS", 600030, "ID=cds-X;Parent=rna-X"))
+  for (order in list(1:3, c(3, 2, 1), c(2, 3, 1))) {
+    out <- file.path(dir, paste(order, collapse = ""))
+    dir.create(file.path(out, "x"), recursive = TRUE)
+    writeLines(c("query_id\tsubject_id\tdN\tdS\tdNdS", "X\tX\t0.1\t0.2\t0.5"), file.path(out, "x", "x_dnds.tsv"))
+    gff <- file.path(out, "g.gff3")
+    writeLines(c("##gff-version 3", features[order]), gff)
+    withr::local_dir(out)                      # the plotting package writes into the working directory
+    suppressMessages(suppressWarnings(dnds_ideogram(comparison_file = data.frame(comparison_name = "x", query_fasta = fa, query_gff = gff, subject_fasta = fa, subject_gff = gff),
+                                                    output_dir = out, sides = "query", make_png = FALSE, keep_intermediate = TRUE, overwrite = TRUE, restrict_gff_to_gene = FALSE)))
+    got <- utils::read.delim(file.path(out, "x", "x_ideogram_input.tsv"), quote = "")
+    expect_identical(got$q_gff_start, 10L)
+  }
+})
+
 test_that("command-line names and patterns stay as typed", {
   x <- dndsR:::cli_parse_args(c("--out-prefix", "007", "--chr-strip-leading", "001", "--comparison-name", "7e1"))
   expect_identical(unlist(x, use.names = FALSE), c("007", "001", "7e1"))
