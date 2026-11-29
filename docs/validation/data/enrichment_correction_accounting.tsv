@@ -1,0 +1,17 @@
+phase	pair	kind	physical_cells	designed_runs	result_files	submitted_unfinished	unsubmitted	queue_state	seconds_proxy	core_h_proxy	core_h_unfinished_proxy	status
+D	AtAl	exact	54	8100	3600	0	4500	UNVERIFIED	135.257	304.33	169.07	CONDITIONAL budget; see report
+D	AtAl	estimator	11	1600	650	0	950	UNVERIFIED	483.448	214.87	127.58	CONDITIONAL budget; see report
+D	AtBr	exact	54	8100	260	2440	5400	UNVERIFIED	146.985	330.72	320.1	CONDITIONAL budget; see report
+D	AtBr	estimator	11	1600	0	500	1100	UNVERIFIED	575	255.56	255.56	CONDITIONAL budget; see report
+D	AtCr	exact	21	4200	0	2100	2100	UNVERIFIED	109.667	127.94	127.94	CONDITIONAL budget; see report
+D	AtCr	estimator	4	800	0	400	400	UNVERIFIED	446	99.11	99.11	CONDITIONAL budget; see report
+D	SlSt	exact	21	4200	0	2100	2100	UNVERIFIED	89.333	104.22	104.22	CONDITIONAL budget; see report
+D	SlSt	estimator	4	800	0	400	400	UNVERIFIED	353	78.44	78.44	CONDITIONAL budget; see report
+C	GmPv	exact	54	12150	0	0	12150	UNVERIFIED	135.257	456.49	456.49	CONDITIONAL budget; see report
+C	GmPv	estimator	11	2400	0	0	2400	UNVERIFIED	483.448	322.3	322.3	CONDITIONAL budget; see report
+C	SbSi	exact	54	12150	0	0	12150	UNVERIFIED	98.333	331.88	331.88	CONDITIONAL budget; see report
+C	SbSi	estimator	11	2400	0	0	2400	UNVERIFIED	397	264.67	264.67	CONDITIONAL budget; see report
+C	PpMd	exact	54	12150	0	0	12150	UNVERIFIED	102.136	344.71	344.71	DISCREPANT: blocked exact generator
+C	PpMd	estimator	11	2400	0	0	2400	UNVERIFIED	299	199.33	199.33	CONDITIONAL budget; see report
+C	GmPv_restricted	exact	54	12150	0	0	12150	UNVERIFIED	135.257	456.49	456.49	CONDITIONAL budget; see report
+C	GmPv_restricted	estimator	11	2400	0	0	2400	UNVERIFIED	483.448	322.3	322.3	CONDITIONAL budget; see report

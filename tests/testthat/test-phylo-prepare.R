@@ -118,6 +118,11 @@ test_that("a MAFFT failure, or an alignment that alters a protein, fails the ort
   expect_true(all(edit$reason[edit$status == "failed"] == "backtranslation_mismatch"))
   expect_identical(sum(edit$status == "failed"), sum(base$status == "prepared"))
   expect_identical(.phylo_reason_basis("backtranslation_mismatch"), "software")
+  # Drops one residue from every protein, as MAFFT does silently with '*' (seen in an
+  # external workflow, 2026-11-23): codons would shift after it, so the orthogroup must fail.
+  expect_warning(drop <- prep(genome_file = "genomes.tsv", run_name = "drop", mafft = fake_mafft("sed '/^>/!s/^\\(.\\)./\\1/' \"$in\"")), "failed in preparation")
+  expect_true(all(drop$reason[drop$status == "failed"] == "backtranslation_mismatch"))
+  expect_identical(sum(drop$status == "failed"), sum(base$status == "prepared"))
 })
 
 test_that("a labelled tree changed after preparation fails the orthogroup before HyPhy runs", {

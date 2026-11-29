@@ -1,0 +1,19 @@
+unit	measure	arm	diff	lo	hi
+C-N16	p_raw false-positive rate	A1	-0.0282758620689655	-0.0326436781609195	-0.0239080459770115
+C-N16	gene p_value false-positive rate	A1	-0.22	-0.273333333333333	-0.166666666666667
+C-N16	p_raw false-positive rate	T	-0.0367816091954023	-0.0409195402298851	-0.0324137931034483
+C-N16	gene p_value false-positive rate	T	-0.266666666666667	-0.316666666666667	-0.216666666666667
+C-N8	p_raw false-positive rate	A1	-0.0302564102564103	-0.0364102564102564	-0.0243589743589744
+C-N8	gene p_value false-positive rate	A1	-0.173333333333333	-0.216666666666667	-0.13
+C-N8	p_raw false-positive rate	T	-0.0438461538461538	-0.0505128205128205	-0.0374358974358974
+C-N8	gene p_value false-positive rate	T	-0.206666666666667	-0.250083333333333	-0.163333333333333
+C-N8h	p_raw false-positive rate	A1	-0.0353846153846154	-0.0456410256410256	-0.0256410256410256
+C-N8h	gene p_value false-positive rate	A1	-0.14	-0.213333333333333	-0.0733333333333333
+C-N8h	p_raw false-positive rate	T	-0.0492307692307692	-0.0594871794871795	-0.0394871794871795
+C-N8h	gene p_value false-positive rate	T	-0.193333333333333	-0.26	-0.133333333333333
+C-S16	foreground p_raw power	A1	0	0	0
+C-S16	foreground p_raw power	T	-0.00666666666666671	-0.02	0
+C-S16	gene p_value power, A1 against T	A1	0	-0.02	0.02
+C-S8	foreground p_raw power	A1	0	0	0
+C-S8	foreground p_raw power	T	0	0	0
+C-S8	gene p_value power, A1 against T	A1	0.0133333333333333	0	0.0333333333333333

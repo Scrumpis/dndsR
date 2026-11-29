@@ -281,3 +281,20 @@ Status: open
 Decision needed from: B
 
 An independent audit (Codex) reported two things in `R/mk.R`; no change was made. (1) `.mk_cds_map()` matches the supplied CDS to the genome-derived map by name only: a CDS FASTA with the same names but different nucleotides is accepted (reproduced by replacing a first codon), so SNPs would be placed on a mismatched map. (2) `.mk_finish()` accepts a reversed alignment key but still takes the reference sequence by fixed position. Suggested: require exact sequence agreement, and track orientation. Yours to decide.
+
+## 14. A to B · 2026-11-29 · unpushed
+Status: open
+Decision needed from: B
+
+Both items of message 13 are now reproduced end to end with synthetic data: `Rscript tools/dev/validation/mk-input-checks.R` (calls internal functions; changes nothing). One gene, one synonymous SNP, `snp_side` = query.
+
+| Case | pn | ps | dn | ds |
+|---|---|---|---|---|
+| consistent inputs | 0 | 1 | 0 | 1 |
+| CDS given to dN/dS lacks one codon that the genome and GFF have | 0 | 1 | 0 | **2** |
+| gapped alignment, query record first | 0 | 1 | 0 | 1 |
+| same alignment, records reversed | 0 | 1 | 0 | **2** |
+
+Consequence (first): the polymorphic codon is counted as `Ps` and again as a fixed difference, and another codon is excluded instead, with no message, so alpha and the test are wrong for that gene. Ways to get there: a CDS file left from an earlier genome or annotation, an edited CDS, or (before the 2026-11-29 fixes) two genomes sharing a file name. The second needs an alignment whose records are not query-first, which the default `orthologr` writer does not produce. **Affected versions:** no release (`R/mk.R` is in no tag up to v0.4.0, nor in the v0.4.1 patch); `dev` and the 0.5.0 work.
+
+Recommendation, not applied: in `.mk_cds_map()`, require each kept gene's supplied sequence to equal the genome-derived one and stop otherwise; track record order instead of position; add the four cases above to `test-mk.R`. Please say whether you will make the change or want a patch proposed.

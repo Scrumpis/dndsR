@@ -24,7 +24,7 @@ A significant BUSTED result and a pairwise dN/dS above 1 are not interchangeable
 1. **`phylo_prepare`** builds codon alignments and trees from genomes or CDS and an orthogroup table.
 2. **`phylo_busted --prepared-dir`** runs BUSTED on them and corrects across orthogroups.
 
-Codon alignments made elsewhere can go straight to `phylo_busted --alignment-dir`.
+Codon alignments made elsewhere can go straight to `phylo_busted --alignment-dir` (and to the lineage commands' `--alignment-dir`). dndsR checks that they are codon alignments (in frame, no internal stop) and flags dissimilar windows, but **an alignment that is in frame is not thereby correct**: codons can be in frame and still not homologous. In simulation, realigned indels inflated aBSREL's false positives without any frame error and without being flagged ([input errors](lineage-selection.md#input-errors)). A codon-aware aligner (PRANK) reduced that excess in an exploratory pilot ([alignment pilot](validation/alignment-pilot.md)); a confirmation is running. Say which aligner made supplied alignments when you report results.
 
 ## Inputs
 
@@ -132,7 +132,7 @@ These are reported in `qc_flags` and the sequences tables, but change nothing. T
 | `hyphy_refit_after_negative_lrt` | HyPhy reported a convergence problem and refitted |
 | `hyphy_deleted_zero_length_branches:<n>` | HyPhy deleted n background internal branches as zero-length |
 
-Look at flagged alignments before interpreting their results. Alignment errors are a known cause of false positives in selection tests (for example, Markova-Raina and Petrov 2011, *Genome Res* 21:863; Jordan and Goldman 2012, *Mol Biol Evol* 29:1125).
+When `dissimilar_window` flags tested orthogroups, the run ends with a warning (counts, and how many are significant) and records them in `_provenance.json` under `alignment_check`. The flag catches a corrupted or misaligned segment in one sequence, but missed almost all errors left by realigning sequences with indels ([lineage methods](lineage-selection.md#input-errors)): an unflagged orthogroup is not shown to be correctly aligned. Look at flagged alignments before interpreting their results. Alignment errors are a known cause of false positives in selection tests (for example, Markova-Raina and Petrov 2011, *Genome Res* 21:863; Jordan and Goldman 2012, *Mol Biol Evol* 29:1125).
 
 ## Calibration in simulation
 
@@ -154,9 +154,12 @@ report `p_best_fits_adj`, and check flagged alignments before believing any posi
 - **Triple hits** (`Double+Triple`) added nothing, so they are not recommended routinely.
 - **Alignment errors are the main threat.** One misaligned or mis-annotated segment in a foreground sequence gave 89-92% false positives under the default and under `Double`, and 24-28% under BUSTED-E. In a simulated genome, 77% of discoveries after BH were such genes. Realigned indels gave 8%, mostly from alignment error.
 - **Masking flagged windows is a sensitivity analysis, not a filter.** Masking the `dissimilar_window` segments removed those false positives, at no cost under selection spread along the gene. But it removed 20 points of power when the selected sites formed one block, because a block of genuine change looks like an error. dndsR does not mask. The study masked with a development script, `tools/dev/validation/phylo-windows.py`, which is not a supported command. Report results with and without masking. A gene significant only unmasked, with a flagged foreground window, is a likely artifact. No preferred masking scope (all sequences or foreground only) emerged, and masking around gaps stays experimental.
+- **BUSTED-E without masking is not a remedy for a corrupted segment.** On 8 taxa it gave 32% false positives with a non-homologous foreground segment, and in a 1,000-gene mixture more than half its few discoveries were false while it found fewer selected genes than masked BUSTED ([pilot](validation/busted-e-pilot.md); [forensics](validation/busted-e-forensics.md): the segment fits as moderate ω, which the error class, ω ≥ 100 and at most 1% of sites, cannot absorb). It was designed for residual misalignment, which these runs did not test.
 - **BUSTED-E with double hits (`--error-sink Yes --multiple-hits Double`), with masking,** is an experimental, conservative sensitivity analysis, not a preferred genome-wide method. With masking, it was calibrated wherever it was run. But it lost 14-25 points of power at moderate and strong selection, and its run with masking on realigned indels used only one start and 150 genes.
 - **Model averaging of BUSTED and BUSTED-E** did not protect against alignment artifacts.
 - Weak selection (ω ≤ 3 on up to 20% of foreground sites) was nearly undetectable under every setting with five taxa.
+
+A later study of input errors (study B, [report](validation/lineage-robustness-core.md#remaining-arms-16-taxa-and-busted-2026-11-23)) ran BUSTED with `--multiple-hits Double --starting-points 3` on 8- and 16-taxon trees, 300 null genes per cell. Without errors it gave 0.3-0.7% false positives. A corrupted segment in a foreground sequence gave 95-96%, flagged in every gene; masking restored 0-0.5%. In a 1,000-gene mixture, the share of selected genes found after correction fell from 26% to 14% with masking (the preregistered result), but masking did not change the selected genes' own tests (identical on the 72 without corruption); the drop came from BH's adaptivity once the unmasked run's invalid discoveries were gone ([forensics](validation/busted-e-forensics.md)). Masking's genuine power cost is the one above: about 20 points when the selected sites form one block. A background-sequence segment, realigned indels (6.0%, inconclusive), a paralog, discordance, missing taxa and recombination did not make BUSTED anticonservative. HyPhy run directly on dndsR's files gave the same statistics. These are single configurations, as above.
 
 ## Limits and interpretation
 

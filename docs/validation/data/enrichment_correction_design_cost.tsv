@@ -1,0 +1,17 @@
+phase	pair	item	core_h	timing
+C	GmPv	go_default	58.4	exact:scaled; estimator:scaled
+C	GmPv	methods	1059.1	exact:scaled; estimator:scaled
+C	GmPv-restricted	go_default	58.4	exact:scaled; estimator:scaled
+C	GmPv-restricted	methods	1059.1	exact:scaled; estimator:scaled
+C	PpMd	go_default	19.9	exact:scaled; estimator:measured
+C	PpMd	methods	330.9	exact:scaled; estimator:measured
+C	SbSi	go_default	45.1	exact:measured; estimator:measured
+C	SbSi	methods	719.6	exact:measured; estimator:measured
+D	AtAl	go_default	34.5	exact:measured; estimator:measured
+D	AtAl	methods	380.7	exact:measured; estimator:measured
+D	AtBr	go_default	14.7	exact:measured; estimator:measured
+D	AtBr	methods	249.6	exact:measured; estimator:measured
+D	AtCr	go_default	15.2	exact:measured; estimator:measured
+D	AtCr	methods	249.8	exact:measured; estimator:measured
+D	SlSt	go_default	14.4	exact:measured; estimator:measured
+D	SlSt	methods	200.9	exact:measured; estimator:measured

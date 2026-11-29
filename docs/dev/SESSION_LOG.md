@@ -2,6 +2,67 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-11-28: stage 2 records, realignment diagnosis
+
+- **Done:** reported multiple-testing stage 2 and the alignment confirmation; post hoc realignment diagnosis (`mt-realign-diagnosis.R`, job 21951884); partial enrichment phase D record; maintainer's 2026-11-28 instructions recorded.
+- **Found:** login shells on compute nodes spun in startup after a recursive `source` in the maintainer's `.bashrc` (fixed by the maintainer) with a `Stale file handle` error; three summary jobs never reached R and were cancelled and resubmitted. Jobs submitted afterwards reached their commands and finished.
+- **Verified:** Codex recomputed stage 2 and the alignment gate; numbers and decisions reproduce; overstated wording corrected, including an older arithmetic error (selected branches' mean omega is 1.12, not at most 1).
+- **Not done:** no code or default changed; roxygen wording fixes pending; nothing pushed.
+
+## 2026-11-23: study B complete
+
+- **Session:** `36176ebf-ed04-471c-8141-7042748b4b80` (continued)
+- **Done:** remaining arms summarised and added to the study B report: 16-taxon E0, E1 and BE3h for aBSREL and branch models, every BUSTED arm, the BUSTED mixture arms; direct reruns of the five cells outside tolerance (all agree); BE3h-T16 true-alignment diagnostic (calibrated). Docs, phylo-methods and skill updated with the 16-taxon and BUSTED findings.
+- **Verified:** 12 regenerated units byte-identical to their earlier units; exclusion script with default arguments reproduces the core mixture table byte for byte; `tools/dev/check.sh` on Intel: 251 tests, 0 failed, 7 skipped (engines not in the image).
+- **Not done:** maintainer decisions on the pilot and multiple-testing proposals; full L and R confirmation held; push.
+
+## 2026-11-22 (evening): alignment pilot and multiple-testing study reported
+
+- **Session:** `36176ebf-ed04-471c-8141-7042748b4b80` (continued)
+- **Done:** alignment pilot ([report](../validation/alignment-pilot.md)): PRANK codon mode cut aBSREL's `p_raw` false positives on BE3h genes from 7.3% to 3.6% and gene `p_value` from 18.7% to 2.7% with no power loss, MACSE to 5.4% and 9.3%; neither nominated, both fail the preregistered cost criterion (76-83 and 25-29 times MAFFT); aligner disagreement is not a usable per-gene flag. Multiple-testing study ([report](../validation/lineage-multiple-testing.md)): on error-free mixtures `p_bh_lineage` and gene `p_adj` control false discoveries; on realigned indels every aBSREL output fails (FDP 47-60%), while `p_adj_two_vs_m0` controls (1.4%). Documentation of which output answers which question; `p_holm`/`p_value` wording corrected in roxygen, `man/phylo_absrel.Rd` (edited by hand to match, roxygen2 not in the image), a code comment, and the provenance `testing.within_gene` string.
+- **Verified:** pilot null genes byte-identical to study B's BE3h (150/150); `tools/dev/check.sh` on an Intel node 251 tests, 0 failed, 7 skipped (an AMD node gave `Illegal instruction` from git in the safeguard test, and 16 GB ran out of memory).
+- **Corrected:** I had told the maintainer PRANK was within the cost rule, taking MAFFT to cost about 8 core-seconds per gene; it measured 0.64-0.75.
+- **Not done:** study B remaining arms (array 21578592, 8 of 15 tasks still running); proposals in both reports await the maintainer; full L and the R confirmation held; push.
+
+## 2026-11-22 (later still): maintainer's rulings on study B; three runs launched; corrections
+
+- **Session:** `36176ebf-ed04-471c-8141-7042748b4b80` (continued)
+- **Done:** rulings recorded (`6d108a9`); remaining study B arms amended (BE3h for unrun indel arms) and launched; alignment pilot designed, smoke-tested and launched; p-value audit and multiple-testing mixture design, launched; `Alignment check` warning with tests and docs (`820abf3`).
+- **Verified:** `tools/dev/check.sh` 251 tests, 0 failed, 7 skipped (engines not in the image); `test-phylo-lineage-engines.R` with HyPhy and codeml, 0 failed.
+- **Found, and corrected:** (1) `p_bh_lineage` was judged by its per-test rate; in BE3h it made false discoveries in 11 of 13 lineage families and the gene `p_adj` 30 in 300 null genes. (2) Study B's mixture used aBSREL's `foreground` column (TRUE for every branch with all branches tested) as truth: per-branch FDP 66.3% was 74.4%, power 16% was 53%; classifications unchanged. (3) HyPhy's Holm omits the running maximum, so the gene `p_value` is Hochberg's global test; documented.
+- **Not done:** results of the three runs; full L and the R confirmation (held); push.
+
+## 2026-11-22 (later): study B core report, BE3h
+
+- **Session:** `36176ebf-ed04-471c-8141-7042748b4b80` (resumed from `49fd39f`)
+- **Done:** BE3h (E3 with homologous insertions, seed 304) summarized; direct HyPhy reruns of its 20 most significant genes; aBSREL on its true alignments as a diagnostic; core report completed (`docs/validation/lineage-robustness-core.md`) with tables in `docs/validation/data/`.
+- **Found:** BE3h `p_raw` 7.1% and gene `p_value` 21% after realignment, 2.3% and 3.0% on the true alignment: the excess is alignment error, not gaps. Direct reruns 260 of 260 agree (5e-14). `p_bh_lineage` 0.8%, `p_two_vs_m0` 5.3%.
+- **Not done:** the four recommendations (maintainer); 16-taxon units and BUSTED arms (held); which aligner step causes the error, not tested; push; nothing merged, tagged, or published. Documentation only, so no package tests were rerun.
+
+## 2026-11-22: validation studies N, L, B, R stage 1
+
+- **Session:** `d6fcae14-1433-4af7-9831-a319a98cd839` (continued)
+- **Done:** designs for N, L, B, R stage 1 fixed before running, and drafts for P and E (`760ca03`); study N run and reported; L and B pilots with gates; B paralog generator fixed and re-piloted; R stage 1 run and reported with its go/no-go.
+- **Verified:** fast gate on intel18 at each commit, 243 tests, 0 failed (6 skips: slow or fast-mode).
+- **Found:** the enrichment excess is confounding, not FDR failure; RELAX's excess is HyPhy's, present in 2.5.62/103/104, finite-sample, shared within a dataset; a shared scaled chi-square or pooled bootstrap p restores size with size-adjusted power kept; L gate 3 failed narrowly; B costs about 4 times its budget, mostly BUSTED.
+- **Not done:** full L (held), B's 16-taxon and BUSTED arms (held), R confirmation (not approved), P and E (drafts); push; nothing merged, tagged, or published.
+
+## 2026-11-21 (later): lineage follow-up study, calibration flags
+
+- **Session:** `d6fcae14-1433-4af7-9831-a319a98cd839` (continued)
+- **Done:** audit of the first report (aBSREL gene `p_value` was claimed calibrated on every tree; true on T5 only, corrected); follow-up designed and fixed before running (`phylo-lineage-followup.md`), smoke-tested, run (110.6 core-hours of 120), and reported; `calibration` column, warning, and provenance entry for flagged tests; `n_merged`/`n_absent` in `_lineages.tsv`; three-kinds-of-output section and single-copy limitation in the docs.
+- **Verified:** `test-phylo-lineage.R` and `test-phylo-lineage-engines.R` in the candidate image with this code, 0 failed, 0 skipped; fast gate on intel18, 243 tests, 1,030 expectations, 0 failed (6 skips: slow or fast-mode).
+- **Found:** RELAX's excess reproduced and not explained by dndsR, the simulator, or starts; `p_fg_omega_gt1` 5.5-6.8% at omega 1; free-ratio excess not reproduced. HyPhy's `--starting-points 10` errors in 2.5.103; RELAX optima differ by up to 0.6 in LRT on 14 of 300 genes between identical runs (R1 failed as specified).
+- **Not done:** push, pull request, CI, candidate image rebuilt from the final commit; nothing merged, tagged, or published.
+
+## 2026-11-21: lineage-level analyses implemented and calibrated
+
+- **Session:** `d6fcae14-1433-4af7-9831-a319a98cd839` (continued)
+- **Done:** `phylo_branch_omega`, `phylo_absrel`, `phylo_relax`, `phylo_summarize` with CLI, tests, tutorial, methods, skill, outputs; PAML in the image; calibration designed in advance and run in full; report written.
+- **Verified:** engine comparisons against codeml and HyPhy run directly; candidate image (`0c7c813`) container checks and 248 package tests, 0 failed, 0 skipped; tutorial commands; 300 public Brassicaceae orthogroups; calibration 27 of 27 units.
+- **Found:** the engine test's `scale = 1` was ignored by testthat 3e (relative tolerance); fixed at `4ba2f1d`. The first calibration launch filled the scratch file quota (about 140 files per orthogroup); the package now keeps about 25, or none with `keep_runs = FALSE`. RELAX and the free-ratio test with missing taxa are anticonservative in simulation.
+- **Not done:** push, pull request, CI on the branch, version choice; nothing merged, tagged, or published.
+
 ## 2026-11-20 (final): v0.5.0 release preparation
 
 - **Session:** `d6fcae14-1433-4af7-9831-a319a98cd839` (continued)
@@ -176,3 +237,12 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 - **Verified:** see `skills/dndsr/references/verification.md` and `tools/dev/test-safeguards.sh`.
 - **Failed or not done:** this machine has no GitHub credentials, so a push dry-run failed; the maintainer now handles pushes. No analysis was run.
 - **Found by testing:** the first hook design left `main` unprotected once it was checked out, missed merges from `main`, and blocked `git pack-refs`. All were redesigned and retested. A real subagent run also showed that plan mode and a frontmatter hook left the auditors able to write through Bash, so a project-level hook now enforces read-only Bash; the probe left one empty file, which was removed. The guard also falsely denied a command that wrote documentation mentioning a blocked flag; those files were written with the file tools and the behavior is documented.
+
+## 2026-11-29: v0.4.1 patch, enrichment reconciliation
+
+- Found three further silent defects in released versions beyond gene IDs (shared genome file names; number-like names; colliding GFF IDs, real in public potato RefSeq: v0.4.0 gave 0 of 8 affected genes their own coordinates, the patch 8 of 8, other 19,816 rows identical).
+- No existing project result is affected: 129 dN/dS tables and 5,772 GFF files scanned; the only hits were deliberate reproductions and one known failed study build.
+- Byte comparisons of the patch with v0.4.0: 18 of 18 real-genome outputs identical; downstream example outputs differ only in version and timestamps.
+- Enrichment: generator cannot work where almost no gene exceeds dN/dS 1 (B. rapa and Prunus-Malus pairs); reconciliation independently reviewed; nothing launched.
+- The maintainer asked (mid-session) not to stop on questions; choices that would have been questions are recorded instead, and nothing was pushed, tagged or published.
+

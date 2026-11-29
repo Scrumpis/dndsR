@@ -61,7 +61,7 @@ DNDSR_TEST_CPUS=4 tools/dev/run-tests.sh --fast enrichment   # one filter at a t
 
 `--rcmd-check` builds the tarball and runs `R CMD check --no-manual` on it in the image, failing on an ERROR or WARNING as CI does. It catches what only check sees, such as a namespace note or a documentation mismatch. About 95 s alone, longer beside the tests.
 
-On some compute nodes `git` itself fails with "Illegal instruction", which stops the safeguards and the tutorial (both call `git`) before any test runs. Run those two on a login node: `tools/dev/test-safeguards.sh`, `tools/dev/test-tutorial.sh`.
+On some compute nodes (AMD) `git` itself fails with "Illegal instruction", which stops the safeguards and the tutorial (both call `git`) before any test runs. Run those two on an Intel node, not the login node: `srun -c 2 --mem=4G --time=10 --constraint=intel18 tools/dev/test-safeguards.sh`, and likewise `tools/dev/test-tutorial.sh`.
 
 Runtime files can be recreated if purged: pull the image by the digest in `skills/dndsr/SKILL.md`. For the estimator comparison, create a micromamba environment with `paml` and `kakscalculator2` from bioconda, and for regenerating docs, install roxygen2 into `DNDSR_DEV_LIB`.
 
@@ -101,6 +101,19 @@ Tracked, public-safe records: `STATUS.md`, `DECISIONS.md`, and `SESSION_LOG.md` 
 - Events before the hooks were installed exist only in the transcript. The bootstrap session's early work is one such case.
 - `.audit` has no tamper protection. It is a local record, kept private with mode 700. Transcripts may contain anything shown in a session, so treat them as sensitive and do not share them unreviewed.
 - This clone's archive is in the home folder, mode 700, outside the scratch purge: `.audit` is a symlink to `~/.local/share/dndsr-audit`. The earlier copy stays beside the clone as `.audit.moved.*`. A new clone on scratch should do the same: `tools/dev/setup.sh --audit-dir <durable path>`.
+
+## Scratch file quotas
+
+HPC scratch file systems limit the number of files as well as bytes. Validation studies can exceed that limit and fail at random points: PRANK work directories, HyPhy JSON per gene, per-unit simulation folders. Rules:
+
+- **Before submitting**, estimate the number of files a study creates, and check the current footprint (`find <root> | wc -l`, `du -sb`). Include the other jobs already running.
+- **Node-local temporary storage:** prefer it (check `df /tmp`) for tools that write many intermediate files. Copy back only declared outputs.
+- **Pack finished units** into compressed archives. Verify the entry count before removing the source. Keep logs, manifests and checksums unpacked.
+- **Never let a failure look like success:**
+  - with `set -e`, a failing command inside `cmd && mv` does not stop the script, so check outputs explicitly;
+  - write `.tmp` files and rename them only after the checks pass;
+  - mark completion (`DONE`) as the last action, after output checks.
+- **A unit that failed** because of the file system is kept (archived) and rerun in full under the same settings. Its failure is recorded in the study's report.
 
 ## Safeguards
 

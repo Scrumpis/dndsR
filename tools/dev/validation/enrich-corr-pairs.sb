@@ -1,0 +1,55 @@
+#!/bin/bash --login
+# Builds one genome pair's annotated dN/dS table for the enrichment-correction study
+# (docs/dev/enrichment-correction-study.md), with the dndsR CLI as users run it: extract_cds,
+# calculate_dnds (defaults), append_annotations. Every GFF is reduced to nuclear sequences (plastid and
+# mitochondrial seqids removed, as the recorded potato "nuclear GFF"). A UniProt-annotated query gets GO
+# and InterPro from annotate-gff-uniprot.py; A. thaliana uses its existing annotated GFF.
+#   sbatch --array=<rows> --export=ALL,ROOT=<root>,PAIRS=<tsv: pair query subject query_annotation>,IMAGE=<sif>,ATGFF=<At annotated GFF>,ATFA=<At FASTA> enrich-corr-pairs.sb
+#SBATCH --time=23:59:00
+#SBATCH --cpus-per-task=32
+#SBATCH --mem=128G
+#SBATCH --job-name=enrich-pairs
+set -uo pipefail
+: "${ROOT:?}" "${PAIRS:?}" "${IMAGE:?}"
+row=$(awk -v i="$SLURM_ARRAY_TASK_ID" 'NR == i + 1' "$PAIRS")
+IFS=$'\t' read -r pair q s qa <<<"$row"
+D="$ROOT/data"; out="$ROOT/pairs/$pair"; mkdir -p "$out/inputs"; cd "$out"
+[ -f DONE ] && { echo "already done"; exit 0; }
+nuclear() { org=$(grep -P "\tregion\t" "$1" | grep -i -E "genome=chloroplast|genome=mitochondrion|genome=plastid" | cut -f1 | sort -u | paste -sd'|')
+  if [ -n "$org" ]; then grep -v -E "^($org)[[:space:]]" "$1"; else cat "$1"; fi | nospace; }
+# GFF3 IDs with spaces (G. max RefSeq: "gene-RNA polymerase II") are refused by extract_cds's name
+# check; spaces in ID and Parent values become underscores. A no-op for every other genome in the study.
+nospace() { awk -F'\t' 'BEGIN { OFS = "\t" } !/^#/ && NF >= 9 { n = split($9, a, ";"); for (i = 1; i <= n; i++) if (a[i] ~ /^(ID|Parent)=/) gsub(/ /, "_", a[i]); s = a[1]; for (i = 2; i <= n; i++) s = s ";" a[i]; $9 = s } { print }'; }
+if [ "$q" = Athaliana ]; then ln -sfn "$ATFA" inputs/q.fasta; ln -sfn "$ATGFF" inputs/q.gff
+else
+  ln -sfn "$D/$q/genome.fna" inputs/q.fasta; nuclear "$D/$q/genomic.gff" > inputs/q_nuclear.gff
+  python3 -I "$ROOT/src/tools/dev/validation/annotate-gff-uniprot.py" inputs/q_nuclear.gff "$D/$q/protein.faa" "$D/$qa/uniprot.tsv" inputs/q.gff annotation_report.tsv
+fi
+ln -sfn "$D/$s/genome.fna" inputs/s.fasta; nuclear "$D/$s/genomic.gff" > inputs/s.gff
+printf '%s inputs/q.fasta inputs/q.gff inputs/s.fasta inputs/s.gff\n' "$pair" > comparison.txt
+run() { singularity exec --cleanenv --bind "$ROOT" --bind /mnt/gs21 --env R_LIBS_USER="$ROOT/lib" "$IMAGE" Rscript -e 'dndsR::cli_main()' -- "$@"; local rc=$?; echo "rc=$rc $*"; [ $rc -eq 0 ] || exit $rc; }
+t0=$SECONDS
+run extract_cds -c comparison.txt -t 4
+# orthologr misreads gene names that look like numbers or dates (G. max), corrupting the ID columns:
+# such names get the prefix dsrX_ in both CDS files for calculate_dnds, which is removed from its table
+# before annotation. A no-op for genomes without such names. Every ID is then checked against the CDS.
+unsafe='^>([0-9+.-]|(NA|TRUE|FALSE|True|False|true|false|T|F|Inf|NaN|NULL)($|[[:space:]]))'
+for f in "$pair"/*_CDS.fasta; do grep -qE "$unsafe" "$f" && { cp "$f" "$f.orig"; awk -v re="$unsafe" '$0 ~ re { sub(/^>/, ">dsrX_") } { print }' "$f.orig" > "$f"; }; done
+run calculate_dnds -c comparison.txt -t "$SLURM_CPUS_PER_TASK"
+for f in "$pair"/*_CDS.fasta.orig; do [ -e "$f" ] && mv "$f" "${f%.orig}"; done
+t="$pair/${pair}_dnds.tsv"
+[ -s "$t" ] && sed -i 's/\bdsrX_//g' "$t"
+python3 -I - "$t" "$pair/q_CDS.fasta" "$pair/s_CDS.fasta" <<'PY' || exit 1
+import sys
+t, q, s = sys.argv[1:]
+names = lambda p: {l[1:].split()[0] for l in open(p) if l.startswith(">")}
+q, s = names(q), names(s)
+rows = [l.rstrip("\n").split("\t") for l in open(t)]
+qi, si = rows[0].index("query_id"), rows[0].index("subject_id")
+bad = sum(r[qi] not in q or r[si] not in s for r in rows[1:])
+print(f"ID check: {len(rows) - 1} rows, {bad} with unknown IDs"); sys.exit(1 if bad or len(rows) < 2 else 0)
+PY
+run append_annotations -c comparison.txt -t 8
+echo "seconds $((SECONDS - t0)) cpus $SLURM_CPUS_PER_TASK" > timing.txt
+sha256sum inputs/*.gff "$pair/${pair}_dnds_annot.tsv" 2>/dev/null | cut -c1-16,65- > sha256.txt
+[ -s "$pair/${pair}_dnds_annot.tsv" ] && touch DONE

@@ -1,4 +1,14 @@
-# Draft upstream issue for orthologr (not filed; the maintainer decides)
+# Upstream issue for orthologr
+
+Filing authorized by the maintainer 2026-11-29. **Not yet filed:** `gh` on the cluster is not logged in. A self-contained body with current output is at `dndsr-runtime/upstream/issue.md`; to file:
+
+```
+gh issue create -R drostlab/orthologr --title 'dNdS() changes sequence IDs that look like dates or numbers, and turns others into NA' --body-file issue.md
+```
+
+No existing issue matching it was found among the 44 titles listed on 2026-11-29.
+
+## Summary
 
 **Title:** `dNdS()` corrupts sequence IDs that look like dates or numbers (silent `NA`s)
 
