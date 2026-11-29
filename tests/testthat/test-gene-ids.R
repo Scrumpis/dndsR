@@ -181,7 +181,9 @@ test_that("a rejected input leaves the working directory unchanged", {
   q <- file.path(dir, "q.fasta"); s <- file.path(dir, "s.fasta")
   writeLines(c(">g1", "ATGAAATAA", ">g1", "ATGAAATAA"), q); writeLines(c(">s1", "ATGAAATAA"), s)
   before <- getwd()
-  expect_error(suppressMessages(dndsR::calculate_dnds(query_seq = q, subject_seq = s, comparison_name = "x", output_dir = dir, comp_cores = 1)), "unique")
+  # Refused before any alignment; aligner = "blast" skips the DIAMOND check, so this runs without DIAMOND.
+  expect_error(suppressMessages(dndsR::calculate_dnds(query_seq = q, subject_seq = s, comparison_name = "x", output_dir = dir,
+                                                      comp_cores = 1, aligner = "blast")), "unique")
   expect_identical(getwd(), before)
 })
 
