@@ -33,9 +33,12 @@ Linux amd64 HPC node, singularity-ce 4.1.2, no Docker. Image `sha256:f1b42d9d338
 | `extract_cds` stopping on a trans-spliced gene, with a hint to remove organelles | `tests/testthat/test-statistics.R`, and tomato's plastid *rps12* | Pass |
 | Apptainer, conda, candidate image | `docs/validation/installation.md` | Pass |
 | Skill discovery | Claude Code 2.1.316 and Codex CLI 0.165.0 in a clone | Found |
+| v0.4.1: package tests with DIAMOND and orthologr; tutorial; skill validation; safeguards, in a fresh clone | `tools/dev/check.sh` | Pass, 117 test cases |
+| v0.4.1: `R CMD check --no-manual` of the built package, in the v0.4.0 image | built tarball | Status OK |
+| v0.4.1: install from the built package; example end to end; R tutorial; conda install route | `tools/dev/test-r-tutorial.R`, `tools/dev/validation/test-conda.sb` | Pass |
+| v0.4.1: agent test | `tools/dev/test-agent.sh claude` | 7 of 7 |
+| v0.4.1 against v0.4.0: CDS, dN/dS, and annotated tables, a public genome pair and one further genome set | byte comparison | 18 of 18 identical |
 
 ## Not verified
 
 Docker; macOS; Windows; R from CRAN and Bioconductor on a working system; GitHub Actions; gene-level `dnds_state_contrast`; an agent completing the full workflow, unless recorded in `docs/dev/PROGRESS.md`.
-| v0.4.1 patch: package tests in the v0.4.0 image, with DIAMOND and orthologr | 114 tests | Pass |
-| v0.4.1 patch against v0.4.0: CDS, dN/dS, and annotated tables for a public genome pair and one further genome set | byte comparison | Identical |

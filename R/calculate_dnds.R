@@ -481,9 +481,10 @@ calculate_dnds <- function(comparison_file = NULL,
     run_dir <- getwd()                   # comp_dir as an absolute path: we are in it
     written <- file.path(run_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
     alignments <- file.path(run_dir, "orthologr_alignment_files")
+    if (!isTRUE(args$store_locally)) alignments <- character(0)   # this run writes none: leave earlier ones
     unlink(c(written, alignments), recursive = TRUE)
     on.exit(.restore_fasta_ids(c(written[file.exists(written)],
-                                 list.files(alignments, recursive = TRUE, full.names = TRUE)), maps), add = TRUE)
+                                 unlist(lapply(alignments, list.files, recursive = TRUE, full.names = TRUE))), maps), add = TRUE)
     call_args$query_file <- safe[["query"]]
     call_args$subject_file <- safe[["subject"]]
     res <- tryCatch(do.call(orthologr::dNdS, call_args),

@@ -47,7 +47,7 @@ shared_name <- function(query_fasta, subject_fasta) {
   stem(query_fasta) == stem(subject_fasta) & normalizePath(query_fasta) != normalizePath(subject_fasta)
 }
 # 3. Names that would be rewritten. Give it contig names, comparison names, or contrast names.
-renamed <- function(x) Filter(function(v) !identical(as.character(type.convert(v, as.is = TRUE)), v), unique(x[!is.na(x) & x != "NA"]))
+renamed <- function(x) Filter(function(v) { y <- type.convert(v, as.is = TRUE); is.na(y) || !identical(as.character(y), v) }, unique(x[!is.na(x) & x != "NA"]))
 # 4. Gene IDs that collide once the type prefix is removed.
 collides <- function(gff) {
   g <- read.delim(gff, header = FALSE, comment.char = "#", quote = "", colClasses = "character")
@@ -65,7 +65,7 @@ collides("genome.gff3")
 - **1:** `bad_query` and `bad_subject` must be 0. Passing is necessary, **not sufficient**: a name turned into another real name (`007` into `7`) or swapped rows cannot be detected. If your names look like numbers or dates, rerun.
 - **2:** test the genome paths of every comparison you ran. A folder holding one `*_CDS.fasta` for two species, or a table that is almost all self-pairs, points the same way.
 - **3:** an empty result means no name was at risk.
-- **4:** this check looks only at gene and transcript lines, and lists a normal RefSeq parent and child (`gene-X`, `rna-X`) too; it can miss collisions through exon lines, as in potato. The reliable test is to rerun `append_annotations` with v0.4.1 and read its warnings.
+- **4:** this check looks only at gene and transcript lines, and lists a normal RefSeq parent and child (`gene-X`, `rna-X`) too; it can miss collisions through exon lines, as in potato. **No check of an old table is reliable for defect 4**, and v0.4.1 resolves most collisions without a warning. Regenerate every annotated table and ideogram with v0.4.1, in a new folder, and compare the annotation columns with the old ones.
 
 ## What to do
 
