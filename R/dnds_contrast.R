@@ -482,11 +482,11 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     if (!file.exists(fileA)) stop("dNdS file A not found: ", fileA)
     if (!file.exists(fileB)) stop("dNdS file B not found: ", fileB)
 
-    dA_raw <- utils::read.table(fileA, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
+    dA_raw <- .read_id_table(fileA, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
                                quote = "", comment.char = "", check.names = FALSE)
     dA_raw <- .clean_colnames(dA_raw)
 
-    dB_raw <- utils::read.table(fileB, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
+    dB_raw <- .read_id_table(fileB, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
                                quote = "", comment.char = "", check.names = FALSE)
     dB_raw <- .clean_colnames(dB_raw)
 

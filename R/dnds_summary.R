@@ -393,7 +393,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
     }
     if (!file.exists(in_file)) stop("Annotated dN/dS file not found: ", in_file)
 
-    d_raw <- utils::read.table(in_file,
+    d_raw <- .read_id_table(in_file,
                                sep = "\t",
                                header = TRUE,
                                stringsAsFactors = FALSE,

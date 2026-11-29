@@ -292,7 +292,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     }
 
     req_cli("Loading: %s", merged_path)
-    d <- utils::read.table(merged_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
+    d <- .read_id_table(merged_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
 
     # required cols
     need0 <- c("query_id","subject_id")
@@ -612,7 +612,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
         s_map <- .gff_index(df$subject_gff[i], restrict_gene = restrict_gff_to_gene)
 
         req_cli("Joining coords \u2192 intermediate: %s", basename(inter_path))
-        D <- utils::read.table(dnds_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
+        D <- .read_id_table(dnds_path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "")
 
         # In either mode we need coords; numeric cols checked later in .one_side
         need0 <- c("query_id","subject_id")

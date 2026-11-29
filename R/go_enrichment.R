@@ -791,7 +791,7 @@ go_enrichment <- function(
     if (!file.exists(in_file)) {
       stop("Missing annotated file: ", in_file, ". Run append_annotations first.", call. = FALSE)
     }
-    d <- utils::read.table(
+    d <- .read_id_table(
       in_file,
       sep = "\t",
       header = TRUE,
@@ -862,7 +862,7 @@ go_enrichment <- function(
   comp_dir <- dirname(dnds_annot_file)
   comp_name <- sub("_dnds_annot\\.tsv$", "", basename(dnds_annot_file))
 
-  d <- utils::read.table(
+  d <- .read_id_table(
     dnds_annot_file,
     sep = "\t",
     header = TRUE,

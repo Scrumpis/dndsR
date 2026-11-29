@@ -423,7 +423,7 @@ append_annotations <- function(dnds_file = NULL,
     if (!file.exists(s_gff))     stop("subject_gff not found: ", s_gff)
 
     vmsg(sprintf("Reading dN/dS: %s", dnds_path))
-    dnds <- utils::read.table(dnds_path, sep = "\t", header = TRUE,
+    dnds <- .read_id_table(dnds_path, sep = "\t", header = TRUE,
                              stringsAsFactors = FALSE, quote = "", comment.char = "")
 
     if (!all(c("query_id","subject_id") %in% names(dnds))) {

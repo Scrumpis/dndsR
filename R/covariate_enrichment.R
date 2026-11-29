@@ -184,7 +184,7 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
 
 #' @noRd
 .covariate_enrichment_side <- function(path, side, terms, ontologies, pos_threshold, max_dnds, filter_expr, min_total, min_pos, verbose) {
-  d <- utils::read.table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "", check.names = FALSE)
+  d <- .read_id_table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "", check.names = FALSE)
   prefix <- if (side == "query") "q" else "s"
   len_col <- paste0(prefix, "_len")
   needed <- c("dS", "dNdS", len_col)

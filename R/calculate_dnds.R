@@ -322,6 +322,10 @@ calculate_dnds <- function(comparison_file = NULL,
 
     if (!isTRUE(overwrite) && file.exists(out_tsv) && file.info(out_tsv)$size > 0) {
       why <- .provenance_mismatch(prov_json, q_in, s_in, dnds_method)
+      if (.dnds_ids_look_damaged(out_tsv, q_in, s_in)) {
+        warning(comparison_basename, ": the existing ", basename(out_tsv), " has gene IDs that are not sequence names in ",
+                "the inputs (a defect in dndsR v0.2.0 to v0.4.0, or changed inputs). Do not use it; run with --overwrite.", call. = FALSE)
+      }
       if (is.null(why)) {
         message("Skipping ", comparison_basename, " (exists; inputs unchanged).")
       } else {
@@ -442,14 +446,27 @@ calculate_dnds <- function(comparison_file = NULL,
     codon_dir <- file.path(tempdir(), "_alignment", "codon_aln")
     unlink(codon_dir, recursive = TRUE)
     previous_wd <- setwd(comp_dir)
-    res <- tryCatch(do.call(orthologr::dNdS, args),
+    # orthologr sees temporary, parser-safe identifiers (see R/ids.R); originals are restored below. The
+    # copies keep the input file names, which orthologr uses to name its files of discarded sequences.
+    safe_dir <- tempfile("dndsr-ids-")
+    dir.create(file.path(safe_dir, "query"), recursive = TRUE)
+    dir.create(file.path(safe_dir, "subject"))
+    on.exit(unlink(safe_dir, recursive = TRUE), add = TRUE)
+    safe <- c(query = file.path(safe_dir, "query", sub("\\.gz$", "", basename(q_in))),
+              subject = file.path(safe_dir, "subject", sub("\\.gz$", "", basename(s_in))))
+    maps <- list(query = .write_safe_fasta(q_in, safe[["query"]], "dndsrq"),
+                 subject = .write_safe_fasta(s_in, safe[["subject"]], "dndsrs"))
+    call_args <- args
+    call_args$query_file <- safe[["query"]]
+    call_args$subject_file <- safe[["subject"]]
+    res <- tryCatch(do.call(orthologr::dNdS, call_args),
                     error = function(e) {
-                      # orthologr's own failure for the same cause as below: an ID column read as a date or number
-                      if (grepl("join .*(query|subject)_id", conditionMessage(e))) .stop_dnds_ids(comparison_basename, conditionMessage(e))
-                      stop(e)
+                      msg <- conditionMessage(e)
+                      msg <- gsub(safe[["query"]], q_in, gsub(safe[["subject"]], s_in, msg, fixed = TRUE), fixed = TRUE)
+                      stop(msg, call. = FALSE)
                     },
                     finally = setwd(previous_wd))
-    .check_dnds_ids(res, q_in, s_in, comparison_basename)
+    .restore_fasta_ids(list.files(comp_dir, pattern = "_corrupted_cds_seqs\\.fasta$", full.names = TRUE), maps)
     if (!is.null(kaks)) {
       work <- tempfile("kaks-"); dir.create(work)
       est <- tryCatch(.kaks_estimate(list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE),
@@ -467,6 +484,15 @@ calculate_dnds <- function(comparison_file = NULL,
       attr(res, "unmatched") <- NULL
     }
 
+    # Per-pair reliability flags (computed while the identifiers are temporary), then the original names are
+    # restored in the results, the flags, and the codon alignments that the McDonald-Kreitman step reads.
+    aln_files <- list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE)
+    flags <- .dnds_pair_flags(res, aln_files)
+    res <- .restore_id_columns(res, maps, comparison_basename)
+    flags <- .restore_id_columns(flags, maps, comparison_basename)
+    .restore_fasta_ids(aln_files, maps)
+    .check_dnds_ids(res, q_in, s_in, comparison_basename)
+
     utils::write.table(
       res,
       file = out_tsv,
@@ -482,7 +508,6 @@ calculate_dnds <- function(comparison_file = NULL,
 
     .report_dnds_reliability(.dnds_reliability(res$dS, res$dNdS), comparison_basename)
     # Per-pair reliability flags, in a separate table; the dN/dS table above is unchanged.
-    flags <- .dnds_pair_flags(res, list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE))
     flags_tsv <- file.path(comp_dir, paste0(comparison_basename, "_dnds_reliability.tsv"))
     utils::write.table(flags, flags_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
     .report_pair_flags(flags, comparison_basename, flags_tsv)
@@ -584,20 +609,26 @@ calculate_dnds <- function(comparison_file = NULL,
   invisible(out)
 }
 
-# orthologr reads each pair's result with type guessing, then stacks the pairs, so a gene name that looks
-# like a number or a date can turn other genes' names into NA, numbers, or dates while it reports success.
-# A dN/dS table is written only if every ID is one of the input sequence names.
+# The last check before a table is written (and the test of existing tables): every ID must be one of the
+# input sequence names. With temporary identifiers (R/ids.R) a failure here means something else went wrong.
 .stop_dnds_ids <- function(comparison, detail) {
-  stop(comparison, ": the gene IDs in the ortholog results do not match the input sequences, so no table was ",
-       "written (", detail, "). The dependency orthologr misreads names that look like numbers or dates ",
-       "(for example '1-3-1A' or '100801599'). Add a letter prefix to such sequence names in both CDS files ",
-       "and run again.", call. = FALSE)
+  stop(comparison, ": the gene IDs in the results do not match the input sequences, so no table was written (",
+       detail, "). Please report this with your sequence names.", call. = FALSE)
 }
 
 .check_dnds_ids <- function(res, query_file, subject_file, comparison) {
-  known <- function(path) { n <- names(Biostrings::fasta.seqlengths(path)); c(n, sub("[[:space:]].*$", "", n)) }
+  known <- function(path) .fasta_headers(path)$names
   bad <- c(query = sum(!as.character(res$query_id) %in% known(query_file)),
            subject = sum(!as.character(res$subject_id) %in% known(subject_file)))
   if (any(bad > 0)) .stop_dnds_ids(comparison, paste(sprintf("%d of %d %s IDs unknown", bad, nrow(res), names(bad))[bad > 0], collapse = "; "))
   invisible(TRUE)
+}
+
+# TRUE if an existing dN/dS table has IDs that are not sequence names of the present inputs. FALSE when it
+# cannot be checked (inputs or columns absent).
+.dnds_ids_look_damaged <- function(table_file, query_file, subject_file) {
+  if (is.na(query_file) || is.na(subject_file) || !file.exists(query_file) || !file.exists(subject_file)) return(FALSE)
+  t <- tryCatch(.read_id_table(table_file, quote = "", comment.char = "", stringsAsFactors = FALSE), error = function(e) NULL)
+  if (is.null(t) || !all(c("query_id", "subject_id") %in% names(t))) return(FALSE)
+  !all(t$query_id %in% .fasta_headers(query_file)$names) || !all(t$subject_id %in% .fasta_headers(subject_file)$names)
 }
