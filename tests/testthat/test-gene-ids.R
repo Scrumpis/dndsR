@@ -152,3 +152,36 @@ test_that("calculate_dnds stops on NCBI-tagged names before any alignment", {
   expect_error(calculate_dnds(comparison_name = "c", query_seq = f, subject_seq = f, output_dir = dir, aligner = "blast"),
                "start with an NCBI database tag.*'ref\\|g1\\|'")
 })
+
+test_that("an ID that does not match the input stops calculate_dnds instead of being written", {
+  skip_if_not_installed("Biostrings")
+  q <- tempfile(fileext = ".fasta"); s <- tempfile(fileext = ".fasta")
+  writeLines(c(">ga description", "ATGAAATAA", ">gb", "ATGAAATAA"), q)
+  writeLines(c(">1-3-1", "ATGAAATAA", ">sb", "ATGAAATAA"), s)
+  good <- data.frame(query_id = c("ga", "gb"), subject_id = c("1-3-1", "sb"))
+  expect_true(dndsR:::.check_dnds_ids(good, q, s, "x"))
+  # What orthologr returned for a date-like first name: the date re-formatted, every other ID NA.
+  bad <- data.frame(query_id = c("ga", "gb"), subject_id = c("1-03-01", NA))
+  expect_error(dndsR:::.check_dnds_ids(bad, q, s, "x"), "2 of 2 subject IDs unknown")
+})
+
+test_that("calculate_dnds refuses a table with gene names orthologr misreads", {
+  skip_on_os("windows")
+  skip_if_not_installed("orthologr")
+  skip_if(!nzchar(Sys.which("diamond")), "DIAMOND not installed")
+  set.seed(1)
+  bases <- c("A", "C", "G", "T")
+  codons <- do.call(paste0, expand.grid(bases, bases, bases))
+  codons <- codons[!codons %in% c("TAA", "TAG", "TGA")]
+  query <- lapply(1:4, function(i) c("ATG", sample(codons, 150, TRUE), "TAA"))
+  subject <- lapply(query, function(g) { g[sample(2:151, 12)] <- sample(codons, 12); g })
+  dir <- tempfile("ids-"); dir.create(dir)
+  write <- function(x, ids, file) writeLines(as.vector(rbind(paste0(">", ids), vapply(x, paste, "", collapse = ""))), file)
+  run <- function(name, subject_ids) {
+    write(query, c("ga", "gb", "gc", "gd"), file.path(dir, "q.fasta")); write(subject, subject_ids, file.path(dir, "s.fasta"))
+    suppressMessages(suppressWarnings(dndsR::calculate_dnds(query_seq = file.path(dir, "q.fasta"), subject_seq = file.path(dir, "s.fasta"),
+                                                            comparison_name = name, output_dir = dir, comp_cores = 1)))
+  }
+  expect_error(run("datelike", c("1-3-1", "sb", "sc", "sd")), "do not match the input sequences")
+  expect_false(file.exists(file.path(dir, "datelike", "datelike_dnds.tsv")))
+})
