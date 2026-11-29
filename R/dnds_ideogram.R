@@ -188,8 +188,9 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     }
     lookup <- .gff_lookup(attr_value("ID"), attr_value("Parent"), as.character(g$V3))
     # The features that ambiguous or separated names mean, from the whole file.
-    raw <- attr_value("ID")
-    chosen <- lapply(lookup$resolve, function(id) if (is.na(id)) NULL else g[which(raw == id)[1], ])
+    node <- .gff_node(attr_value("ID"), lookup$separate)
+    chosen <- lapply(lookup$resolve, function(id) if (is.na(id)) NULL else g[which(node == id)[1], ])
+    genes_only <- restrict_gene && any(g$V3 == "gene", na.rm = TRUE)
     if (restrict_gene && "V3" %in% names(g) && any(g$V3 == "gene", na.rm = TRUE)) {
       g <- g[g$V3 == "gene", , drop = FALSE]
     }
@@ -220,7 +221,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     for (name in names(lookup$resolve)) {
       line <- chosen[[name]]
       df <- df[df$id != name, , drop = FALSE]
-      if (!is.null(line)) df <- rbind(df, data.frame(id = name, chr = line$V1, start = suppressWarnings(as.integer(line$V4))))
+      if (!is.null(line) && (!genes_only || line$V3 == "gene")) df <- rbind(df, data.frame(id = name, chr = line$V1, start = suppressWarnings(as.integer(line$V4))))
     }
     rownames(df) <- df$id
     attr(df, "ambiguous") <- names(lookup$resolve)[is.na(lookup$resolve)]
