@@ -146,7 +146,7 @@ phylo_summarize <- function(branch_omega_dir = NULL,
   prov <- jsonlite::read_json(prov_file)
   if (!identical(prov$analysis, analysis)) stop(dir, " holds a ", prov$analysis, " analysis, not ", analysis, ".", call. = FALSE)
   base <- sub("_provenance\\.json$", "", prov_file)
-  read <- function(what) utils::read.delim(paste0(base, "_", what, ".tsv"), stringsAsFactors = FALSE, check.names = FALSE)
+  read <- function(what) utils::read.delim(paste0(base, "_", what, ".tsv"), stringsAsFactors = FALSE, check.names = FALSE, colClasses = c(orthogroup = "character"))
   list(dir = dir, prov = prov, results = read("results"), branches = read("branches"),
        results_md5 = unname(tools::md5sum(paste0(base, "_results.tsv"))))
 }

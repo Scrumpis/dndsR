@@ -8,9 +8,8 @@
 #'
 #' @keywords internal
 .read_ws <- function(path, header_try = TRUE) {
-  utils::read.table(path,
-                    header           = header_try,
-                    sep              = "",
+  .read_names_table(path,
+                    header           = header_try,                    sep              = "",
                     quote            = "\"",
                     stringsAsFactors = FALSE,
                     comment.char     = "",

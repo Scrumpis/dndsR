@@ -214,10 +214,9 @@ calculate_dnds <- function(comparison_file = NULL,
   .read_seq_list <- function(x) {
 
     read_ws <- function(hdr) {
-      utils::read.table(
+      .read_names_table(
         x,
-        header = hdr,
-        sep = "",
+        header = hdr,        sep = "",
         quote = "\"",
         stringsAsFactors = FALSE,
         comment.char = "",
@@ -300,6 +299,10 @@ calculate_dnds <- function(comparison_file = NULL,
 
     q_in <- file.path(comp_dir, paste0(q_base, suffix))
     s_in <- file.path(comp_dir, paste0(s_base, suffix))
+    # Two genomes with one file name share one extracted file, which holds only one of them (v0.2.0 to
+    # v0.4.0 made such files without complaint).
+    gff <- function(key) if (key %in% names(row) && !is.na(row[[key]])) as.character(row[[key]]) else ""
+    .stop_shared_outputs(data.frame(cds_path = c(q_in, s_in), fasta = c(qfa, sfa), gff = c(gff("query_gff"), gff("subject_gff"))))
 
     list(
       query_file = normalizePath(q_in, mustWork = FALSE),
@@ -462,10 +465,12 @@ calculate_dnds <- function(comparison_file = NULL,
     call_args <- args
     # Only files this run writes are restored: earlier copies of the same files are removed first (they are
     # being replaced), and restoration also happens if the run stops.
-    written <- file.path(comp_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
-    unlink(c(written, file.path(comp_dir, "orthologr_alignment_files")), recursive = TRUE)
+    run_dir <- getwd()                   # comp_dir as an absolute path: we are in it
+    written <- file.path(run_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
+    alignments <- file.path(run_dir, "orthologr_alignment_files")
+    unlink(c(written, alignments), recursive = TRUE)
     on.exit(.restore_fasta_ids(c(written[file.exists(written)],
-                                 list.files(file.path(comp_dir, "orthologr_alignment_files"), recursive = TRUE, full.names = TRUE)), maps), add = TRUE)
+                                 list.files(alignments, recursive = TRUE, full.names = TRUE)), maps), add = TRUE)
     call_args$query_file <- safe[["query"]]
     call_args$subject_file <- safe[["subject"]]
     res <- tryCatch(do.call(orthologr::dNdS, call_args),

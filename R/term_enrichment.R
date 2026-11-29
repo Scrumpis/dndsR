@@ -153,7 +153,7 @@ term_enrichment <- function(dnds_annot_file = NULL,
   }
 
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }

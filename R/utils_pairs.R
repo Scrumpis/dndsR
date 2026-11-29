@@ -40,10 +40,9 @@
 
   # ---- helper: read whitespace-delimited ----
   read_ws <- function(hdr) {
-    utils::read.table(
+    .read_names_table(
       x,
-      header = hdr,
-      sep = "",
+      header = hdr,      sep = "",
       quote = "\"",
       stringsAsFactors = FALSE,
       comment.char = "",

@@ -90,7 +90,7 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
   files <- if (!is.null(dnds_annot_file)) {
     dnds_annot_file
   } else {
-    comparisons <- utils::read.table(comparison_file, header = FALSE, sep = "", quote = "\"", comment.char = "",
+    comparisons <- .read_names_table(comparison_file, header = FALSE, sep = "", quote = "\"", comment.char = "",
                                      stringsAsFactors = FALSE, strip.white = TRUE, blank.lines.skip = TRUE)
     names_found <- setdiff(comparisons[[1]], c("comparison_name", .unique_pairs_skip(comparison_file, unique_pairs, "covariate_enrichment")))
     file.path(output_dir, names_found, paste0(names_found, "_dnds_annot.tsv"))
