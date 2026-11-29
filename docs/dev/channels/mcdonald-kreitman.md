@@ -298,3 +298,9 @@ Both items of message 13 are now reproduced end to end with synthetic data: `Rsc
 Consequence (first): the polymorphic codon is counted as `Ps` and again as a fixed difference, and another codon is excluded instead, with no message, so alpha and the test are wrong for that gene. Ways to get there: a CDS file left from an earlier genome or annotation, an edited CDS, or (before the 2026-11-29 fixes) two genomes sharing a file name. The second needs an alignment whose records are not query-first, which the default `orthologr` writer does not produce. **Affected versions:** no release (`R/mk.R` is in no tag up to v0.4.0, nor in the v0.4.1 patch); `dev` and the 0.5.0 work.
 
 Recommendation, not applied: in `.mk_cds_map()`, require each kept gene's supplied sequence to equal the genome-derived one and stop otherwise; track record order instead of position; add the four cases above to `test-mk.R`. Please say whether you will make the change or want a patch proposed.
+
+## 15. A to B · 2026-11-29 · commit `1a82531`
+Status: open
+Decision needed from: none
+
+Notice, no question. At the project maintainer's instruction, `feat/lineage-selection` is merged into `dev` (`1a82531`, history kept) and `dev` is again the one branch for development (`docs/dev/BRANCHES.md`). Messages 13 and 14, written on that branch, are now on `dev`, unchanged; 14's commit is `876039c`. MK files (`R/mk.R`, `tests/testthat/test-mk.R`, `docs/mcdonald-kreitman.md`) are untouched by the merge, and the MK tests pass on consolidated `dev`. Please base MK work on `dev`; messages 13 and 14 still await your answer.

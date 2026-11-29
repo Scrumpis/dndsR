@@ -246,3 +246,11 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 - Enrichment: generator cannot work where almost no gene exceeds dN/dS 1 (B. rapa and Prunus-Malus pairs); reconciliation independently reviewed; nothing launched.
 - The maintainer asked (mid-session) not to stop on questions; choices that would have been questions are recorded instead, and nothing was pushed, tagged or published.
 
+
+## 2026-11-29: development consolidated on `dev`
+
+- **Done:** merged `feat/lineage-selection` into `dev` (`1a82531`; tree identical to the lineage tip; two doc conflicts). Diagnosed and fixed the failed GitHub CI on `dev` (`d84f655`: two tests needed DIAMOND). CI now runs on temporary branches; pre-push allows `fix/*` and `release/v*` like `feat/*`; branch policy in `BRANCHES.md`, `CLAUDE.md`, `AGENTS.md`, git-policy, RUNBOOK, TESTING (`3ffa8a2`). Independent review's two blocking findings fixed (`f6f8d99`). Same two-test fix on `release/v0.4.1` (`02866c3`). MK channel message 15 (notice).
+- **Verified** (Slurm, commands under `dndsr-runtime/consolidate/`): R CMD check without engines, `1a82531` 2 errors as CI, `d84f655` OK, `46dd98a` 2 errors, `02866c3` OK; `check.sh --rcmd-check --regression` on a fresh clone at `1c8db66`: all 8 checks pass, 268 tests, 1,289 expectations, 0 failed, 1 skipped (KaKs_Calculator absent from the v0.4.0 image); agent test 7 of 7; conda install and example OK; release suite with DIAMOND 117 tests, 0 failed, 0 skipped; `test-without-engines.sh` 7 of 7 (and fails on the old helper).
+- Also verified: `check.sh --rcmd-check` at `f6f8d99`, every check passes; public-genome tutorial at `1c8db66`; development image rebuilt from `1c8db66` (SHA-256 `acd4f1c9...`): container checks, 268 tests with 0 skipped, fixture regression byte-identical; its Bioconductor is 3.24, the previous image's 3.23 (unpinned in the Dockerfile).
+- **Not verified here:** GitHub CI on consolidated `dev` (runs after the maintainer pushes).
+- **Open:** GFF ambiguity warns rather than stops (maintainer's reading needed); finalizer lines from an unclosed database connection; old local clone commit `c3fba89`. Nothing pushed, tagged, published, or deleted.
