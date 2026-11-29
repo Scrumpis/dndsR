@@ -86,7 +86,7 @@ for phase, pair, scope in PAIRS:
         n = NRUN[(phase, is_null)]
         ok, why = (True, "")
         if kind == "exact":
-            key = (pair.replace("-restricted", ""), sc, rate)
+            key = (pair, sc, rate)                       # the restricted table needs its own preflight
             if key in evaluable: ok, why = evaluable[key]
             elif built: ok, why = False, "NO PREFLIGHT"
             else: why = "preflight pending (pair not built)"

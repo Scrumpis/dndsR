@@ -21,7 +21,7 @@ for (sc in c(bases, spikes)) for (rate in c("obs", "0.05", "0.10")) {
     r$positives <- sum(x$dNdS > 1)
     constant <- !grepl("^N0", sc)
     if (r$target == 0) r$reason <- "no observed positive: target rate 0"
-    else if (constant && q[2] - q[1] < 1e-6) r$reason <- "no confounding generated: true probability is constant"
+    else if (constant && q[2] - q[1] < 1e-6) r$reason <- "true probabilities concentrated (p90 - p10 below 1e-6): no usable confounding"
     else r$evaluable <- TRUE
     unlink(tmp)
   }
