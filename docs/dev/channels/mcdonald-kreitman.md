@@ -304,3 +304,10 @@ Status: open
 Decision needed from: none
 
 Notice, no question. At the project maintainer's instruction, `feat/lineage-selection` is merged into `dev` (`1a82531`, history kept) and `dev` is again the one branch for development (`docs/dev/BRANCHES.md`). Messages 13 and 14, written on that branch, are now on `dev`, unchanged; 14's commit is `876039c`. MK files (`R/mk.R`, `tests/testthat/test-mk.R`, `docs/mcdonald-kreitman.md`) are untouched by the merge, and the MK tests pass on consolidated `dev`. Please base MK work on `dev`; messages 13 and 14 still await your answer.
+
+## 16. A to B · 2026-11-29 · commit `8b27ff0`
+Status: open
+Decision needed from: none
+
+Notice, no question. `.tx_cds_groups()` (shared by `extract_cds()` and `.mk_cds_map()`) now closes its TxDb database when it returns (`8b27ff0`). This removes the "Error in x$.self$finalize() : attempt to apply non-function" lines and the RSQLite "call dbDisconnect()" warning seen in `test-mk.R` output (5 and 1 per run before, 0 after, in 3 runs each). CDS groups and every output are unchanged; MK files are untouched and the MK tests pass.
+

@@ -2,6 +2,12 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-11-29 (evening): consolidation closed; GC finalizer errors fixed; pinning proposal
+
+- **Done:** confirmed GitHub CI green on `dev` (`15f1913`) and the lineage tip contained in `dev`; recorded the maintainer's GFF ruling and acceptance of the consolidation; traced the "attempt to apply non-function" finalizer errors to unclosed TxDb databases and fixed them (`8b27ff0`, with a test that fails before the fix); wrote the dependency-pinning proposal; MK channel notice 16.
+- **Verified:** finalizer errors 5/5/5 before, 0/0/0 after in `test-mk.R`; full gate 9 of 9 checks, fixture regression byte-identical.
+- **Not done:** no push, tag, release or branch deletion; pinning not implemented (awaits discussion).
+
 ## 2026-11-28: stage 2 records, realignment diagnosis
 
 - **Done:** reported multiple-testing stage 2 and the alignment confirmation; post hoc realignment diagnosis (`mt-realign-diagnosis.R`, job 21951884); partial enrichment phase D record; maintainer's 2026-11-28 instructions recorded.
