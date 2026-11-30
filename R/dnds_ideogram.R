@@ -124,13 +124,11 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     df2[, req, drop = FALSE]
   }
 
-  .ensure_fai <- function(fasta) {
-    fai <- paste0(fasta, ".fai")
-    if (!file.exists(fai)) {
-      Rsamtools::indexFa(fasta)
-      if (!file.exists(fai)) die("Failed to create FAI for %s.", fasta)
-    }
-    fai
+  # Chromosome lengths come from a fresh index: a .fai beside the genome may be stale.
+  .karyotype_of <- function(fasta) {
+    ix <- .fresh_fasta_index(fasta)
+    on.exit(unlink(ix$dir, recursive = TRUE), add = TRUE)
+    .read_karyotype(ix$fai)
   }
 
   .read_karyotype <- function(fai_path) {
@@ -389,8 +387,7 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
     if (!nrow(win)) { req_cli("No windows formed -> skip"); return(character(0)) }
 
     # Karyotype (RAW names), then optional normalization
-    fai <- .ensure_fai(fasta)
-    karyotype <- .read_karyotype(fai)
+    karyotype <- .karyotype_of(fasta)
 
     karyotype$Chr <- .normalize_chr(
       karyotype$Chr,

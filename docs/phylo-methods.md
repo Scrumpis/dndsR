@@ -75,9 +75,11 @@ Every orthogroup ends with one status, and the reason and its basis:
 | `policy` | Testable in principle, but excluded by a conservative rule | `multi_copy`, `too_few_taxa`, `foreground_partly_unidentifiable`, `foreground_incomplete`, `foreground_branch_zero_length` |
 | `data_quality` | The sequences fail checks | `cds_invalid`, `internal_stop`, `length_not_multiple_of_3`, `invalid_character`, `split_codon_gap`, `empty_sequence`, `terminal_stop` |
 | `input` | The inputs do not match | `gene_not_found`, `unknown_taxon`, `not_aligned`, `empty_alignment`, `gene_tree_missing`, `gene_tree_unreadable`, `gene_tree_taxa_mismatch` |
-| `software` | (failed) | `alignment_failed`, `backtranslation_mismatch`, `hyphy_error`, `hyphy_output_invalid`, `label_mismatch`, `prepared_tree_mismatch` |
+| `software` | (failed) | `alignment_failed`, `backtranslation_mismatch`, `hyphy_error`, `hyphy_output_invalid`, `label_mismatch`, `prepared_tree_mismatch`, `prepared_alignment_missing`, `prepared_alignment_mismatch` |
 
 `stage` says whether it happened in `prepare` or `analysis`. `phylo_busted --prepared-dir` lists preparation's exclusions too, so one table accounts for every orthogroup.
+
+**A prepared folder is checked, not trusted.** Running `phylo_prepare` again with the same `--run-name` replaces the previous preparation (its alignments, trees and tables; other files in the folder are left alone), after its inputs have been checked, so an invalid call leaves the previous preparation intact; an input file inside the folder it would replace is refused. Analyses with `--prepared-dir` test exactly the orthogroups the summary lists as prepared: other alignment files in the folder are ignored, with a note; a prepared alignment that is missing or differs from what `phylo_prepare` wrote is a failed row (`prepared_alignment_missing`, `prepared_alignment_mismatch`), as a changed tree is (`prepared_tree_mismatch`); an edited summary stops the run. To analyse alignments edited by hand, give them with `--alignment-dir` instead.
 
 ## Missing taxa and identifiability
 

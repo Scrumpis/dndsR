@@ -33,6 +33,29 @@
   stats::setNames(files, og)
 }
 
+#' The alignments of a phylo_prepare folder: exactly the orthogroups its summary lists as prepared
+#'
+#' An analysis of a prepared folder must test what the preparation describes. Files the
+#' summary does not list as prepared (left by an earlier preparation, or added by hand) are
+#' not tested. Every prepared orthogroup is analysed, so one whose alignment is missing or has
+#' changed since phylo_prepare recorded its MD5 becomes a failed row ([.phylo_og_setup()]),
+#' never a silent omission.
+#' @return Alignment paths named by orthogroup, with attribute `md5`: the recorded MD5s.
+#' @keywords internal
+.phylo_prepared_files <- function(prepared) {
+  s <- prepared$summary
+  ok <- s$status == "prepared"
+  og <- s$orthogroup[ok]
+  files <- stats::setNames(file.path(prepared$alignment_dir, paste0(og, ".fasta")), og)
+  extra <- setdiff(names(.phylo_list_alignments(prepared$alignment_dir)), og)
+  if (length(extra)) {
+    message("Note: ", length(extra), " alignment file(s) in ", prepared$alignment_dir, " are not prepared orthogroups ",
+            "in its summary and are not tested (", paste(utils::head(extra, 5), collapse = ", "), if (length(extra) > 5) ", ...", ").")
+  }
+  attr(files, "md5") <- stats::setNames(as.character(s$alignment_md5[ok]), og)
+  files
+}
+
 #' @keywords internal
 .phylo_find_gene_tree <- function(gene_tree_dir, og) {
   if (is.null(gene_tree_dir)) return(NULL)
@@ -142,9 +165,17 @@
 #'   or `base`, `aln`, `info`, `flags`, `map`, `fg`, `seq_qc`, and `present`.
 #' @keywords internal
 .phylo_og_setup <- function(og, file, ctx, map_fun = NULL) {
-  base <- list(orthogroup = og, stage = "analysis", alignment_md5 = unname(tools::md5sum(file)))
+  base <- list(orthogroup = og, stage = "analysis", alignment_md5 = if (file.exists(file)) unname(tools::md5sum(file)) else NA_character_)
   done <- function(status, reason, detail, extra = list(), branches = NULL, sequences = NULL) {
     list(done = list(row = .phylo_outcome(base, status, reason, detail, extra), branches = branches, sequences = sequences))
+  }
+  recorded <- ctx$prepared_md5[og]
+  if (!is.null(ctx$prepared_md5)) {
+    if (!file.exists(file)) return(done("failed", "prepared_alignment_missing", paste("phylo_prepare prepared this orthogroup, but its alignment is gone:", file)))
+    if (!identical(unname(recorded), base$alignment_md5)) {
+      return(done("failed", "prepared_alignment_mismatch", paste0("the alignment differs from the one phylo_prepare wrote (MD5 ", base$alignment_md5,
+                                                                   ", recorded ", recorded, "): ", file)))
+    }
   }
   aln <- .phylo_read_alignment(file)
   qc <- .phylo_check_alignment(aln, ctx$hyp$taxa, ctx$min_taxa, ctx$terminal_stops)
@@ -345,7 +376,7 @@
       hyp_ref <- NULL
     }
   }
-  files <- .phylo_list_alignments(alignment_dir)
+  files <- if (is.null(prepared)) .phylo_list_alignments(alignment_dir) else .phylo_prepared_files(prepared)
   if (!length(files) && is.null(prepared)) stop("No alignments (.fa, .fas, .fasta, .fna) in ", alignment_dir, call. = FALSE)
   run_dir <- file.path(output_dir, run_name)
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
@@ -354,7 +385,8 @@
               terminal_stops = terminal_stops, overwrite = isTRUE(overwrite), gene_tree_dir = gene_tree_dir,
               gene_tree_mode = gene_tree_mode, aliases = NULL, hyp_ref = hyp_ref, all_branches = all_branches,
               compare_labels = method == "busted",
-              prepared_tree_dir = if (is.null(prepared)) NULL else prepared$tree_dir)
+              prepared_tree_dir = if (is.null(prepared)) NULL else prepared$tree_dir,
+              prepared_md5 = attr(files, "md5"))
   message(sprintf("[%s] %d orthogroups, HyPhy %s, %d at a time with %d HyPhy thread(s) each%s", method, length(files), version,
                   threads, hyphy_cpu, if (length(extra_seeds)) sprintf(", %d starts each", 1L + length(extra_seeds)) else ""))
   res <- .parallel_lapply(names(files), function(og) .phylo_one(og, files[[og]], ctx), threads = threads, what = method)

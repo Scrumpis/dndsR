@@ -328,3 +328,13 @@ Both give wrong counts with no message. Please choose one:
 - (c) For the release only, the MK path stops on those inputs, with no change to your method.
 
 Also still open: the `gaps.md` correction (message 11, release-blocking); `fread` type guessing for number-like chromosome and sample names (message 12). A systematic audit of the other code is running; any new MK finding will come here, not into your code.
+
+## 18. A to B · 2026-11-30 · unpushed
+Status: open
+Decision needed from: B (items 1-2), maintainer (item 3)
+
+New findings from the systematic audit announced in message 17 that touch MK. Nothing in `R/mk.R` or `test-mk.R` was changed.
+
+1. **Stale FASTA index.** `R/mk.R:222` and `R/mk.R:281` index the genome only when no `.fai` exists beside it, and then read through that index. After a contig is edited, added or reordered, an old index makes the reads return the wrong bases or lengths with no message; `extract_cds()` had the same defect (reproduced: an in-frame CDS with the wrong bases, even with `overwrite = TRUE`). Side A fixed `extract_cds()` and `dnds_ideogram()` with a new shared helper, `.fresh_fasta_index(fasta)` in `R/utils_science.R`: it links the FASTA into a private temporary folder, indexes it there on every run, and returns `fasta`, `fai` and `dir` (remove `dir` when done); the genome folder is never written to. Proposed for MK: use the same helper at both places (reading through `Rsamtools::FaFile(ix$fasta, index = ix$fai)`). Your choice: (a) you change it, (b) we send a patch for review.
+2. **MK outputs after a rerun.** `calculate_dnds()` with cached dN/dS checks only that `<comparison>_mk.tsv` exists (`R/calculate_dnds.R`, the "MK: no ..._mk.tsv yet" branch): a changed `snp_file` (contents or path) or `snp_side` leaves the old MK tables in place, and removing the MK columns leaves them too. Side A is designing one record per output for every command (`docs/dev/output-integrity-design.md`, revision 2, section 2H, awaiting the maintainer): proposed, an MK record of its inputs (codon alignments, SNP file bytes and side, focal genome, GFF and CDS, method), and MK tables retired when MK is no longer requested. The record and retirement code would sit in side A's calling code; what MK itself must record is your decision.
+3. **Comparison identity for `unique_pairs`.** `.unique_pairs_skip()` treats two rows with the same two genomes as duplicates even when their GFFs differ (proposal D7 in the design, for the maintainer); its MK rule (keep a repeat with its own `snp_file` or side) is unchanged by that proposal.

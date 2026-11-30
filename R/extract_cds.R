@@ -88,14 +88,12 @@ extract_cds <- function(comparison_name = NULL,
 
   vmsg <- function(...) if (isTRUE(verbose)) message(...)
 
-  # ---- helper: ensure FASTA is indexed; return FaFile and available seqnames ----
+  # ---- helper: index the FASTA afresh (never trusting a .fai beside it); return FaFile and seqnames ----
   .open_indexed_fasta <- function(fa) {
-    if (!file.exists(fa)) stop("FASTA not found: ", fa, call. = FALSE)
-    fai <- paste0(fa, ".fai")
-    if (!file.exists(fai)) Rsamtools::indexFa(fa)
-    ff <- Rsamtools::FaFile(fa)
+    ix <- .fresh_fasta_index(fa)
+    ff <- Rsamtools::FaFile(ix$fasta, index = ix$fai)
     idx <- Rsamtools::scanFaIndex(ff)
-    list(fafile = ff, chroms = GenomeInfoDb::seqnames(idx))
+    list(fafile = ff, chroms = GenomeInfoDb::seqnames(idx), dir = ix$dir)
   }
 
   # ---- helpers live in utils_science.R: .tx_cds_groups(), .keep_valid_groups() ----
@@ -193,7 +191,10 @@ extract_cds <- function(comparison_name = NULL,
 
     vmsg("  - Indexing/opening FASTA: ", basename(fasta_path))
     h <- .open_indexed_fasta(fasta_path)
-    on.exit(try(close(h$fafile), silent = TRUE), add = TRUE)
+    on.exit({
+      try(close(h$fafile), silent = TRUE)
+      unlink(h$dir, recursive = TRUE)
+    }, add = TRUE)
 
     vmsg("  - Parsing GFF and grouping CDS by ", group_by)
     cds_groups <- .tx_cds_groups(gff_path, by = group_by, verbose = verbose)

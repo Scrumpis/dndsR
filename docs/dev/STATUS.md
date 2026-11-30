@@ -20,6 +20,16 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `feat/lineage-selection` | `0a26408` (= `origin`) | Temporary, fully merged into `dev` at `1a82531`. Retire (maintainer deletes it) once consolidated `dev` passes GitHub CI and the integration is verified |
 | `release/v0.4.1` | `02866c3` (local only) | Temporary: an independent patch release from `v0.4.0`, not published, not decided. Never merges `dev`. Retire after release and the merge of `main` into `dev` |
 
+## Resume here: silent-failure audit, corrective work (2026-11-30)
+
+- **Audit:** an independent audit of `dev` at `2bc882e` found twelve material defects (F01-F12; summary and states in [readiness-0.5.0.md](readiness-0.5.0.md) section 5). Ten (F01, F05-F12) reproduce in v0.3.0, v0.4.0, the v0.4.1 candidate `02866c3` and `dev`, by direct test of the audit's cases (`dndsr-runtime/fix050/version-matrix.R`, results `matrix.tsv`); F02-F04 are in the unreleased phylogenetic module. Maintainer rulings in `DECISIONS.md` (2026-11-30).
+- **Fixed on `dev`** (this commit): F01 stale FASTA index (fresh private index, genome folders not written), F02 obsolete prepared alignments, F03 prepared identity, F04 codeml failure status, F05 terms on ID-less GFF features. Every new test fails on the pre-fix tree (`dndsr-runtime/fix050/before-*.out`) and passes after; `check.sh --fast` 273 tests, 0 failed.
+- **Fixed on `release/v0.4.1`** (local, uncommitted at the time of this record, then committed separately): F01 and F05 with their tests.
+- **Design for the rest:** [output-integrity-design.md](output-integrity-design.md), revision 2, after an independent review of revision 1 ("revise before implementation"; `dndsr-runtime/codex_design050/review.md`). Common cause: no enforced contract for what an output is (identity, ownership and publication, downstream checks). **Awaiting the maintainer's decisions D1-D7** before F06-F12 are implemented.
+- **v0.4.1 is not ready** (readiness section 7): it waits for the same corrections, then full verification and a second independent audit.
+- **MK:** channel message 18 (the same stale-index pattern in `R/mk.R`; MK output records; comparison identity). Messages 13, 14 and 17 still await the owner.
+- **Chenopodium** (private): none of the twelve findings could have affected the manuscript's dndsR results (checked directly; private record).
+
 ## Resume here: consolidation closed; open dndsR items (2026-11-29, evening)
 
 - **Consolidation closed.** GitHub CI: all five workflows (R-CMD-check, install, skill, regression, container) passed on `dev` at `15f1913`. `origin/feat/lineage-selection` (`0a26408`) is an ancestor of `origin/dev`, and the merge `1a82531` has the lineage tip's tree exactly. No local branch has unpushed commits except `release/v0.4.1` (6 commits, kept local and unpublished on purpose). Worktrees under `dndsr-runtime/v041/` hold no uncommitted tracked changes (untracked: a copy of `R/phylo_summarize.R` identical to the tracked file in `devwt`; two `.fai` files in `src040`). **Retiring the lineage branch is the maintainer's action:** `git branch -d feat/lineage-selection` locally (it refuses if anything is unmerged); the remote branch is deleted on GitHub's branch page, because the pre-push hook blocks branch deletion by design; then `git fetch --prune origin`.

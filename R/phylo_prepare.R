@@ -95,8 +95,20 @@ phylo_prepare <- function(orthogroup_file,
   tree <- .phylo_read_species_tree(species_tree_file)
   hyp <- .phylo_read_foreground(foreground_file, tree, allow_reference = TRUE) # reference rows serve phylo_relax
   run_dir <- file.path(output_dir, run_name)
-  for (d in c("alignments", "proteins", "trees")) dir.create(file.path(run_dir, d), recursive = TRUE, showWarnings = FALSE)
-  if (!is.null(gene_tree_dir)) dir.create(file.path(run_dir, "gene_trees"), showWarnings = FALSE)
+  # A preparation replaces the previous one in this folder: its manifest goes first (so a run
+  # stopped from here on leaves no usable preparation), then every file phylo_prepare writes,
+  # so no alignment of an orthogroup it no longer prepares can remain. The manifest is written last.
+  owned_dirs <- file.path(run_dir, c("alignments", "proteins", "trees", "gene_trees"))
+  owned_files <- file.path(run_dir, c("prepare_manifest.json", "species_tree.nwk", "foreground.tsv",
+                                      paste0(run_name, c("_summary.tsv", "_members.tsv", "_sequences.tsv", "_provenance.json"))))
+  norm <- function(p) normalizePath(p, mustWork = FALSE)
+  for (input in c(species_tree_file, foreground_file, orthogroup_file, genome_file, cds_file, gene_tree_dir)) {
+    inside <- norm(input) %in% norm(owned_files) || any(startsWith(norm(input), paste0(norm(owned_dirs), .Platform$file.sep))) ||
+      norm(input) %in% norm(owned_dirs)
+    if (inside) stop("Input ", input, " is inside ", run_dir, ", which phylo_prepare replaces. Copy it elsewhere first, ",
+                     "or use another output_dir or run_name.", call. = FALSE)
+  }
+  dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
 
   table_path <- if (is.null(genome_file)) cds_file else genome_file
   sources <- .phylo_read_source_table(table_path, if (is.null(genome_file)) c("taxon", "cds") else c("taxon", "fasta", "gff"))
@@ -127,6 +139,17 @@ phylo_prepare <- function(orthogroup_file,
   ogs <- unique(members$orthogroup)
   bad <- ogs[!grepl("^[A-Za-z0-9_.-]+$", ogs)]
   if (length(bad)) stop("Orthogroup names may contain only letters, digits, '.', '_' and '-': ", paste(utils::head(bad, 5), collapse = ", "), call. = FALSE)
+
+  # Inputs are valid: replace the previous preparation (an invalid call above leaves it intact).
+  # Only files of the kinds phylo_prepare writes are removed, never other files a user put there.
+  unlink(owned_files[1])
+  for (d in owned_dirs) {
+    unlink(list.files(d, pattern = "\\.(fasta|faa|nwk)$", full.names = TRUE))
+    if (dir.exists(d) && !length(list.files(d, all.files = TRUE, no.. = TRUE))) unlink(d, recursive = TRUE)
+  }
+  unlink(owned_files[-1])
+  for (d in c("alignments", "proteins", "trees")) dir.create(file.path(run_dir, d), recursive = TRUE, showWarnings = FALSE)
+  if (!is.null(gene_tree_dir)) dir.create(file.path(run_dir, "gene_trees"), showWarnings = FALSE)
 
   ctx <- list(hyp = hyp, cds = cds, run_dir = run_dir, min_taxa = min_taxa, terminal_stops = terminal_stops,
               mafft = mafft_bin, mafft_args = .mafft_args(mafft_strategy), gene_tree_dir = gene_tree_dir,
@@ -179,7 +202,7 @@ phylo_prepare <- function(orthogroup_file,
   manifest <- list(format = 1L, run_name = run_name, alignment_dir = "alignments", species_tree_file = "species_tree.nwk",
                    foreground_file = "foreground.tsv", gene_tree_dir = if (is.null(gene_tree_dir)) NULL else "gene_trees",
                    tree_dir = "trees", gene_tree_mode = gene_tree_mode, summary = basename(out_file("summary")),
-                   provenance = basename(out_file("provenance", "json")))
+                   summary_md5 = md5(out_file("summary")), provenance = basename(out_file("provenance", "json")))
   writeLines(jsonlite::toJSON(manifest, auto_unbox = TRUE, pretty = TRUE, null = "null"), file.path(run_dir, "prepare_manifest.json"))
 
   message(sprintf("[phylo_prepare] prepared %d, excluded %d, failed %d. Summary: %s", sum(summary$status == "prepared"),
@@ -451,7 +474,13 @@ phylo_prepare <- function(orthogroup_file,
   if (!file.exists(path)) stop("No prepare_manifest.json in ", prepared_dir, ". Run phylo_prepare first.", call. = FALSE)
   m <- jsonlite::read_json(path, simplifyVector = TRUE)
   at <- function(x) if (is.null(x)) NULL else file.path(prepared_dir, x)
-  summary <- utils::read.delim(file.path(prepared_dir, m$summary), colClasses = c(orthogroup = "character"), na.strings = "NA")
+  summary_path <- file.path(prepared_dir, m$summary)
+  # Preparations made before dndsR recorded it have no summary MD5; they are checked from the summary alone.
+  if (!is.null(m$summary_md5) && !identical(unname(tools::md5sum(summary_path)), m$summary_md5)) {
+    stop("The summary in ", prepared_dir, " differs from the one phylo_prepare wrote. Rerun phylo_prepare.", call. = FALSE)
+  }
+  summary <- utils::read.delim(summary_path, colClasses = c(orthogroup = "character"), na.strings = "NA")
+  if (anyDuplicated(summary$orthogroup)) stop("The summary in ", prepared_dir, " lists an orthogroup twice. Rerun phylo_prepare.", call. = FALSE)
   prov <- file.path(prepared_dir, m$provenance)
   list(alignment_dir = at(m$alignment_dir), species_tree_file = at(m$species_tree_file), foreground_file = at(m$foreground_file),
        gene_tree_dir = at(m$gene_tree_dir), tree_dir = at(m$tree_dir), gene_tree_mode = m$gene_tree_mode,

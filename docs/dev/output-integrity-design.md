@@ -1,0 +1,68 @@
+# Output integrity: design for the 2026-11-30 audit findings (revision 2)
+
+Status: **revision 2, awaiting the maintainer's decisions D1-D7 (section 6)**. Corrective development is authorized in principle (maintainer, 2026-11-30); changes to skip, recompute, overwrite or deletion behavior, to outputs, or to public arguments are reported before they are implemented. Findings: the independent audit of `dev` at `2bc882e` (F01-F12). Revision 1 was reviewed independently (verdict: "revise before implementation"); this revision adopts that review's corrections, cited as R1-R12. Already implemented, because they restore intended behavior without changing a workflow: F01, F02, F03, F04, F05 (section 5).
+
+## 1. The common cause
+
+F02, F03, F07, F08, F09, F10 and F11 (and F01 for the FASTA index) share one cause: **dndsR has no enforced contract for what an output is.**
+
+- *Identity:* nothing records, in a form later steps check, which inputs, settings, dependencies and code produced a file. Each command has its own reuse rule (file exists; file is newer; two sequence hashes and the method; a control-file comment; a manifest that analyses trust). HyPhy's record (settings, seeds, CPU, version, input hashes) is the one rule that is nearly complete (R4).
+- *Ownership and publication:* commands write what they have and remove nothing, so an empty, narrower or failed rerun leaves earlier files that look current (F11, and the optional outputs R4 lists: protein files, stored alignments, plots, summary region plots, `phylo_summarize` tables, `split_comparisons` files, example folders).
+- *Downstream use:* even with correct reuse rules, a later step reads its inputs without checking that they still correspond to the comparison's current genomes and annotations (R3). A user who changes a genome and reruns only `calculate_dnds` gets dN/dS from the old CDS.
+
+## 2. Architecture (revised)
+
+**A. Recompute cheap steps; cache only expensive ones (R12).** Annotation, ideogram intermediates and plots, enrichment, summaries, contrasts, state contrasts, `phylo_summarize` and `split_comparisons` always recompute: none takes more than minutes, and recomputing removes their reuse keys altogether (F08, F09, half of F11). CDS extraction also recomputes (about a minute per genome). Only dN/dS and the phylogenetic engines (hours) keep reuse, and those already have the most complete records to build on.
+
+**B. Every output has a record.** Each step that writes outputs writes `<step>_record.json` beside them: the step and its step version; every input's MD5 and, for managed upstream outputs, the upstream record's ID; the effective, validated settings that affect results (canonically encoded: data frames, typed options, region selectors, filter expressions evaluated to the selected rows, seeds and RNG kind, HyPhy CPU, which affects results); the identities of result-relevant dependencies and executables (resolved paths and versions: orthologr, pwalign, Biostrings, GenomicFeatures/txdbmaker, DIAMOND/BLAST, KaKs_Calculator, GO.db/topGO/AnnotationDbi, effective IHW/qvalue use, MAFFT, HyPhy, codeml); the outputs it owns with their MD5s; counts (eligible, tested, reported, excluded, failed); and a completion state. Records are evidence of what was done; only for expensive steps are they also reuse keys.
+
+**C. Downstream steps check upstream records (R3).** In batch (comparison-file) mode, a consumer reads its inputs' records and stops, naming the upstream command to rerun, if the record is missing or incomplete, if the file's MD5 differs from the record, or if the record's genome or annotation differs from the comparison file's. Single-file mode with external inputs has no records to check: the output records "external input, provenance not verified".
+
+**D. Publication is staged, owned and locked (R1).** A step takes a lock (an exclusive `dir.create()` of `<step>.lock`; the InterPro `file.create()` "lock" is replaced) on its output set; writes everything into a private staging folder beside its outputs; on success, retires the files its previous record owns, renames the new ones into place and writes the record last, marked complete; on failure, leaves the previous complete generation in place and a failed record beside it. Consumers accept only complete records. A step never deletes a file no record of its own lists. Requirements (POSIX rename within a folder, exclusive directory creation) are stated; where they fail, dndsR stops with a clear message.
+
+**E. Old outputs (R2).** Outputs made before records exist are never certified automatically. Cheap steps recompute anyway; on their first run they refuse a destination holding files of their own output names without a record, or retire exactly those names (decision D3). An old dN/dS table stops the run with the instruction to rerun with `--overwrite` (decision D2).
+
+**F. Shared inputs, once per invocation (R9).** Each immutable input file is hashed (and a FASTA indexed) once per invocation and the identity shared; no persistent time-based shortcut.
+
+**G. Remote resources (R6).** InterPro entries and trees, and GO mappings, are resolved once per invocation (including InterPro's autodetection cohort), downloaded to private files, checked for completeness, and identified by the hash of the bytes used and the source actually used (release, fallback). No persistent cache is introduced without a separate decision.
+
+**H. MK (R7).** MK outputs get their own record (alignments, SNP file bytes and side, focal genome/GFF/CDS, method), and disabling MK retires its tables. These files belong to the MK owner: proposed in the channel, not implemented by this side. The comparison-identity rule in `.unique_pairs_skip()` (genome identity ignores GFFs) is decision D7.
+
+## 3. Applied per finding
+
+| Finding | Change | State |
+|---|---|---|
+| F01 stale FASTA index | Never trust a `.fai` beside the genome: link the FASTA into a private temporary folder and index it there, every run; copy if links fail; genome folders may be read-only. `extract_cds()`, `dnds_ideogram()`. `R/mk.R` has the same pattern: channel. | Done (section 5) |
+| F02 obsolete prepared alignments | `phylo_prepare()` validates all inputs first, refuses inputs inside the folder it replaces, then removes the previous manifest and the files of the kinds it writes, writing the manifest last. | Done |
+| F03 prepared identity | Analyses enumerate exactly the summary's prepared orthogroups; extras are ignored with a note; a missing or changed alignment is a failed row (`prepared_alignment_missing`, `prepared_alignment_mismatch`), as a changed tree already was; the manifest records the summary's MD5 and an edited or duplicated summary is refused. | Done; a single completed preparation record (R8) comes with B |
+| F04 codeml failure | Nonzero exit is a failed start: output deleted, log kept; reuse requires a success marker written only after zero exit and a valid parse. HyPhy already did this. | Done. Convergence warnings in codeml's separate log are a scientific proposal (D6) |
+| F05 ID-less features | Terms of an ID-less feature go to each of its parents; coordinates unchanged. Changes annotation, and so enrichment inputs, for GFFs with such features: a correction, reported (D5). | Done |
+| F06 locale tie-break | Proposal D4. | Not started |
+| F07 CDS reuse | A: always recompute; B: record. | With A-D |
+| F08 annotation reuse | A. | With A-D |
+| F09 ideogram reuse | A (intermediates and final images; fixed `chromosome.svg` working names made per comparison). | With A-D |
+| F10 dN/dS settings | B: every effective `orthologr::dNdS()` argument and tool identity in the key, resolved before the reuse decision; C: CDS records checked. | With A-D |
+| F11 stale outputs | D: retirement of owned outputs on every rerun, including narrower requests; empty results write header-only tables plus status and counts (D1). | With A-D |
+| F12 cross-genome joins | Proposal D4. | Not started |
+
+## 4. Verification
+
+The minimum matrix of R11 is adopted: for the common mechanism, unchanged reuse, one-byte changes with preserved times, each setting and dependency change, corrupt and missing records, injected failures at every publication step, and two processes on one output set; per finding, the cases R11 lists. Then the public real-genome fixture through the CLI, fresh and reused and after deliberate changes; the whole At-Al extraction against gffread, pairing, Comeron and annotation, and the seven-method estimator checks; enrichment replays on the pinned public tables; the five-genome Brassicaceae preparation and analysis checks. Biological outputs are compared separately from records; expected checksums are never regenerated silently.
+
+## 5. Done so far (on `dev`, uncommitted at the time of writing)
+
+F01, F02, F03, F04 and F05 as in section 3, each with a regression test (`tests/testthat/test-output-integrity.R`, `tests/testthat/test-phylo-prepare.R`) that fails on the pre-fix tree. Affected versions by direct test of the audit's cases: F01 and F05-F12 reproduce in v0.3.0, v0.4.0, the v0.4.1 candidate `02866c3` and `dev`; F02-F04 concern only the unreleased phylogenetic module.
+
+## 6. Decisions for the maintainer
+
+- **D1. Recompute rather than reuse for cheap steps** (A), which changes the documented skip-existing behavior of `extract_cds`, `append_annotations`, `dnds_ideogram`, enrichment and summaries (`overwrite` then matters only for dN/dS and the phylogenetic engines); and **header-only tables plus status and counts for empty results** (rather than no table). Recommended.
+- **D2. dN/dS stops on any mismatch**, including old tables without records (instead of today's "Keeping existing result ... but" message); no automatic adoption of old results. Recommended. Alternative: an explicit `--adopt-legacy` that records the uncertainty.
+- **D3. First run into a folder of old outputs:** retire exactly the files with the step's own output names (recommended), or refuse until the folder is emptied.
+- **D4. F06 and F12.** F06: break isoform length ties by C (byte) order of transcript names (`method = "radix"`), the same on every machine; this changes the chosen isoform, relative to the container's current ICU collation, for genes whose tied names sort differently under the two orders (case, punctuation, non-ASCII). F12: batch `dnds_contrast()` joins two comparisons by gene ID only when their focal sides have the same genome and annotation identity as recorded when each table was made; automatic pairs that differ are skipped and listed; explicit pairs that differ are refused unless `assume_shared_ids = TRUE`, which the output records. Both recommended.
+- **D5. F05 is a correction that changes annotation outputs** for GFFs where term-bearing features lack IDs (implemented; confirm).
+- **D6. codeml convergence warnings** that appear only in codeml's separate log: whether they should exclude a fit is a scientific choice, not part of F04.
+- **D7. Comparison identity in `.unique_pairs_skip()`** includes annotations as well as genomes (two comparisons of the same genomes with different GFFs are not duplicates). Recommended; changes which comparisons are kept.
+
+## 7. Releases
+
+`v0.4.1` receives the corrections that apply to its functions (F01, F05, and, once decided, F06-F12 and the A-E mechanism), on `release/v0.4.1`, which never merges `dev`. `v0.5.0` receives all of them on `dev`.

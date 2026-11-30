@@ -138,3 +138,60 @@ test_that("a labelled tree changed after preparation fails the orthogroup before
   expect_identical(r$reason[r$orthogroup == "OG02"], "hyphy_error")
   expect_identical(r$stage[r$orthogroup == "OG07"], "prepare")
 })
+
+test_that("F02: preparing again in the same folder leaves no alignment of an orthogroup no longer prepared", {
+  og <- utils::read.delim(file.path(ex, "orthogroup_table.tsv"), colClasses = "character")
+  keep <- base$orthogroup[base$status == "prepared"][1:2]
+  utils::write.table(og[og$orthogroup %in% keep, ], file.path(ex, "subset.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
+  prep(genome_file = "genomes.tsv", run_name = "again")
+  again <- prep(genome_file = "genomes.tsv", run_name = "again", orthogroups = "subset.tsv")
+  expect_setequal(again$orthogroup, keep)
+  left <- sub("\\.fasta$", "", list.files(file.path(ex, "again", "alignments")))
+  expect_setequal(left, keep)
+  expect_setequal(sub("\\.nwk$", "", list.files(file.path(ex, "again", "trees"))), keep)
+})
+
+test_that("F02: an input inside the folder phylo_prepare replaces is refused, not deleted", {
+  dir.create(file.path(ex, "inside"), showWarnings = FALSE)
+  file.copy(file.path(ex, "species_tree.nwk"), file.path(ex, "inside", "species_tree.nwk"), overwrite = TRUE)
+  withr::local_dir(ex)
+  expect_error(phylo_prepare("orthogroup_table.tsv", file.path("inside", "species_tree.nwk"), "foreground.tsv",
+                             genome_file = "genomes.tsv", output_dir = ".", run_name = "inside"),
+               "inside .*which phylo_prepare replaces")
+  expect_true(file.exists(file.path(ex, "inside", "species_tree.nwk")))
+})
+
+test_that("F03: analyses of a prepared folder test exactly its prepared orthogroups, and fail changed or missing ones", {
+  copy <- withr::local_tempdir()
+  file.copy(file.path(ex, "prepared"), copy, recursive = TRUE)
+  p <- file.path(copy, "prepared")
+  prepared <- base$orthogroup[base$status == "prepared"]
+  # An extra file (as an earlier preparation could leave) is not tested.
+  file.copy(file.path(p, "alignments", paste0(prepared[1], ".fasta")), file.path(p, "alignments", "OG99.fasta"))
+  # One prepared alignment edited, one removed.
+  a <- readLines(file.path(p, "alignments", paste0(prepared[2], ".fasta")))
+  a[2] <- sub("^...", "AAA", a[2])
+  writeLines(a, file.path(p, "alignments", paste0(prepared[2], ".fasta")))
+  unlink(file.path(p, "alignments", paste0(prepared[3], ".fasta")))
+  files <- suppressMessages(.phylo_prepared_files(.phylo_read_manifest(p)))
+  expect_setequal(names(files), prepared)
+  expect_message(.phylo_prepared_files(.phylo_read_manifest(p)), "OG99")
+  fake <- file.path(ex, "hyphy-fake-f03")
+  writeLines(c("#!/bin/sh", 'if [ "$1" = --version ]; then echo "HYPHY 2.5.103(MP)"; exit 0; fi', "exit 1"), fake)
+  Sys.chmod(fake, "0755")
+  r <- suppressWarnings(suppressMessages(phylo_busted(prepared_dir = p, output_dir = copy, run_name = "f03", hyphy = fake)))
+  expect_false("OG99" %in% r$orthogroup)
+  expect_identical(r$reason[r$orthogroup == prepared[2]], "prepared_alignment_mismatch")
+  expect_identical(r$reason[r$orthogroup == prepared[3]], "prepared_alignment_missing")
+  expect_identical(r$status[r$orthogroup %in% prepared[2:3]], c("failed", "failed"))
+  expect_identical(sum(r$stage == "analysis"), length(prepared))
+})
+
+test_that("F03: an edited preparation summary is refused", {
+  copy <- withr::local_tempdir()
+  file.copy(file.path(ex, "prepared"), copy, recursive = TRUE)
+  p <- file.path(copy, "prepared")
+  s <- readLines(file.path(p, "prepared_summary.tsv"))
+  writeLines(sub("\texcluded\t", "\tprepared\t", s), file.path(p, "prepared_summary.tsv"))
+  expect_error(.phylo_read_manifest(p), "differs from the one phylo_prepare wrote")
+})

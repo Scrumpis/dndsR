@@ -2,6 +2,12 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-11-30: silent-failure audit; first corrections; output-integrity design
+
+- **Done:** read the independent audit (twelve findings); established affected versions by direct test (F01, F05-F12 in v0.3.0 to dev); fixed F01-F05 on `dev` with tests, and F01 and F05 on `release/v0.4.1`; wrote the output-integrity design, had it reviewed independently, revised it; updated the readiness assessment (v0.4.1 withdrawn from "ready"); MK channel message 18.
+- **Verified:** each new test fails before its fix and passes after; `check.sh --fast` on `dev` 273 tests, 0 failed, 6 skipped (engines absent from the image).
+- **Not done:** F06-F12 (await decisions D1-D7); no push, tag or release.
+
 ## 2026-11-29 (evening): consolidation closed; GC finalizer errors fixed; pinning proposal
 
 - **Done:** confirmed GitHub CI green on `dev` (`15f1913`) and the lineage tip contained in `dev`; recorded the maintainer's GFF ruling and acceptance of the consolidation; traced the "attempt to apply non-function" finalizer errors to unclosed TxDb databases and fixed them (`8b27ff0`, with a test that fails before the fix); wrote the dependency-pinning proposal; MK channel notice 16.

@@ -268,6 +268,22 @@ append_annotations <- function(dnds_file = NULL,
       }
     }
 
+    # A feature without an ID (allowed in GFF3, common for CDS and exons) still belongs to its
+    # parents: its terms and term-bearing attributes go to each of them, as a child's would.
+    # Coordinates come only from features with IDs, as before.
+    for (i in which((is.na(ids) | !nzchar(ids)) & !is.na(parents) & nzchar(parents) & may_have_terms)) {
+      new_terms <- .extract_terms_from_text(text[i], patterns, normalizers)
+      for (p in unique(.gff_node(strsplit(parents[i], ",", fixed = TRUE)[[1]], lookup$separate))) {
+        if (is.na(p) || !nzchar(p)) next
+        old <- if (exists(p, envir = own_terms, inherits = FALSE)) get(p, envir = own_terms) else no_terms
+        assign(p, .union_term_lists(old, new_terms), envir = own_terms)
+        if (matches_term[i]) {
+          cur <- if (exists(p, envir = own_attrs, inherits = FALSE)) get(p, envir = own_attrs) else character(0)
+          assign(p, unique(c(cur, attributes[i])), envir = own_attrs)
+        }
+      }
+    }
+
     list(children = children, own_terms = own_terms, own_attrs = own_attrs, own_coords = own_coords, resolve = lookup$resolve)
   }
 

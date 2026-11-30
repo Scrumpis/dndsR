@@ -113,7 +113,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   tree <- .phylo_read_species_tree(inp$species_tree_file)
   hyp_fg <- if (is.null(inp$foreground_file)) NULL else .phylo_read_foreground(inp$foreground_file, tree, allow_reference = TRUE)
   if (is.null(hyp_fg)) models <- setdiff(models, c("two_ratio", "two_ratio_null"))
-  files <- .phylo_list_alignments(inp$alignment_dir)
+  files <- if (is.null(inp$prepared)) .phylo_list_alignments(inp$alignment_dir) else .phylo_prepared_files(inp$prepared)
   if (!length(files) && is.null(inp$prepared)) stop("No alignments (.fa, .fas, .fasta, .fna) in ", inp$alignment_dir, call. = FALSE)
   run_dir <- file.path(output_dir, run_name)
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
@@ -123,7 +123,8 @@ phylo_branch_omega <- function(prepared_dir = NULL,
               bin = bin, version = version, run_dir = run_dir, min_taxa = min_taxa, terminal_stops = terminal_stops,
               overwrite = isTRUE(overwrite), gene_tree_dir = inp$gene_tree_dir, gene_tree_mode = gene_tree_mode,
               aliases = NULL, compare_labels = FALSE,
-              prepared_tree_dir = if (is.null(inp$prepared)) NULL else inp$prepared$tree_dir)
+              prepared_tree_dir = if (is.null(inp$prepared)) NULL else inp$prepared$tree_dir,
+              prepared_md5 = attr(files, "md5"))
   message(sprintf("[branch_omega] %d orthogroups, codeml %s, models %s, %d start(s) each, %d at a time",
                   length(files), version, paste(models, collapse = ","), length(omega_starts), threads))
   map_all <- function(hyp, present, gene_tree, mode, ctx) .phylo_map_foreground(hyp, present, gene_tree, mode, require_foreground = FALSE)
@@ -210,15 +211,26 @@ phylo_branch_omega <- function(prepared_dir = NULL,
     ctl <- c(record, ctl)
     ctl_path <- file.path(d, "codeml.ctl")
     mlc <- file.path(d, "codeml.mlc")
-    reuse <- !ctx$overwrite && file.exists(ctl_path) && file.exists(mlc) && identical(readLines(ctl_path, warn = FALSE), ctl)
+    # A start is reused only if codeml exited successfully for this exact control file: the
+    # marker is written after a zero exit status and a successful parse, never otherwise.
+    ok_path <- file.path(d, "codeml.ok")
+    reuse <- !ctx$overwrite && file.exists(ctl_path) && file.exists(mlc) && file.exists(ok_path) &&
+      identical(readLines(ctl_path, warn = FALSE), ctl)
     if (!reuse) {
-      unlink(mlc)
+      unlink(c(mlc, ok_path))
       writeLines(ctl, ctl_path)
       run <- .codeml_run(ctx$bin, d, s$timeout)
       if (run$timed_out) { errors <- c(errors, sprintf("start %d timed out after %d s", k, s$timeout)); next }
+      if (!identical(as.integer(run$status), 0L)) {
+        # codeml can leave a parseable output behind when it fails: never read it. Its log stays.
+        unlink(mlc)
+        errors <- c(errors, sprintf("start %d: codeml exited with status %s (log: %s)", k, run$status, run$log))
+        next
+      }
     }
     fit <- tryCatch(.codeml_parse(mlc, tips), error = function(e) conditionMessage(e))
-    if (is.character(fit)) { unlink(mlc); errors <- c(errors, sprintf("start %d: %s", k, fit)); next }
+    if (is.character(fit)) { unlink(c(mlc, ok_path)); errors <- c(errors, sprintf("start %d: %s", k, fit)); next }
+    if (!reuse) writeLines(as.character(ctx$version), ok_path)
     # codeml's other outputs are not read; its log is kept only when a run fails.
     unlink(file.path(d, .paml_aux_files))
     fit$start <- k
