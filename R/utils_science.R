@@ -452,6 +452,13 @@
     }
   }
 
+  # Close the TxDb's SQLite database when done, rather than leaving it to garbage
+  # collection. Left open, its finalizer sometimes fails during a later collection
+  # ("Error in x$.self$finalize() : attempt to apply non-function"), and RSQLite then
+  # closes the connection with a "call dbDisconnect()" warning: harmless to results,
+  # but noise in logs and test output.
+  on.exit(txdb$finalize(), add = TRUE)
+
   # Group by transcript in both modes. cdsBy(by = "gene") returns the CDS parts of all
   # isoforms together in genomic order, which is not a valid coding sequence for
   # multi-isoform genes or for multi-exon genes on the minus strand.

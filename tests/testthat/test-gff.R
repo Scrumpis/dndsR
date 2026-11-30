@@ -70,3 +70,20 @@ test_that("append_annotations keeps terms after a # and adds none from comments"
   expect_equal(unique(got$s_go), "GO:0000007")
   expect_false(any(grepl("GO:0009999|GO:0000006", unlist(got))))
 })
+
+test_that("CDS grouping closes the gene-model database it opens", {
+  # Left to garbage collection, the TxDb's finalizer can fail and RSQLite warns
+  # (docs/dev/STATUS.md, 2026-11-29). Results are unaffected; the database must be closed.
+  example <- system.file("extdata", "example", "spA.gff3", package = "dndsR")
+  skip_if(example == "", "example GFF not installed")
+  made <- NULL
+  real <- .txdb_named_by_id
+  testthat::local_mocked_bindings(.txdb_named_by_id = function(gff) {
+    made <<- real(gff)
+    made
+  })
+  groups <- .tx_cds_groups(example)
+  expect_gt(length(groups$cds), 0L)
+  expect_s4_class(made, "TxDb")
+  expect_error(AnnotationDbi::keys(made, "TXID"))
+})
