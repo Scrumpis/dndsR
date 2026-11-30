@@ -64,11 +64,14 @@ test_that("phylo_branch_omega reproduces codeml run directly", {
       expect_equal(b$omega_free[b$branch == tip], direct_w, tolerance = 1e-3, label = paste(og, tip))
     }
   }
-  # Files kept: codeml's control file and main output per model and start, one alignment and
-  # one tree per model per orthogroup; none of codeml's auxiliary files.
+  # Files kept: codeml's control file, main output and success marker per model and start,
+  # one alignment and one tree per model per orthogroup; none of codeml's auxiliary files.
   kept <- list.files(file.path(ex, "branch_omega", "paml", "OG0001"), recursive = TRUE)
   expect_false(any(basename(kept) %in% c("rst", "rst1", "rub", "lnf", "codeml.log")))
-  expect_lte(length(kept), 25L)
+  expect_true(all(basename(kept) %in% c("codeml.ctl", "codeml.mlc", "codeml.ok", "alignment.phy", "tree.nwk")))
+  starts <- dirname(kept[basename(kept) == "codeml.ctl"])
+  expect_setequal(dirname(kept[basename(kept) == "codeml.ok"]), starts)
+  expect_setequal(dirname(kept[basename(kept) == "codeml.mlc"]), starts)
   # keep_runs = FALSE leaves no codeml folder for a finished orthogroup.
   lean <- suppressMessages(phylo_branch_omega(alignment_dir = file.path(ex, "alignments"), species_tree_file = file.path(ex, "species_tree.nwk"),
                                               output_dir = ex, run_name = "lean", models = "M0", keep_runs = FALSE, threads = test_cores()))
