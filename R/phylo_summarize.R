@@ -100,7 +100,8 @@ phylo_summarize <- function(branch_omega_dir = NULL,
   # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
   # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
   .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_summarize",
-                 inputs = character(0), settings = list(pairs = pairs, alpha = alpha, bootstrap = bootstrap, seed = seed), identities = list(input_results_md5 = lapply(runs, function(r) r$results_md5)), expr = {
+                 inputs = unlist(lapply(names(runs), function(n) stats::setNames(runs[[n]]$files, paste(n, names(runs[[n]]$files), sep = "_")))),
+                 settings = list(pairs = pairs, alpha = alpha, bootstrap = bootstrap, seed = seed), identities = list(input_results_md5 = lapply(runs, function(r) r$results_md5)), expr = {
     write_tsv(ids, out_file("branch_ids"))
     labelled <- tree
     labelled$node.label <- ids$tree_label[match(ape::Ntip(tree) + seq_len(tree$Nnode), ids$ape_node)]
@@ -151,9 +152,13 @@ phylo_summarize <- function(branch_omega_dir = NULL,
   prov <- jsonlite::read_json(prov_file)
   if (!identical(prov$analysis, analysis)) stop(dir, " holds a ", prov$analysis, " analysis, not ", analysis, ".", call. = FALSE)
   base <- sub("_provenance\\.json$", "", prov_file)
-  read <- function(what) utils::read.delim(paste0(base, "_", what, ".tsv"), stringsAsFactors = FALSE, check.names = FALSE, colClasses = c(orthogroup = "character"))
-  list(dir = dir, prov = prov, results = read("results"), branches = read("branches"),
-       results_md5 = unname(tools::md5sum(paste0(base, "_results.tsv"))))
+  # Every file read must be the one the run wrote, from inputs that are unchanged since.
+  record <- paste0(base, "_record.json")
+  files <- c(provenance = prov_file, results = paste0(base, "_results.tsv"), branches = paste0(base, "_branches.tsv"))
+  for (f in files) .check_record(f, record, rerun = paste0("the ", analysis, " analysis in ", dir), step = "phylo_run")
+  read <- function(what) utils::read.delim(files[[what]], stringsAsFactors = FALSE, check.names = FALSE, colClasses = c(orthogroup = "character"))
+  list(dir = dir, prov = prov, results = read("results"), branches = read("branches"), files = files,
+       results_md5 = unname(tools::md5sum(files[["results"]])))
 }
 
 #' A branch name usable as a Newick label: anything but letters, digits, '.', '_' and '-' becomes '_'

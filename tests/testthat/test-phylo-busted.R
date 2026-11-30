@@ -90,5 +90,5 @@ test_that("genomes to BUSTED: preparation, results, gene trees, and direct HyPhy
 
   # The prepared hypothesis cannot be changed between steps.
   writeLines(c("scope\ttaxa", "stem\tspA,spB"), "prepared/foreground.tsv")
-  expect_error(suppressMessages(phylo_busted(prepared_dir = "prepared", run_name = "tampered")), "differs from the one phylo_prepare used")
+  expect_error(suppressMessages(phylo_busted(prepared_dir = "prepared", run_name = "tampered")), "foreground.tsv has changed since dndsR wrote it")
 })

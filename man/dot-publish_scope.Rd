@@ -13,7 +13,8 @@
   expr,
   identities = list(),
   legacy = character(0),
-  last = character(0)
+  last = character(0),
+  identify = NULL
 )
 }
 \arguments{
@@ -23,8 +24,9 @@
 
 \item{step}{Step name (a name in \code{.step_versions}).}
 
-\item{inputs}{Named character vector of input files (MD5s are recorded), or extra named
-identities (lists) under \code{identities}.}
+\item{inputs}{Named character vector of the files the work reads (NA for an absent optional
+one). Before the work, each input that is a dndsR output is checked against its record,
+transitively; after it, each must still have the MD5 it had before, or nothing is published.}
 
 \item{settings}{Named list of the result-affecting settings, after validation.}
 
@@ -33,11 +35,16 @@ identities (lists) under \code{identities}.}
 \item{identities}{Named list of further identities to record (for example genome and
 annotation MD5s carried from upstream records, tool versions).}
 
-\item{legacy}{Extra file names (relative to \code{dir}) that are positively this step's outputs
-from an older dndsR and may be retired when no record exists.}
+\item{legacy}{File names (relative to \code{dir}) of this step's outputs that an older dndsR,
+which kept no record, wrote here. Without a record, existing files are replaced or retired
+only once the unit is positively identified as such an output: one of its new tables
+replaces an existing table with exactly the same header, or \code{identify} accepts a legacy file.}
 
 \item{last}{Outputs to move into place after all others (for example a manifest that
 readers use to find the rest).}
+
+\item{identify}{Optional function of a path: TRUE if that existing file is positively an
+output of this step made by an older dndsR (for outputs that are not tables).}
 }
 \description{
 Run one unit of output work and publish its outputs atomically, with a record

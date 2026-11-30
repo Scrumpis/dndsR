@@ -102,16 +102,14 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
   if (!is.null(comparison_file)) {
     # Each table must be the one append_annotations wrote from this comparison file's GFFs.
     rows <- comparisons[match(names_found, comparisons[[1]]), , drop = FALSE]
+    # Columns by header, or in the standard order of a headerless comparison file.
+    hdr <- if (identical(comparisons[[1]][1], "comparison_name")) unlist(comparisons[1, ]) else NULL
+    named <- rows
+    names(named) <- if (!is.null(hdr)) hdr[seq_len(ncol(rows))] else
+      c("comparison_name", "query_fasta", "query_gff", "subject_fasta", "subject_gff", paste0("V", seq_len(max(0L, ncol(rows) - 5L))))[seq_len(ncol(rows))]
     for (k in seq_along(files)) {
-      expect <- character(0)
-      hdr <- if (identical(comparisons[[1]][1], "comparison_name")) unlist(comparisons[1, ]) else NULL
-      qcol <- if (!is.null(hdr)) match("query_gff", hdr) else 3L
-      scol <- if (!is.null(hdr)) match("subject_gff", hdr) else 5L
-      if (!is.na(qcol) && !is.na(scol) && ncol(rows) >= max(qcol, scol)) {
-        expect <- c(query_gff = .md5(rows[[qcol]][k]), subject_gff = .md5(rows[[scol]][k]))
-      }
       .check_record(files[k], .record_of_table(files[k], dirname(files[k]), names_found[k]),
-                    rerun = "append_annotations with this comparison file", expect = expect)
+                    rerun = "append_annotations with this comparison file", expect = .genome_expect(named, k), step = "append_annotations")
     }
   }
   settings <- list(terms = terms, ontologies = ontologies, pos_threshold = pos_threshold, max_dnds = max_dnds,
@@ -222,7 +220,8 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
   base <- sub("_dnds_annot\\.tsv$", "", basename(path))
   split_terms <- function(x) {
     x <- as.character(x)
-    lapply(strsplit(ifelse(is.na(x), "", x), "[;,|]"), function(t) unique(t[nzchar(t) & t != "NA"]))
+    x[is.na(x)] <- ""
+    lapply(strsplit(x, "[;,|]"), function(t) unique(t[nzchar(t) & t != "NA"]))
   }
   written <- character(0)
   test_universe <- function(gene_terms) {
@@ -237,8 +236,8 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
     col <- paste0(prefix, "_", type)
     if (!col %in% names(d)) next
     gene_terms <- split_terms(d[[col]])
-    if (!any(lengths(gene_terms) > 0L)) next
-    res <- if (type == "go") {
+    # No usable gene with a term (for example every dS zero): a header-only table below.
+    res <- if (!any(lengths(gene_terms) > 0L)) NULL else if (type == "go") {
       if (!requireNamespace("GO.db", quietly = TRUE)) {
         stop("Package 'GO.db' is required for GO terms. Install it from Bioconductor.", call. = FALSE)
       }
@@ -268,7 +267,7 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
       # No result is still a result: a header-only table and the reason in the record.
       utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), .out(out),
                          sep = "\t", quote = FALSE, row.names = FALSE)
-      do.call(.record_counts, stats::setNames(list(list(status = "no term reaches min_total in any universe", tested = 0L, reported = 0L)), basename(out)))
+      do.call(.record_counts, stats::setNames(list(list(status = if (!any(lengths(gene_terms) > 0L)) "no usable gene (dS > 0, length > 0) with a term" else "no term reaches min_total in any universe", tested = 0L, reported = 0L)), basename(out)))
       written <- c(written, out)
       next
     }

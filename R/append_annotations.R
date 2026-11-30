@@ -555,7 +555,7 @@ append_annotations <- function(dnds_file = NULL,
   # record of the dN/dS table, GFFs and patterns it came from.
   .annotate_to_file <- function(dnds_path, q_gff, s_gff, out_path, threads, identities = list()) {
     .publish_scope(
-      dir = dirname(out_path), record_file = sub("\\.tsv$", "_record.json", out_path), step = "append_annotations",
+      dir = dirname(out_path), record_file = .record_path_for(out_path), step = "append_annotations",
       inputs = c(dnds = dnds_path, query_gff = q_gff, subject_gff = s_gff),
       settings = list(custom = if (is.null(custom)) NULL else as.character(custom)), identities = identities,
       legacy = basename(out_path),
@@ -581,7 +581,7 @@ append_annotations <- function(dnds_file = NULL,
       # The dN/dS table must be the one calculate_dnds wrote, from genomes annotated by these GFFs.
       rec <- .check_record(dnds_path, file.path(comp_dir, paste0(comp, "_dnds_record.json")),
                            rerun = "extract_cds and calculate_dnds with this comparison file",
-                           expect = c(query_gff = .md5(df$query_gff[i]), subject_gff = .md5(df$subject_gff[i])))
+                           expect = .genome_expect(df, i), step = "calculate_dnds")
       vmsg(sprintf("[%s] reading GFFs & appending annotations...", comp))
       out <- .annotate_to_file(dnds_path, df$query_gff[i], df$subject_gff[i], out_path, threads = threads,
                                identities = rec$identities[intersect(c("query_fasta", "query_gff", "subject_fasta", "subject_gff"), names(rec$identities))])

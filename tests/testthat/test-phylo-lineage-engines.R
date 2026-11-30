@@ -66,16 +66,28 @@ test_that("phylo_branch_omega reproduces codeml run directly", {
   }
   # Files kept: codeml's control file, main output and success marker per model and start,
   # one alignment and one tree per model per orthogroup; none of codeml's auxiliary files.
+  # codeml randomizes its initial branch lengths (seeded from the clock), so a start occasionally
+  # stops at its iteration limit ("check convergence"): such a start has no success marker, keeps
+  # its diagnostics, and is named in the orthogroup's flags and start_failures_<model>.
   kept <- list.files(file.path(ex, "branch_omega", "paml", "OG0001"), recursive = TRUE)
-  expect_false(any(basename(kept) %in% c("rst", "rst1", "rub", "lnf", "codeml.log")))
-  expect_true(all(basename(kept) %in% c("codeml.ctl", "codeml.mlc", "codeml.ok", "alignment.phy", "tree.nwk")))
   starts <- dirname(kept[basename(kept) == "codeml.ctl"])
-  expect_setequal(dirname(kept[basename(kept) == "codeml.ok"]), starts)
+  good <- dirname(kept[basename(kept) == "codeml.ok"])
+  expect_true(all(good %in% starts))
   expect_setequal(dirname(kept[basename(kept) == "codeml.mlc"]), starts)
-  # keep_runs = FALSE leaves no codeml folder for a finished orthogroup.
+  expect_false(any(basename(kept) %in% c("rst", "rst1", "rub", "lnf", "codeml.log") & dirname(kept) %in% good))
+  expect_true(all(basename(kept) %in% c("codeml.ctl", "codeml.mlc", "codeml.ok", "alignment.phy", "tree.nwk") | !dirname(kept) %in% good))
+  failed <- setdiff(starts, good)
+  r1 <- res[res$orthogroup == "OG0001", ]
+  for (st in failed) {
+    model <- sub("/.*", "", st)
+    expect_match(r1$qc_flags, paste0("codeml_starts_(not_converged|failed):", model, ":"), label = st)
+    expect_match(r1[[paste0("start_failures_", model)]], paste0("start ", sub(".*start", "", st), ":"), label = st)
+  }
+  # keep_runs = FALSE leaves no codeml folder for a finished orthogroup whose starts all fitted.
   lean <- suppressMessages(phylo_branch_omega(alignment_dir = file.path(ex, "alignments"), species_tree_file = file.path(ex, "species_tree.nwk"),
                                               output_dir = ex, run_name = "lean", models = "M0", keep_runs = FALSE, threads = test_cores()))
-  expect_false(dir.exists(file.path(ex, "lean", "paml", "OG0001")))
+  l1 <- lean[lean$orthogroup == "OG0001", ]
+  expect_identical(dir.exists(file.path(ex, "lean", "paml", "OG0001")), grepl("codeml_starts_", l1$qc_flags))
   expect_equal(lean$lnl_m0[lean$orthogroup == "OG0001"], res$lnl_m0[res$orthogroup == "OG0001"], tolerance = 1e-6)
   # OG0004 lacks spB: the foreground is spA's branch, merged with the clade's stem.
   b4 <- utils::read.delim(file.path(ex, "branch_omega", "branch_omega_branches.tsv"))

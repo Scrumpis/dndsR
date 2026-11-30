@@ -115,6 +115,8 @@ HyPhy optimizes from random starting values, and its result depends on them and 
 
 `--extra-seeds 2,3` runs independent further starts and reports: `n_starts`, `lrt_min_starts`, `lrt_max_starts`, the best alternative and null log-likelihoods found (`lnl_unconstrained_best`, `lnl_null_best`; where HyPhy skipped the constrained fit for lack of evidence, that start's unconstrained fit counts as a null point), the likelihood ratio between them (`lrt_best_fits`, `p_best_fits`, and its correction `p_best_fits_adj`), and whether the primary start found each best. **`p_value` and `p_adj` always come from `--seed` alone.** dndsR never picks the largest likelihood ratio of any single start: `lrt_best_fits` compares the best alternative fit with the best null fit. The calibration below recommends three starts read through `lrt_best_fits`, `p_best_fits`, and `p_best_fits_adj`.
 
+codeml (`phylo_branch_omega`) cannot be seeded: it randomizes its initial branch lengths from the clock. On the alignment example, six runs of one control file reached the same log-likelihood (to 1e-6) with 2,079 to 2,220 likelihood evaluations; in other runs of the same start, codeml stopped at its iteration limit and wrote "check convergence". Such a start is excluded (D6) and reported (`codeml_starts_not_converged`, `start_failures_<model>`), so which starts are excluded, and in rare cases the best fit, can differ between runs of the same input. Each model is fitted from several starting omegas (`omega_starts`, default 0.4, 0.1 and 2), and the best converged start is reported.
+
 ## Alignment checks reported
 
 These are reported in `qc_flags` and the sequences tables, but change nothing. Their thresholds are rules of thumb, not validated:

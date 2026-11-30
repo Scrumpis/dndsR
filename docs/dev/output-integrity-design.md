@@ -66,3 +66,24 @@ F01, F02, F03, F04 and F05 as in section 3, each with a regression test (`tests/
 ## 7. Releases
 
 `v0.4.1` receives the corrections that apply to its functions (F01, F05, and, once decided, F06-F12 and the A-E mechanism), on `release/v0.4.1`, which never merges `dev`. `v0.5.0` receives all of them on `dev`.
+
+## 8. Second review of the corrections (2026-11-30)
+
+An independent review of the implementation (`480ce6c`) confirmed the original reproductions corrected and D5 and D7 met, and found the guarantee incomplete. Each point is corrected within the same mechanism, with a regression test in `tests/testthat/test-output-guarantees.R` (or the test named):
+
+| Review point | Correction |
+|---|---|
+| 1. Consumers checked only the table they read | `.check_record()` follows `input_records` transitively (`.verify_upstream()`): every recorded input must still exist with its MD5, and every upstream record must be complete, list the file, and have the current record format and step version. Batch consumers also expect the comparison file's current FASTA as well as GFF identities (`.genome_expect()`). |
+| 2. Phylogenetic readers bypassed records | `.phylo_read_run()` checks provenance, results and branches against the run record; `.phylo_read_manifest()` checks summary, provenance and copied species tree and foreground against the preparation record; `phylo_summarize` records the run tables as inputs. |
+| 3. Retirement through a symbolic link | `.confined()`: every path written or retired must be reached without leaving the unit's folder through a link; otherwise nothing is changed. |
+| 4. Engine work outside staging and the lock | orthologr runs in the staging folder (`.stage_root()`), so kept alignments and discarded-sequence files are owned by the unit; phylogenetic runs hold the run lock for engine work and publication (`.with_output_lock()`). |
+| 5. First-run collisions | Without a record, existing files are replaced only when the unit is positively identified as an earlier dndsR output (a new table replaces a table with exactly its header, or a step-specific test such as the ideogram SVG marker); otherwise the run stops. |
+| 6. Inputs hashed after use | Inputs are hashed and checked before the work and again before publication; a difference publishes nothing. |
+| 7. codeml cache not bound to its output | `codeml.ok` holds the MD5 of the accepted output; reuse requires it. |
+| 8. `annot.txt` overwritten by its record | `.record_path_for()` names every record from the output without its extension and refuses output names ending in `_record.json`; `.publish_scope()` refuses an output with the record's name. |
+| 9. Narrower invocations | An automatic contrast that is now skipped is retired (`.retire_unit()`), its record saying why. Enrichment units are per side by design (sides may run as separate jobs); a side not requested is not part of the invocation and keeps an accurate record. |
+| 10. Empty schemas | Full column sets for InterPro (pooled and per entry type, now including types with nothing reported), term enrichment (`label`), state contrasts, and phylogenetic branch tables; covariate enrichment with no usable gene writes a header-only table instead of failing. |
+| 11. dN/dS identity | The aligner actually used (configured path or PATH) is identified by path, MD5 and version; other configured executables by MD5; settings are canonical (orthologr defaults filled in, names sorted); reuse requires every file of the unit unchanged. |
+| 12. codeml diagnostics | A new attempt clears the earlier attempt's output, marker and diagnostics; failed starts are reported (`codeml_starts_failed`, `start_failures_<model>`) and kept even when another start fitted. |
+| 13. Record identity | Files are matched by path within the record's folder, with the expected producer step; records hold the random-number state; term and GO records hold every result-affecting argument; InterPro records the content MD5 of the entry list and tree used; data-frame settings are recorded by content. |
+| 14. MK | Owner's area: channel messages 18-19. |

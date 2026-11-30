@@ -4,7 +4,7 @@
 \alias{.check_record}
 \title{Check a file against the record of the step that wrote it}
 \usage{
-.check_record(file, record_file, rerun, expect = character(0))
+.check_record(file, record_file, rerun, expect = character(0), step = NULL)
 }
 \arguments{
 \item{file}{The file to use.}
@@ -14,12 +14,16 @@
 \item{rerun}{What to tell the user to rerun.}
 
 \item{expect}{Named character vector: recorded input name -> MD5 it must have.}
+
+\item{step}{The step that must have written it (NULL: any).}
 }
 \value{
 The record (invisibly).
 }
 \description{
-Stops, naming what to rerun, unless the record exists, is complete, lists the file, and the
-file still has the recorded MD5. With \code{expect}, also checks recorded input or identity MD5s.
+Stops, naming what to rerun, unless the record exists, is complete, has the current format and
+step version, lists the file at its path, and the file still has the recorded MD5; then checks
+every upstream input and record the same way (\code{\link[=.verify_upstream]{.verify_upstream()}}). With \code{expect}, also checks
+recorded input or identity MD5s (for example the genomes the comparison file names now).
 }
 \keyword{internal}

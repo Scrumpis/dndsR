@@ -1296,7 +1296,10 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
     best_coverage = best_cov,
     backtrack = backtrack_meta,
     entries_provenance = el$provenance,
-    tree_provenance = tr$provenance
+    tree_provenance = tr$provenance,
+    # The resources actually used, by content (wherever they came from).
+    entries_content = if (is.data.frame(el$df)) .data_identity(el$df) else NA_character_,
+    tree_content = if (is.data.frame(tree_df)) .data_identity(tree_df) else NA_character_
   )
   # Every result-affecting argument, as given after validation (threads and folders excluded).
   .ipr_settings <- lapply(mget(setdiff(names(formals(sys.function())), c("dnds_annot_file", "comparison_file", "output_dir", "threads")),
@@ -1510,7 +1513,8 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
   # No result is still a result: a header-only table, and the reason in the record.
   .ipr_empty <- function(out_tsv, reason) {
     cols <- c("IPR", "pos_count", "nonpos_count", "pos_total", "nonpos_total", "odds_ratio", "ci_lower", "ci_upper", "p_value",
-              "total_count", "enrichment", "p_adj", "side", "comparison")
+              "total_count", "enrichment", "ENTRY_TYPE", "ENTRY_NAME", "label", "p_adjust_method", "n_tested", "adjust_scope",
+              "p_adj", "side", "comparison")
     utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), file = .out(out_tsv),
                        sep = "\t", quote = FALSE, row.names = FALSE)
     do.call(.record_counts, stats::setNames(list(list(status = reason, reported = 0L)), basename(out_tsv)))
@@ -1547,11 +1551,18 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
       return(.ipr_empty(file.path(comp_dir, sprintf("%s_%s_IPR_enrichment.tsv", comp_name, if (side == "query") "q" else "s")),
                         "no genes or terms to test"))
     }
-    if (!length(slices)) { .record_counts(status = "no genes or terms to test"); return(character(0)) }
+    # Stratified: one table per entry type present in the data; a type with nothing reported gets a
+    # header-only table, so no table from an earlier run stands in for it.
+    strat_file <- function(tp) file.path(comp_dir, sprintf("%s_%s_IPR_%s_enrichment.tsv", comp_name, if (side == "query") "q" else "s", .sanitize_type(tp)))
+    if (!length(slices)) {
+      return(vapply(strat_types, function(tp) .ipr_empty(strat_file(tp), "no genes or terms to test"), ""))
+    }
 
     if (isTRUE(stratify_by_type)) {
       allres <- do.call(rbind, Filter(function(x) is.data.frame(x) && nrow(x) > 0, slices))
-      if (is.null(allres) || !nrow(allres)) { .record_counts(status = "no terms reported in any entry type"); return(character(0)) }
+      if (is.null(allres) || !nrow(allres)) {
+        return(vapply(strat_types, function(tp) .ipr_empty(strat_file(tp), "no terms reported for this entry type"), ""))
+      }
       allres$side <- side
       allres$comparison <- comp_name
 
@@ -1583,6 +1594,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
         )
         outs <- c(outs, out_tsv)
       }
+      for (tp in setdiff(strat_types, unique(allres$ENTRY_TYPE))) outs <- c(outs, .ipr_empty(strat_file(tp), "no terms reported for this entry type"))
     } else {
       res <- slices[[1]]
       out_tsv <- file.path(
@@ -1662,7 +1674,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
         expr = {
           in_file <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
           .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "append_annotations with this comparison file",
-                        expect = c(query_gff = .md5(df$query_gff[i]), subject_gff = .md5(df$subject_gff[i])))
+                        expect = .genome_expect(df, i), step = "append_annotations")
           .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_ipr_enrichment_record.json", comp, side)),
                          step = "ipr_enrichment", inputs = c(table = in_file), settings = .ipr_settings,
                          identities = list(resources = .prov_common), expr = .run_comp_side(comp, comp_dir, side))

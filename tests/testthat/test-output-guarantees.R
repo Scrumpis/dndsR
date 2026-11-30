@@ -1,0 +1,385 @@
+# The output guarantee, tested beyond the original audit cases (second independent review of the
+# corrections, 2026-11-30, findings 1-13): a result is used only if it, and everything it was made
+# from, is unchanged since dndsR made it; dndsR never writes or removes a file it cannot identify as
+# its own; inputs that change while a step runs make it publish nothing. Expected values are the
+# files and messages the synthetic cases determine, not values taken from dndsR's output.
+
+skip_if_not_installed("orthologr")
+skip_if_not_installed("txdbmaker")
+
+unit <- function(dir, files, step = "dnds_summary", inputs = character(0), record = "unit_record.json", during = NULL) {
+  .publish_scope(dir = dir, record_file = file.path(dir, record), step = step, inputs = inputs,
+                 expr = {
+                   for (f in names(files)) writeLines(files[[f]], .out(file.path(dir, f)))
+                   if (!is.null(during)) during()
+                   "done"
+                 })
+}
+
+# ---- 1. Later steps check everything a table was made from, back to the genomes -------------
+
+test_that("a managed pipeline refuses downstream steps after a genome, a dN/dS table or the comparison file changes", {
+  skip_if(Sys.which("diamond") == "", "DIAMOND is not on PATH")
+  d <- withr::local_tempdir()
+  file.copy(list.files(system.file("extdata", "example", package = "dndsR"), full.names = TRUE), d, recursive = TRUE)
+  withr::local_dir(d)
+  cf <- "comparison_file.txt"
+  suppressMessages(extract_cds(comparison_file = cf, output_dir = "out"))
+  suppressMessages(suppressWarnings(calculate_dnds(comparison_file = cf, output_dir = "out", comp_cores = test_cores())))
+  suppressMessages(append_annotations(comparison_file = cf, output_dir = "out"))
+  ok <- suppressMessages(suppressWarnings(dnds_summary(comparison_file = cf, output_dir = "out", make_plots = FALSE)))
+  expect_length(ok, 1L)
+  rec <- jsonlite::read_json("out/example_AvB/example_AvB_dnds_annot_record.json")
+  expect_identical(rec$record_version, 2L)
+  expect_false(is.null(rec$input_records$dnds))        # the annotation knows the dN/dS record it used
+
+  # (a) The genome changes after extraction (one byte; the file keeps its time).
+  genome <- readLines("spA.fasta")
+  t0 <- file.mtime("spA.fasta")
+  writeLines(c(genome, ">extra", "ACGT"), "spA.fasta"); Sys.setFileTime("spA.fasta", t0)
+  expect_error(suppressMessages(append_annotations(comparison_file = cf, output_dir = "out")), "changed")
+  expect_warning(suppressMessages(dnds_summary(comparison_file = cf, output_dir = "out", make_plots = FALSE)), "changed")
+  expect_error(suppressMessages(calculate_dnds(comparison_file = cf, output_dir = "out", comp_cores = 1)), "different fasta|changed")
+  writeLines(genome, "spA.fasta")
+
+  # (b) The raw dN/dS table is edited and the annotation is not rerun.
+  raw <- "out/example_AvB/example_AvB_dnds.tsv"
+  keep <- readLines(raw)
+  x <- utils::read.delim(raw); x$dNdS <- 5
+  utils::write.table(x, raw, sep = "\t", quote = FALSE, row.names = FALSE)
+  expect_warning(suppressMessages(dnds_summary(comparison_file = cf, output_dir = "out", make_plots = FALSE)), "changed since")
+  expect_error(suppressMessages(append_annotations(comparison_file = cf, output_dir = "out")), "changed since")
+  writeLines(keep, raw)
+
+  # (c) The comparison file now names another genome (a copy that differs).
+  writeLines(c(genome, ">other", "ACGT"), "spA2.fasta")
+  writeLines("example_AvB spA2.fasta spA.gff3 spB.fasta spB.gff3", "cf2.txt")
+  expect_error(suppressMessages(append_annotations(comparison_file = "cf2.txt", output_dir = "out")), "different query fasta")
+
+  # Unchanged inputs: everything still runs.
+  expect_length(suppressMessages(suppressWarnings(dnds_summary(comparison_file = cf, output_dir = "out", make_plots = FALSE))), 1L)
+})
+
+test_that("records are matched by path, producer step and version", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "a")); dir.create(file.path(d, "b"))
+  unit(d, list("a/result.tsv" = "x\ty"))
+  file.copy(file.path(d, "a/result.tsv"), file.path(d, "b/result.tsv"))
+  rec <- file.path(d, "unit_record.json")
+  expect_silent(.check_record(file.path(d, "a/result.tsv"), rec, rerun = "it"))
+  expect_error(.check_record(file.path(d, "b/result.tsv"), rec, rerun = "it"), "not listed")          # same bytes, other path
+  expect_error(.check_record(file.path(d, "a/result.tsv"), rec, rerun = "it", step = "append_annotations"), "not of append_annotations")
+  r <- jsonlite::read_json(rec); r$step_version <- 999L
+  writeLines(jsonlite::toJSON(r, auto_unbox = TRUE, null = "null"), rec)
+  expect_error(.check_record(file.path(d, "a/result.tsv"), rec, rerun = "it"), "earlier version")
+})
+
+test_that("an input changed while a step runs stops publication; the previous outputs stay", {
+  d <- withr::local_tempdir()
+  input <- file.path(d, "input.txt"); writeLines("old input", input)
+  unit(d, list(result.tsv = "first"), inputs = c(input = input))
+  expect_error(unit(d, list(result.tsv = "second"), inputs = c(input = input), during = function() writeLines("new input", input)),
+               "changed while")
+  expect_identical(readLines(file.path(d, "result.tsv")), "first")
+  # The record still describes the run made from the old input.
+  old <- file.path(d, "old.txt"); writeLines("old input", old)
+  expect_identical(jsonlite::read_json(file.path(d, "unit_record.json"))$inputs$input, unname(tools::md5sum(old)))
+})
+
+# ---- 3, 5. Files dndsR cannot identify as its own are never written over or removed ---------
+
+test_that("retirement does not follow a symbolic link out of the output folder", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); other <- withr::local_tempdir()
+  dir.create(file.path(d, "sub"))
+  unit(d, list("sub/result.tsv" = "dndsR's"))
+  writeLines("unrelated", file.path(other, "result.tsv"))
+  unlink(file.path(d, "sub"), recursive = TRUE)
+  file.symlink(other, file.path(d, "sub"))
+  expect_error(unit(d, list()), "symbolic link")
+  expect_identical(readLines(file.path(other, "result.tsv")), "unrelated")
+})
+
+test_that("a first run never replaces a file it cannot identify as an earlier dndsR output", {
+  d <- withr::local_tempdir()
+  writeLines("my own notes", file.path(d, "result.tsv"))
+  expect_error(unit(d, list(result.tsv = "a\tb")), "cannot identify")
+  expect_identical(readLines(file.path(d, "result.tsv")), "my own notes")
+  # A user's table with a different header is not ours either.
+  writeLines(c("gene\tscore", "g1\t3"), file.path(d, "result.tsv"))
+  expect_error(unit(d, list(result.tsv = c("a\tb", "1\t2"))), "cannot identify")
+  # A table with exactly the header the step writes is its own earlier output (made before records).
+  writeLines(c("a\tb", "9\t9"), file.path(d, "result.tsv"))
+  unit(d, list(result.tsv = c("a\tb", "1\t2")))
+  expect_identical(readLines(file.path(d, "result.tsv")), c("a\tb", "1\t2"))
+  # Not tables (for example a FASTA of the same name) are never identified by name alone.
+  e <- withr::local_tempdir(); dir.create(file.path(e, "alignments"))
+  writeLines(c(">spA", "ATG"), file.path(e, "alignments", "OG1.fasta"))
+  expect_error(unit(e, list("alignments/OG1.fasta" = c(">spA", "ATGAAA"))), "cannot identify")
+  expect_identical(readLines(file.path(e, "alignments", "OG1.fasta")), c(">spA", "ATG"))
+})
+
+test_that("calculate_dnds keeps orthologr's files in the unit; a failing engine leaves user files and the previous result", {
+  skip_if(Sys.which("diamond") == "", "DIAMOND is not on PATH")
+  d <- withr::local_tempdir()
+  file.copy(list.files(system.file("extdata", "example", package = "dndsR"), full.names = TRUE), d, recursive = TRUE)
+  withr::local_dir(d)
+  suppressMessages(extract_cds(comparison_file = "comparison_file.txt", output_dir = "."))
+  suppressMessages(suppressWarnings(calculate_dnds(comparison_file = "comparison_file.txt", output_dir = ".", comp_cores = 1,
+                                                   store_locally = TRUE)))
+  rec <- jsonlite::read_json("example_AvB/example_AvB_dnds_record.json", simplifyVector = TRUE)
+  kept <- list.files("example_AvB/orthologr_alignment_files", recursive = TRUE)
+  expect_gt(length(kept), 0L)
+  expect_true(all(file.path("orthologr_alignment_files", kept) %in% rec$files$path))   # owned by the unit
+  writeLines("mine", "example_AvB/orthologr_alignment_files/notes.txt")
+  before <- tools::md5sum("example_AvB/example_AvB_dnds_record.json")
+  failing <- orthologr::dNdS
+  body(failing) <- quote(stop("injected engine failure"))   # same arguments, so dndsR accepts the call
+  testthat::local_mocked_bindings(dNdS = failing, .package = "orthologr")
+  expect_error(suppressMessages(calculate_dnds(comparison_file = "comparison_file.txt", output_dir = ".", comp_cores = 1,
+                                               overwrite = TRUE, store_locally = TRUE)), "injected engine failure")
+  expect_identical(readLines("example_AvB/orthologr_alignment_files/notes.txt"), "mine")
+  expect_identical(tools::md5sum("example_AvB/example_AvB_dnds_record.json"), before)
+  expect_true(all(file.exists(file.path("example_AvB", rec$files$path))))
+})
+
+# ---- 8. Any accepted output name gets its own record ------------------------------------------
+
+test_that("an annotation written to a .txt file is the annotation, with a separate record", {
+  d <- withr::local_tempdir()
+  gff <- file.path(d, "a.gff3")
+  writeLines(c("##gff-version 3", "c1\t.\tgene\t1\t90\t.\t+\t.\tID=g1;Ontology_term=GO:0008150"), gff)
+  dn <- file.path(d, "t_dnds.tsv")
+  writeLines(c("query_id\tsubject_id\tdN\tdS\tdNdS", "g1\tg1\t0.1\t0.2\t0.5"), dn)
+  out <- file.path(d, "annot.txt")
+  suppressMessages(append_annotations(dnds_file = dn, query_gff = gff, subject_gff = gff, output_file = out))
+  expect_match(readLines(out, n = 1L), "^query_id\t")
+  expect_true(file.exists(file.path(d, "annot_record.json")))
+  expect_error(.record_path_for(file.path(d, "x_record.json")), "cannot end in _record.json")
+})
+
+# ---- 9. A unit this invocation no longer produces does not stay looking current --------------
+
+test_that("an automatic contrast that is now skipped retires its earlier result", {
+  d <- withr::local_tempdir()
+  for (comp in c("c1", "c2")) dir.create(file.path(d, comp))
+  gff <- file.path(d, "a.gff3"); writeLines("##gff-version 3", gff)
+  fa1 <- file.path(d, "g1.fa"); writeLines(c(">c1", "ACGT"), fa1)
+  fa2 <- file.path(d, "g2.fa"); writeLines(c(">c1", "ACGA"), fa2)
+  tab <- c("query_id\tsubject_id\tdN\tdS\tdNdS", paste0("g", 1:6, "\ts", 1:6, "\t0.1\t0.2\t", c(0.2, 0.4, 0.6, 1.2, 2, 3)))
+  for (comp in c("c1", "c2")) {
+    p <- file.path(d, comp, paste0(comp, "_dnds_annot.tsv")); writeLines(tab, p)
+    as_dndsr_table(p, gff, gff, query_fasta = if (comp == "c1") fa1 else fa2, subject_fasta = fa1)
+  }
+  writeLines(c(sprintf("c1 %s %s %s %s", fa1, gff, fa1, gff), sprintf("c2 %s %s %s %s", fa2, gff, fa1, gff)), file.path(d, "cf.txt"))
+  run <- function(...) suppressMessages(suppressWarnings(dnds_contrast(comparison_file = file.path(d, "cf.txt"), output_dir = d,
+                                                                       make_plots = FALSE, ...)))
+  out <- run(assume_shared_ids = TRUE)
+  expect_true(all(file.exists(out)))
+  expect_error(run(), "No contrast outputs")
+  expect_false(any(file.exists(out)))
+  rec <- list.files(file.path(d, "contrast"), pattern = "_record\\.json$", full.names = TRUE)
+  expect_match(jsonlite::read_json(rec)$counts$status, "^skipped")
+})
+
+# ---- 10. Empty results keep the schema of a full one ------------------------------------------
+
+test_that("covariate enrichment with every dS zero writes a header-only table instead of failing", {
+  skip_if_not_installed("GO.db")
+  d <- withr::local_tempdir()
+  p <- file.path(d, "z_dnds_annot.tsv")
+  writeLines(c("query_id\tsubject_id\tdS\tdNdS\tq_len\tq_go", paste0("g", 1:4, "\ts", 1:4, "\t0\t1\t300\tGO:0008150")), p)
+  out <- suppressMessages(suppressWarnings(covariate_enrichment(dnds_annot_file = p, sides = "query", terms = "go", threads = 1)))
+  t <- utils::read.delim(list.files(d, pattern = "_GO_covariate_enrichment\\.tsv$", full.names = TRUE))
+  expect_identical(nrow(t), 0L)
+  expect_true(all(c("term", "p_adj", "model") %in% names(t)))
+})
+
+test_that("empty term enrichment has the label column of a full one", {
+  d <- withr::local_tempdir()
+  p <- file.path(d, "e_dnds_annot.tsv")
+  writeLines(c("query_id\tsubject_id\tdNdS\tq_kegg", paste0("g", 1:4, "\ts", 1:4, "\t0.1\tK0000", 1:4)), p)
+  suppressMessages(suppressWarnings(term_enrichment(dnds_annot_file = p, sides = "query", terms = "kegg", make_plots = FALSE, threads = 1)))
+  t <- utils::read.delim(list.files(d, pattern = "_KEGG_enrichment\\.tsv$", full.names = TRUE))
+  expect_identical(nrow(t), 0L)
+  expect_true("label" %in% names(t))
+})
+
+test_that("a phylogenetic run with no branch values writes a branch table with its columns", {
+  b <- .phylo_empty_branches(c("omega_m0", "flags"))
+  expect_identical(nrow(b), 0L)
+  expect_identical(names(b)[1:2], c("orthogroup", "branch"))
+  f <- tempfile(); utils::write.table(b, f, sep = "\t", quote = FALSE, row.names = FALSE)
+  expect_match(readLines(f), "^orthogroup\tbranch\t")
+})
+
+# ---- 11, 13. dN/dS identity and the bootstrap state -------------------------------------------
+
+test_that("the dN/dS identity follows the configured aligner and fills orthologr's defaults", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  bin <- file.path(d, "diamond")
+  writeLines(c("#!/bin/sh", "echo tool version 1"), bin); Sys.chmod(bin, "0755")
+  a <- .dnds_tool_identity(list(aligner = "diamond", aligner_path = bin))
+  writeLines(c("#!/bin/sh", "echo tool version 2"), bin)
+  b <- .dnds_tool_identity(list(aligner = "diamond", aligner_path = d))   # a folder holding it
+  expect_identical(a$aligner_version, "tool version 1")
+  expect_identical(b$aligner_version, "tool version 2")
+  expect_false(identical(a$aligner_bin_md5, b$aligner_bin_md5))
+  # Spelling out a default, or giving options in another order, is the same request.
+  base <- list(aligner = "diamond", eval = "1E-5")
+  expect_identical(.dnds_key_settings(c(base, list(store_locally = FALSE)), "Comeron"), .dnds_key_settings(base, "Comeron"))
+  expect_identical(.dnds_key_settings(list(eval = "1E-5", aligner = "diamond"), "Comeron"), .dnds_key_settings(base, "Comeron"))
+  expect_false(identical(.dnds_key_settings(c(base, list(store_locally = TRUE)), "Comeron"), .dnds_key_settings(base, "Comeron")))
+})
+
+test_that("a dN/dS result is not reused when any file of its unit changed", {
+  d <- withr::local_tempdir()
+  .publish_scope(dir = d, record_file = file.path(d, "c_dnds_record.json"), step = "calculate_dnds",
+                 identities = list(key = "k"), expr = {
+                   writeLines("query_id\tsubject_id", .out(file.path(d, "c_dnds.tsv")))
+                   writeLines("query_id\tflags", .out(file.path(d, "c_dnds_reliability.tsv")))
+                 })
+  rf <- file.path(d, "c_dnds_record.json"); tsv <- file.path(d, "c_dnds.tsv")
+  expect_null(.dnds_reuse_problem(rf, tsv, "k", character(0), list(), list()))
+  writeLines("wrong flags", file.path(d, "c_dnds_reliability.tsv"))
+  expect_match(.dnds_reuse_problem(rf, tsv, "k", character(0), list(), list()), "c_dnds_reliability.tsv")
+})
+
+test_that("records hold the random-number state, so bootstrap results can be told apart", {
+  d <- withr::local_tempdir()
+  set.seed(1); unit(d, list(r.tsv = "x"))
+  s1 <- jsonlite::read_json(file.path(d, "unit_record.json"))$rng
+  set.seed(2); unit(d, list(r.tsv = "x"))
+  s2 <- jsonlite::read_json(file.path(d, "unit_record.json"))$rng
+  expect_false(identical(s1$state_md5, s2$state_md5))
+  expect_identical(s1$kind, s2$kind)
+})
+
+# ---- 2, 7, 12. Phylogenetic readers, fit caches and failed starts ------------------------------
+
+test_that("the lock of a run is held across engine work, not only during publication", {
+  d <- withr::local_tempdir()
+  .with_output_lock(d, "run_record.json", {
+    expect_true(dir.exists(file.path(d, "run_record.json.lock")))
+    expect_error(.with_output_lock(d, "run_record.json", NULL), "Another dndsR process")
+    # Publication inside the held lock works, and keeps the lock.
+    .publish_scope(dir = d, record_file = file.path(d, "run_record.json"), step = "phylo_run",
+                   expr = writeLines("a\tb", .out(file.path(d, "run_results.tsv"))))
+    expect_true(dir.exists(file.path(d, "run_record.json.lock")))
+  })
+  expect_false(dir.exists(file.path(d, "run_record.json.lock")))
+})
+
+paml_ctx2 <- function(bin, starts = 0.4) {
+  list(settings = list(omega_starts = starts, kappa_start = 2, codon_freq_code = 2, timeout = 30),
+       version = "4.10.10", overwrite = FALSE, bin = bin)
+}
+paml_dir2 <- function(d) {
+  p <- file.path(d, "paml"); dir.create(file.path(p, "M0"), recursive = TRUE)
+  writeLines(" 8 3", file.path(p, "alignment.phy")); writeLines("((spA,spB),spC);", file.path(p, "M0", "tree.nwk"))
+  p
+}
+fake_codeml2 <- function(dir, name, body) {
+  bin <- file.path(dir, name); writeLines(c("#!/bin/sh", body), bin); Sys.chmod(bin, "0755"); bin
+}
+mlc_fixture <- function() shQuote(normalizePath(test_path("fixtures", "codeml", "model0.mlc")))
+tips8 <- paste0("sp", LETTERS[1:8])
+
+test_that("a cached codeml fit whose output was edited is not reused", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); p <- paml_dir2(d)
+  good <- fake_codeml2(d, "good", c(paste("cp", mlc_fixture(), "codeml.mlc"), "exit 0"))
+  first <- .paml_fit(paml_ctx2(good), p, NULL, "M0", tips8)
+  expect_true(first$ok)
+  mlc <- file.path(p, "M0", "start1", "codeml.mlc")
+  x <- readLines(mlc); i <- grep("^lnL", x)[1]
+  x[i] <- sub("-[0-9.]+", "-2000.000000", x[i]); writeLines(x, mlc)
+  # A rerun with an engine that fails shows whether the edited output was reused.
+  bad <- fake_codeml2(d, "bad", "exit 1")
+  again <- .paml_fit(paml_ctx2(bad), p, NULL, "M0", tips8)
+  expect_false(again$ok)
+})
+
+test_that("diagnostics of an earlier attempt are cleared before a new one", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); p <- paml_dir2(d)
+  noconv <- fake_codeml2(d, "nc", c(paste("cp", mlc_fixture(), "codeml.mlc"), "echo 'check convergence!' > rub", "exit 0"))
+  expect_identical(.paml_fit(paml_ctx2(noconv), p, NULL, "M0", tips8)$reason, "codeml_not_converged")
+  good <- fake_codeml2(d, "good", c(paste("cp", mlc_fixture(), "codeml.mlc"), "exit 0"))
+  expect_true(.paml_fit(paml_ctx2(good), p, NULL, "M0", tips8)$ok)
+})
+
+test_that("a start that failed is reported even when another start fitted", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); p <- paml_dir2(d)
+  # The second start fails: its control file holds the second starting omega.
+  mixed <- fake_codeml2(d, "mixed", c("if grep -q 'omega = 1.5' codeml.ctl; then echo boom > codeml.log; exit 1; fi",
+                                      paste("cp", mlc_fixture(), "codeml.mlc"), "exit 0"))
+  fit <- .paml_fit(paml_ctx2(mixed, starts = c(0.4, 1.5)), p, NULL, "M0", tips8)
+  expect_true(fit$ok)
+  expect_identical(fit$n_starts_ok, 1L)
+  expect_length(fit$start_errors, 1L)
+  expect_match(fit$start_errors, "start 2: codeml exited with status 1")
+  expect_true(file.exists(file.path(p, "M0", "start2", "codeml.log")))
+})
+
+test_that("phylo_summarize reads only run tables that match their record", {
+  d <- withr::local_tempdir()
+  run <- file.path(d, "bo")
+  .publish_scope(dir = run, record_file = file.path(run, "bo_record.json"), step = "phylo_run", expr = {
+    writeLines('{"analysis": "branch_omega"}', .out(file.path(run, "bo_provenance.json")))
+    writeLines(c("orthogroup\tstatus", "OG1\ttested"), .out(file.path(run, "bo_results.tsv")))
+    writeLines(c("orthogroup\tbranch\tNdN_free", "OG1\tspA\t1.5"), .out(file.path(run, "bo_branches.tsv")))
+  })
+  expect_identical(.phylo_read_run(run, "branch_omega")$branches$NdN_free, 1.5)
+  writeLines(c("orthogroup\tbranch\tNdN_free", "OG1\tspA\t15"), file.path(run, "bo_branches.tsv"))
+  expect_error(.phylo_read_run(run, "branch_omega"), "changed since")
+  writeLines(c("orthogroup\tbranch\tNdN_free", "OG1\tspA\t1.5"), file.path(run, "bo_branches.tsv"))
+  unlink(file.path(run, "bo_record.json"))
+  expect_error(.phylo_read_run(run, "branch_omega"), "no output record")
+})
+
+test_that("an analysis refuses a preparation whose provenance or copied species tree was edited", {
+  d <- withr::local_tempdir()
+  prep <- file.path(d, "prep")
+  write_prep <- function() .publish_scope(dir = prep, record_file = file.path(prep, "phylo_prepare_record.json"), step = "phylo_prepare",
+                                          last = "prepare_manifest.json", expr = {
+    writeLines("((spA,spB),spC);", .out(file.path(prep, "species_tree.nwk")))
+    writeLines(c("orthogroup\tstatus", "OG1\tprepared"), .out(file.path(prep, "p_summary.tsv")))
+    writeLines(sprintf('{"inputs": {"species_tree": {"md5": "%s"}}}', .string_md5("x")), .out(file.path(prep, "p_provenance.json")))
+    writeLines(jsonlite::toJSON(list(summary = "p_summary.tsv", provenance = "p_provenance.json", species_tree_file = "species_tree.nwk",
+                                     alignment_dir = "alignments", tree_dir = "trees"), auto_unbox = TRUE),
+               .out(file.path(prep, "prepare_manifest.json")))
+  })
+  write_prep()
+  expect_silent(.phylo_read_manifest(prep))
+  writeLines('{"inputs": {"species_tree": {"md5": "edited"}}}', file.path(prep, "p_provenance.json"))
+  expect_error(.phylo_read_manifest(prep), "changed since")
+  write_prep()
+  writeLines("((spA,spC),spB);", file.path(prep, "species_tree.nwk"))
+  expect_error(.phylo_read_manifest(prep), "changed since")
+})
+
+test_that("an orthogroup whose fit lost a start to an error is flagged, and its run folder kept", {
+  skip_on_os("windows")
+  skip_if_not_installed("ape")
+  real <- tryCatch(.codeml_path(), error = function(e) NULL)
+  skip_if(is.null(real), "codeml not found")
+  d <- withr::local_tempdir()
+  suppressMessages(phylo_example(file.path(d, "ex"), type = "alignments"))
+  ex <- file.path(d, "ex")
+  # The start from omega = 0.1 fails; the others run the real codeml.
+  wrap <- file.path(d, "codeml-wrap")
+  writeLines(c("#!/bin/sh", "if grep -q '^omega = 0.1$' codeml.ctl; then echo 'injected failure' > codeml.log; exit 1; fi",
+               paste("exec", shQuote(real), "\"$@\"")), wrap)
+  Sys.chmod(wrap, "0755")
+  res <- suppressWarnings(suppressMessages(phylo_branch_omega(
+    alignment_dir = file.path(ex, "alignments"), species_tree_file = file.path(ex, "species_tree.nwk"), output_dir = ex,
+    run_name = "partial", models = "M0", omega_starts = c(0.4, 0.1), keep_runs = FALSE, codeml = wrap, threads = 1)))
+  og <- res[res$orthogroup == "OG0001", ]
+  expect_identical(og$status, "tested")
+  expect_match(og$qc_flags, "codeml_starts_failed:M0:1", fixed = TRUE)
+  expect_match(og$start_failures_M0, "start 2: codeml exited with status 1")
+  expect_true(file.exists(file.path(ex, "partial", "paml", "OG0001", "M0", "start2", "codeml.log")))
+})

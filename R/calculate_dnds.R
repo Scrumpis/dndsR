@@ -442,8 +442,9 @@ calculate_dnds <- function(comparison_file = NULL,
     # ---- what identifies this result: its CDS, genomes, effective settings and tools ----
     record_file <- file.path(comp_dir, paste0(comparison_basename, "_dnds_record.json"))
     flags_tsv <- file.path(comp_dir, paste0(comparison_basename, "_dnds_reliability.tsv"))
-    key_settings <- c(list(dnds_method = dnds_method),
-                      args[setdiff(names(args), c("query_file", "subject_file", "comp_cores", "quiet", "print_citation", "clean_folders"))])
+    # orthologr treats any truthy value (1, "TRUE") as yes: pass it a plain logical and act on the same one.
+    if (!is.null(args$store_locally)) args$store_locally <- isTRUE(as.logical(args$store_locally))
+    key_settings <- .dnds_key_settings(args, dnds_method)
     identities <- c(.dnds_tool_identity(args, kaks), inp$genomes)
     key <- .string_md5(jsonlite::toJSON(list(.step_versions[["calculate_dnds"]], unname(.md5(c(q_in, s_in))), key_settings, identities),
                                         auto_unbox = TRUE, digits = NA, null = "null"))
@@ -478,7 +479,9 @@ calculate_dnds <- function(comparison_file = NULL,
       # only this comparison's alignments are there for methods computed afterwards.
       codon_dir <- file.path(tempdir(), "_alignment", "codon_aln")
       unlink(codon_dir, recursive = TRUE)
-      previous_wd <- setwd(comp_dir)
+      # orthologr runs in the unit's staging folder: what it writes there (alignments kept with
+      # store_locally, files of discarded sequences) is published, owned and retired with the unit.
+      previous_wd <- setwd(.stage_root())
       on.exit(setwd(previous_wd), add = TRUE)
       # orthologr sees temporary, parser-safe identifiers (see R/ids.R); originals are restored below. The
       # copies keep the input file names, which orthologr uses to name its files of discarded sequences.
@@ -493,15 +496,11 @@ calculate_dnds <- function(comparison_file = NULL,
       maps <- list(query = .write_safe_fasta(q_in, safe[["query"]], "dndsrq"),
                    subject = .write_safe_fasta(s_in, safe[["subject"]], "dndsrs"))
       call_args <- args
-      # Only files this run writes are restored: earlier copies of the same files are removed first (they are
-      # being replaced), and restoration also happens if the run stops.
-      run_dir <- getwd()                   # comp_dir as an absolute path: we are in it
+      # Original identifiers are restored in the files orthologr writes, also if the run stops.
+      run_dir <- getwd()                   # the staging folder, as an absolute path
       written <- file.path(run_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
       alignments <- file.path(run_dir, "orthologr_alignment_files")
-      # orthologr treats any truthy value (1, "TRUE") as yes: pass it a plain logical and act on the same one.
-      if (!is.null(args$store_locally)) args$store_locally <- call_args$store_locally <- isTRUE(as.logical(args$store_locally))
-      if (!isTRUE(args$store_locally)) alignments <- character(0)   # this run writes none: leave earlier ones
-      unlink(c(written, alignments), recursive = TRUE)
+      if (!isTRUE(args$store_locally)) alignments <- character(0)
       on.exit(.restore_fasta_ids(c(written[file.exists(written)],
                                    unlist(lapply(alignments, list.files, recursive = TRUE, full.names = TRUE))), maps), add = TRUE)
       call_args$query_file <- safe[["query"]]
@@ -563,7 +562,9 @@ calculate_dnds <- function(comparison_file = NULL,
     done <- .publish_scope(
       dir = comp_dir, record_file = record_file, step = "calculate_dnds",
       inputs = c(query_cds = q_in, subject_cds = s_in), settings = key_settings,
-      identities = c(identities, list(key = key)), legacy = basename(c(out_tsv, prov_json, flags_tsv)),
+      identities = c(identities, list(key = key)),
+      legacy = c(basename(c(out_tsv, prov_json, flags_tsv)),
+                 paste0(sub("\\.gz$", "", basename(c(q_in, s_in))), "_corrupted_cds_seqs.fasta")),
       expr = compute()
     )
     res <- done$res

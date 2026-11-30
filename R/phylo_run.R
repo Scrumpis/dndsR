@@ -19,6 +19,16 @@
   }))
 }
 
+#' A header-only branch table, for a run in which no orthogroup produced branch values
+#'
+#' The columns every branch table has, plus `extra`, so an empty table still has its schema.
+#' @keywords internal
+.phylo_empty_branches <- function(extra = character(0)) {
+  cols <- c("orthogroup", "branch", "terminal", "taxa_side", "species_tree_branches", "in_species_tree", "topology_source",
+            "foreground", extra)
+  stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols)
+}
+
 #' List orthogroup alignments in a folder
 #' @keywords internal
 .phylo_list_alignments <- function(alignment_dir) {
@@ -389,70 +399,74 @@
               prepared_md5 = attr(files, "md5"))
   message(sprintf("[%s] %d orthogroups, HyPhy %s, %d at a time with %d HyPhy thread(s) each%s", method, length(files), version,
                   threads, hyphy_cpu, if (length(extra_seeds)) sprintf(", %d starts each", 1L + length(extra_seeds)) else ""))
-  res <- .parallel_lapply(names(files), function(og) .phylo_one(og, files[[og]], ctx), threads = threads, what = method)
+  # The whole run holds the run's lock: engine folders (reusable fits) and the tables alike.
+  .with_output_lock(run_dir, paste0(run_name, "_record.json"), {
+    res <- .parallel_lapply(names(files), function(og) .phylo_one(og, files[[og]], ctx), threads = threads, what = method)
 
-  rows <- lapply(res, `[[`, "row")
-  if (!is.null(prepared)) {
-    pre <- prepared$summary[prepared$summary$status != "prepared", , drop = FALSE]
-    keep <- intersect(c("orthogroup", "status", "reason", "exclusion_basis", "detail", "n_taxa", "taxa_absent"), names(pre))
-    rows <- c(rows, lapply(seq_len(nrow(pre)), function(i) c(as.list(pre[i, keep, drop = FALSE]), list(stage = "prepare"))))
-  }
-  results <- .phylo_bind_rows(rows)
-  results <- results[order(results$orthogroup, method = "radix"), , drop = FALSE]
-  results <- .phylo_adjust(results)
-  tested <- results$status == "tested"
-  results$method <- method
-  first <- c("orthogroup", "method", "status", "stage", "reason", "exclusion_basis", "detail", "n_taxa", "n_codons",
-             "taxa_absent", "n_fg_branches", "fg_branches", "lrt", "p_value", "p_adj", "p_adj_method", "family_size")
-  results <- results[, c(intersect(first, names(results)), setdiff(names(results), first)), drop = FALSE]
-  if ("p_best_fits_adj" %in% names(results)) {   # beside p_best_fits, which it corrects
-    rest <- setdiff(names(results), "p_best_fits_adj")
-    at <- match("p_best_fits", rest)
-    results <- results[, c(rest[seq_len(at)], "p_best_fits_adj", rest[-seq_len(at)]), drop = FALSE]
-  }
-  results <- .calibration_column(results, method)
-  branches <- .phylo_bind_rows(lapply(res, `[[`, "branches"))
-  if (!is.null(m$adjust_branches) && nrow(branches)) branches <- m$adjust_branches(branches, results)
-  sequences <- .phylo_bind_rows(lapply(res, `[[`, "sequences"))
+    rows <- lapply(res, `[[`, "row")
+    if (!is.null(prepared)) {
+      pre <- prepared$summary[prepared$summary$status != "prepared", , drop = FALSE]
+      keep <- intersect(c("orthogroup", "status", "reason", "exclusion_basis", "detail", "n_taxa", "taxa_absent"), names(pre))
+      rows <- c(rows, lapply(seq_len(nrow(pre)), function(i) c(as.list(pre[i, keep, drop = FALSE]), list(stage = "prepare"))))
+    }
+    results <- .phylo_bind_rows(rows)
+    results <- results[order(results$orthogroup, method = "radix"), , drop = FALSE]
+    results <- .phylo_adjust(results)
+    tested <- results$status == "tested"
+    results$method <- method
+    first <- c("orthogroup", "method", "status", "stage", "reason", "exclusion_basis", "detail", "n_taxa", "n_codons",
+               "taxa_absent", "n_fg_branches", "fg_branches", "lrt", "p_value", "p_adj", "p_adj_method", "family_size")
+    results <- results[, c(intersect(first, names(results)), setdiff(names(results), first)), drop = FALSE]
+    if ("p_best_fits_adj" %in% names(results)) {   # beside p_best_fits, which it corrects
+      rest <- setdiff(names(results), "p_best_fits_adj")
+      at <- match("p_best_fits", rest)
+      results <- results[, c(rest[seq_len(at)], "p_best_fits_adj", rest[-seq_len(at)]), drop = FALSE]
+    }
+    results <- .calibration_column(results, method)
+    branches <- .phylo_bind_rows(lapply(res, `[[`, "branches"))
+    if (!is.null(m$adjust_branches) && nrow(branches)) branches <- m$adjust_branches(branches, results)
+    if (!ncol(branches)) branches <- .phylo_empty_branches()
+    sequences <- .phylo_bind_rows(lapply(res, `[[`, "sequences"))
 
-  out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
-  write_tsv <- function(x, path) utils::write.table(x, .out(path), sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
-  # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
-  # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
-  .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_run",
-                 inputs = c(species_tree = species_tree_file, foreground = if (is.null(foreground_file)) NA_character_ else foreground_file), settings = list(method = method, settings = settings, seed = seed, extra_seeds = extra_seeds, hyphy_cpu = hyphy_cpu, min_taxa = min_taxa, terminal_stops = terminal_stops), identities = list(hyphy = version, prepared_provenance_md5 = if (is.null(prepared)) NULL else prepared$provenance_md5), expr = {
-    write_tsv(results, out_file("results"))
-    write_tsv(branches, out_file("branches"))
-    write_tsv(sequences, out_file("sequences"))
+    out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
+    write_tsv <- function(x, path) utils::write.table(x, .out(path), sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
+    # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
+    # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
+    .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_run",
+                   inputs = c(species_tree = species_tree_file, foreground = if (is.null(foreground_file)) NA_character_ else foreground_file), settings = list(method = method, settings = settings, seed = seed, extra_seeds = extra_seeds, hyphy_cpu = hyphy_cpu, min_taxa = min_taxa, terminal_stops = terminal_stops), identities = list(hyphy = version, prepared_provenance_md5 = if (is.null(prepared)) NULL else prepared$provenance_md5), expr = {
+      write_tsv(results, out_file("results"))
+      write_tsv(branches, out_file("branches"))
+      write_tsv(sequences, out_file("sequences"))
 
-    label <- ifelse(results$status == "tested", "tested", paste0(results$status, ":", results$reason))
-    absent <- strsplit(ifelse(is.na(results$taxa_absent), "", results$taxa_absent), ",")
-    presence <- vapply(hyp$taxa, function(tx) sum(tested & !vapply(absent, function(a) tx %in% a, logical(1))), integer(1))
-    version_of <- function(pkg) if (requireNamespace(pkg, quietly = TRUE)) as.character(utils::packageVersion(pkg)) else NA_character_
-    prov <- list(
-      analysis = method, dndsR = version_of("dndsR"), r = paste(R.version$major, R.version$minor, sep = "."),
-      ape = version_of("ape"), hyphy_version = version, hyphy_validated_version = .hyphy_validated_version,
-      hyphy_path = bin, settings = settings, random_seed = seed, extra_seeds = extra_seeds, hyphy_cpu = hyphy_cpu,
-      reproducibility = paste("Results are reproducible for the same HyPhy build, settings, random_seed, and hyphy_cpu.",
-                              "threads only sets how many orthogroups run at once. p_value and p_adj always come",
-                              "from random_seed; with extra seeds, p_best_fits and p_best_fits_adj combine every start."),
-      min_taxa = min_taxa, terminal_stops = terminal_stops,
-      gene_tree_mode = if (is.null(gene_tree_dir)) NA_character_ else gene_tree_mode,
-      species_tree = list(path = species_tree_file, md5 = unname(tools::md5sum(species_tree_file))),
-      foreground = if (is.null(foreground_file)) list(all_branches = TRUE) else
-        list(path = foreground_file, md5 = unname(tools::md5sum(foreground_file)), hypothesis = hyp$spec,
-             foreground_taxa = hyp$foreground_taxa, reference = if (is.null(hyp_ref)) NULL else hyp_ref$spec),
-      gene_tree_dir = gene_tree_dir, alignment_dir = alignment_dir, prepared_dir = prepared_dir,
-      prepared_provenance_md5 = if (is.null(prepared)) NULL else prepared$provenance_md5,
-      multiple_testing = c(list(method = "BH", family = "orthogroups with status 'tested' in this run, under one foreground hypothesis and one set of settings",
-                                family_size = sum(tested)), m$testing),
-      counts = as.list(table(label)), exclusions_by_basis = as.list(table(results$exclusion_basis[!tested])),
-      tested_orthogroups_per_taxon = as.list(presence),
-      calibration = .calibration_notes(method, results),
-      alignment_check = .alignment_check(results),
-      ascertainment = "Only single-copy orthogroups that pass QC and keep the foreground identifiable are tested. Excluded and failed orthogroups are listed with reasons; conclusions apply to the tested set only."
-    )
-    writeLines(jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null"), .out(out_file("provenance", "json")))
+      label <- ifelse(results$status == "tested", "tested", paste0(results$status, ":", results$reason))
+      absent <- strsplit(ifelse(is.na(results$taxa_absent), "", results$taxa_absent), ",")
+      presence <- vapply(hyp$taxa, function(tx) sum(tested & !vapply(absent, function(a) tx %in% a, logical(1))), integer(1))
+      version_of <- function(pkg) if (requireNamespace(pkg, quietly = TRUE)) as.character(utils::packageVersion(pkg)) else NA_character_
+      prov <- list(
+        analysis = method, dndsR = version_of("dndsR"), r = paste(R.version$major, R.version$minor, sep = "."),
+        ape = version_of("ape"), hyphy_version = version, hyphy_validated_version = .hyphy_validated_version,
+        hyphy_path = bin, settings = settings, random_seed = seed, extra_seeds = extra_seeds, hyphy_cpu = hyphy_cpu,
+        reproducibility = paste("Results are reproducible for the same HyPhy build, settings, random_seed, and hyphy_cpu.",
+                                "threads only sets how many orthogroups run at once. p_value and p_adj always come",
+                                "from random_seed; with extra seeds, p_best_fits and p_best_fits_adj combine every start."),
+        min_taxa = min_taxa, terminal_stops = terminal_stops,
+        gene_tree_mode = if (is.null(gene_tree_dir)) NA_character_ else gene_tree_mode,
+        species_tree = list(path = species_tree_file, md5 = unname(tools::md5sum(species_tree_file))),
+        foreground = if (is.null(foreground_file)) list(all_branches = TRUE) else
+          list(path = foreground_file, md5 = unname(tools::md5sum(foreground_file)), hypothesis = hyp$spec,
+               foreground_taxa = hyp$foreground_taxa, reference = if (is.null(hyp_ref)) NULL else hyp_ref$spec),
+        gene_tree_dir = gene_tree_dir, alignment_dir = alignment_dir, prepared_dir = prepared_dir,
+        prepared_provenance_md5 = if (is.null(prepared)) NULL else prepared$provenance_md5,
+        multiple_testing = c(list(method = "BH", family = "orthogroups with status 'tested' in this run, under one foreground hypothesis and one set of settings",
+                                  family_size = sum(tested)), m$testing),
+        counts = as.list(table(label)), exclusions_by_basis = as.list(table(results$exclusion_basis[!tested])),
+        tested_orthogroups_per_taxon = as.list(presence),
+        calibration = .calibration_notes(method, results),
+        alignment_check = .alignment_check(results),
+        ascertainment = "Only single-copy orthogroups that pass QC and keep the foreground identifiable are tested. Excluded and failed orthogroups are listed with reasons; conclusions apply to the tested set only."
+      )
+      writeLines(jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null"), .out(out_file("provenance", "json")))
+    })
   })
 
   message(sprintf("[%s] tested %d, excluded %d, failed %d. Results: %s", method, sum(tested),

@@ -138,6 +138,7 @@ go_enrichment <- function(
   if (is.na(threads) || threads < 1L) threads <- 1L
   message(sprintf("[go_enrichment] threads=%d (pid=%d)", threads, Sys.getpid()))
   warning(.enrichment_notice("go_enrichment"), call. = FALSE)
+  record_settings <- .settings_from_formals(go_enrichment, environment())
   notice_settings <- list(algorithm = algorithm, statistic = statistic, pos_threshold = pos_threshold, max_dnds = max_dnds,
                           filter_expr = filter_expr, node_min = node_min, p_adjust = p_adjust, adjust_scope = adjust_scope,
                           ontologies = ontologies, sides = sides)
@@ -862,9 +863,9 @@ go_enrichment <- function(
         expr = {
           in_file <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
           .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "append_annotations with this comparison file",
-                        expect = c(query_gff = .md5(df$query_gff[i]), subject_gff = .md5(df$subject_gff[i])))
+                        expect = .genome_expect(df, i), step = "append_annotations")
           .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_go_enrichment_record.json", comp, side)),
-                         step = "go_enrichment", inputs = c(table = in_file), settings = notice_settings,
+                         step = "go_enrichment", inputs = c(table = in_file), settings = record_settings,
                          identities = .go_identity(), expr = .run_comp_side(comp, comp_dir, side))
         }
       )
@@ -913,7 +914,7 @@ go_enrichment <- function(
         sprintf("[go_enrichment] comp=%s side=%s", comp_name, sd)
       ),
       expr = .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_go_enrichment_record.json", comp_name, sd)),
-                            step = "go_enrichment", inputs = c(table = dnds_annot_file), settings = notice_settings,
+                            step = "go_enrichment", inputs = c(table = dnds_annot_file), settings = record_settings,
                             identities = .go_identity(), expr = .run_side(d, sd, comp_name, comp_dir))
     )
 

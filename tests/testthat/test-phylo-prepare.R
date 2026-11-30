@@ -208,5 +208,5 @@ test_that("F03: an edited preparation summary is refused", {
   p <- file.path(copy, "prepared")
   s <- readLines(file.path(p, "prepared_summary.tsv"))
   writeLines(sub("\texcluded\t", "\tprepared\t", s), file.path(p, "prepared_summary.tsv"))
-  expect_error(.phylo_read_manifest(p), "differs from the one phylo_prepare wrote")
+  expect_error(.phylo_read_manifest(p), "changed since")
 })

@@ -485,8 +485,16 @@ phylo_prepare <- function(orthogroup_file,
   m <- jsonlite::read_json(path, simplifyVector = TRUE)
   at <- function(x) if (is.null(x)) NULL else file.path(prepared_dir, x)
   # The folder must be a complete preparation: its record is written last, after every file.
-  .check_record(path, file.path(prepared_dir, "phylo_prepare_record.json"), rerun = "phylo_prepare (the preparation is incomplete or was made by an older dndsR)")
+  record <- file.path(prepared_dir, "phylo_prepare_record.json")
+  rerun <- "phylo_prepare (the preparation is incomplete, was changed, or was made by an older dndsR)"
+  .check_record(path, record, rerun = rerun, step = "phylo_prepare")
   summary_path <- file.path(prepared_dir, m$summary)
+  # Every file the analyses take from the manifest must be the one phylo_prepare wrote. (Alignments
+  # and gene trees are checked one by one: a changed one is a failed orthogroup, see
+  # .phylo_prepared_files().)
+  for (f in c(m$summary, m$provenance, m$species_tree_file, m$foreground_file)) {
+    if (!is.null(f)) .check_record(file.path(prepared_dir, f), record, rerun = rerun, step = "phylo_prepare")
+  }
   # Preparations made before dndsR recorded it have no summary MD5; they are checked from the summary alone.
   if (!is.null(m$summary_md5) && !identical(unname(tools::md5sum(summary_path)), m$summary_md5)) {
     stop("The summary in ", prepared_dir, " differs from the one phylo_prepare wrote. Rerun phylo_prepare.", call. = FALSE)

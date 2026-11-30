@@ -18,7 +18,16 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `main` | `957cfe1` | `v0.4.0` |
 | `dev` | See `git log` | `main` was merged into it at `3f86d42`, by the maintainer. **The one development branch** since the merge of `feat/lineage-selection` at `1a82531` ([BRANCHES.md](BRANCHES.md)) |
 | `feat/lineage-selection` | `0a26408` (= `origin`) | Temporary, fully merged into `dev` at `1a82531`. Retire (maintainer deletes it) once consolidated `dev` passes GitHub CI and the integration is verified |
-| `release/v0.4.1` | `02866c3` (local only) | Temporary: an independent patch release from `v0.4.0`, not published, not decided. Never merges `dev`. Retire after release and the merge of `main` into `dev` |
+| `release/v0.4.1` | `0fb6bbb` (local only) | Temporary: an independent patch release from `v0.4.0`, not published, not decided. Never merges `dev`. Retire after release and the merge of `main` into `dev`. `0fb6bbb` carries the output-integrity corrections (D1-D7 as they apply to released functions, and the second-review corrections) |
+
+## Resume here: output integrity, second round (2026-11-30, later)
+
+- **Decisions D1-D7** (maintainer, `DECISIONS.md`) implemented on `dev` at `8567a8c`/`480ce6c`. A second independent review of that implementation (`dndsr-runtime/codex_fix050b/review.md`) confirmed the original cases fixed and found the guarantee incomplete (13 points). All are corrected within the same mechanism (this commit; table in [output-integrity-design.md](output-integrity-design.md) section 8): transitive record checks back to the genomes, inputs hashed before use and before publication, no writes or removals through symbolic links, first-run replacement only of positively identified outputs, engine work inside staging and under the lock, codeml markers bound to their output, partial start failures reported, full empty schemas, canonical dN/dS identity.
+- **Tests:** `tests/testthat/test-output-guarantees.R` (22 cases); 20 fail on `480ce6c` (`dndsr-runtime/fix050/og-before.log`); the two that pass there check the fit-level record of a failed start (present before) and are kept with the orthogroup-level test that fails before.
+- **Found while testing:** codeml randomizes initial branch lengths from the clock, so whether a start reaches its iteration limit varies between runs (six runs of one control file: same lnL, 2,079-2,220 evaluations). Provenance said codeml was deterministic; corrected, documented in `docs/phylo-methods.md`. D6 handles such starts as intended.
+- **`release/v0.4.1` at `0fb6bbb`** (local): the corrections that apply to released functions; 148 tests, 0 failed; R CMD check 1 NOTE (`.git`, built in a worktree); fixture: dN, dS, dN/dS identical for 508 pairs.
+- **Next:** independent review of both (`dndsr-runtime/codex_fix050c`); definitive Chenopodium reproduction with `0fb6bbb` (private, running).
+- **MK:** unchanged (owner's area; channel messages 18-19).
 
 ## Resume here: silent-failure audit, corrective work (2026-11-30)
 

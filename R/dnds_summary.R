@@ -524,7 +524,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
   }
 
   summary_settings <- list(max_dnds = max_dnds, filter_expr = if (is.null(filter_expr)) NULL else paste(deparse(filter_expr), collapse = " "),
-                           regions_bed = if (is.character(regions_bed)) regions_bed else if (is.null(regions_bed)) NULL else "data frame",
+                           regions_bed = if (is.character(regions_bed)) regions_bed else if (is.null(regions_bed)) NULL else .data_identity(regions_bed),
                            region_seq_col = region_seq_col, region_start_col = region_start_col, region_end_col = region_end_col,
                            region_name_col = region_name_col, sides = sides, ci_method = ci_method, n_boot = n_boot,
                            make_plots = isTRUE(make_plots))
@@ -548,7 +548,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
       one <- tryCatch({
         in_file <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
         .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "append_annotations with this comparison file",
-                      expect = c(query_gff = .md5(df$query_gff[i]), subject_gff = .md5(df$subject_gff[i])))
+                      expect = .genome_expect(df, i), step = "append_annotations")
         .summary_unit(comp, comp_dir, in_file)
       },
         error = function(e) {

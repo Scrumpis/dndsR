@@ -217,7 +217,7 @@ test_that("F09: ideogram coordinates follow a changed GFF", {
   wtab(data.frame(query_id = "g1", subject_id = "g1", dNdS = 0.2), raw)
   comp <- data.frame(comparison_name = "C", query_fasta = fa, query_gff = gff, subject_fasta = fa, subject_gff = gff)
   run <- function() {
-    as_dndsr_table(raw, gff, gff)
+    as_dndsr_table(raw, gff, gff, fa, fa)
     withr::with_dir(d, suppressMessages(suppressWarnings(dnds_ideogram(comparison_file = comp, output_dir = file.path(d, "o"),
                     sides = "query", window_size = 30, make_png = FALSE, keep_intermediate = TRUE))))
   }
@@ -349,7 +349,7 @@ test_that("publication: files dndsR did not write are never replaced or removed"
   publish_test_unit(d, "first")
   writeLines("user's", file.path(d, "extra.tsv"))
   expect_error(.publish_scope(dir = d, record_file = file.path(d, "unit_record.json"), step = "dnds_summary",
-                              expr = writeLines("x", .out(file.path(d, "extra.tsv")))), "did not write")
+                              expr = writeLines("x", .out(file.path(d, "extra.tsv")))), "cannot identify")
   expect_identical(readLines(file.path(d, "extra.tsv")), "user's")
   expect_identical(readLines(file.path(d, "result.tsv")), "first")
   # A narrower rerun retires only the unit's own earlier outputs.

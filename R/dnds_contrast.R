@@ -663,17 +663,20 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     out_tsv
   }
 
-  contrast_settings <- list(regions_bed = if (is.character(regions_bed)) regions_bed else if (is.null(regions_bed)) NULL else "data frame",
+  contrast_settings <- list(regions_bed = if (is.character(regions_bed)) regions_bed else if (is.null(regions_bed)) NULL else .data_identity(regions_bed),
                             regions_coord = regions_coord, max_dnds = max_dnds, ci_method = ci_method, n_boot = n_boot,
                             ci_seed = ci_seed, make_plots = isTRUE(make_plots), pos_threshold = pos_threshold,
                             drop_zero_deltas = drop_zero_deltas, dedup_keys = dedup_keys)
 
   # One contrast, published as a unit with a record. `shared` says how the two tables' gene IDs
   # are known to refer to the same genes (see .contrast_ids_compatible()).
-  .run_one_contrast <- function(contrast_name, compA_name, compB_name, sideA, sideB, fileA, fileB, out_dir, shared = "verified") {
+  .contrast_record <- function(contrast_name, sideA, sideB, out_dir) {
     side_tag <- paste0(if (do_regions) "regional_" else "global_", .side_abbrev(sideA), "_vs_", .side_abbrev(sideB))
+    file.path(out_dir, paste0(contrast_name, "_", side_tag, "_dnds_contrast_record.json"))
+  }
+  .run_one_contrast <- function(contrast_name, compA_name, compB_name, sideA, sideB, fileA, fileB, out_dir, shared = "verified") {
     .publish_scope(
-      dir = out_dir, record_file = file.path(out_dir, paste0(contrast_name, "_", side_tag, "_dnds_contrast_record.json")),
+      dir = out_dir, record_file = .contrast_record(contrast_name, sideA, sideB, out_dir),
       step = "dnds_contrast", inputs = c(table_A = fileA, table_B = fileB,
                                          regions = if (is.character(regions_bed)) regions_bed else NA_character_),
       settings = c(contrast_settings, list(sideA = sideA, sideB = sideB)), identities = list(gene_id_correspondence = shared),
@@ -684,7 +687,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
   # Batch mode joins two comparisons' tables by the focal gene ID. That is meaningful only when
   # both focal sides are the same genome and annotation, as recorded when each table was made.
   .focal_identity <- function(file, side) {
-    rec_file <- sub("\\.(tsv|txt)$", "_record.json", file)
+    rec_file <- .record_path_for(file)
     r <- tryCatch(.read_record(rec_file), error = function(e) NULL)
     if (is.null(r)) return(NULL)
     ids <- c(unlist(r$identities), unlist(r$inputs))
@@ -715,7 +718,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     .check_contrast_inputs <- function(comp, file) {
       k <- match(comp, comps$comparison_name)
       .check_record(file, .record_of_table(file, dirname(file), comp), rerun = "append_annotations with this comparison file",
-                    expect = c(query_gff = .md5(comps$query_gff[k]), subject_gff = .md5(comps$subject_gff[k])))
+                    expect = .genome_expect(comps, k), step = "append_annotations")
     }
 
     if (!is.null(contrast_file)) {
@@ -777,6 +780,9 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       same <- .contrast_ids_compatible(fileA, "query", fileB, "query")
       if (!identical(same, "same") && !isTRUE(assume_shared_ids)) {
         skipped <- c(skipped, cn)
+        # An earlier result for this pair is retired: this invocation does not support it.
+        .retire_unit(contrast_dir, .contrast_record(cn, "query", "query", contrast_dir), "dnds_contrast",
+                     "skipped: the two query sides are different genomes or annotations")
         next
       }
       out_paths <- c(out_paths,

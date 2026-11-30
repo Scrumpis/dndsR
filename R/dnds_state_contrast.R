@@ -851,7 +851,8 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
     prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
     out_tsv <- file.path(out_dir, sprintf("%s_dnds_state_contrasts.tsv", prefix))
     cols <- c("label", "level", "scope", "side", "state", "groupA", "groupB", "contrast", "contrast_label", "model", "log_or", "se",
-              "log_or_ci_lower", "log_or_ci_upper", "p_value", "p_adj", "odds_ratio", "or_ci_lower", "or_ci_upper")
+              "log_or_ci_lower", "log_or_ci_upper", "p_value", "p_adj", "odds_ratio", "or_ci_lower", "or_ci_upper",
+              "pos_threshold", "neutral_lower", "neutral_upper", "max_dnds", "min_n_per_group", "fdr_method")
     utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), .out(out_tsv),
                        sep = "\t", quote = FALSE, row.names = FALSE)
     .record_counts(status = reason, contrasts = 0L)
@@ -1193,7 +1194,7 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
 
       if (level == "pairwise") {
         .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "the earlier steps with this comparison file",
-                      expect = c(query_gff = .md5(cf$query_gff[i]), subject_gff = .md5(cf$subject_gff[i])))
+                      expect = .genome_expect(cf, i), step = "append_annotations")
         d <- .read_tsv(in_file)
         run <- .run_one_pairwise_table(d, label = comp, out_dir = comp_dir, in_file = in_file)
         outs_all[[comp]] <- run$results

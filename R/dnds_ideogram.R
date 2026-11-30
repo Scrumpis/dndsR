@@ -647,14 +647,14 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
       inter_path <- file.path(comp_dir, paste0(comp, if (isTRUE(dS_dN)) "_ideogram_dS_dN_input.tsv" else "_ideogram_input.tsv"))
       # The table must be the one dndsR wrote for this comparison's genomes and annotations.
       .check_record(dnds_path, .record_of_table(dnds_path, comp_dir, comp), rerun = "the earlier steps with this comparison file",
-                    expect = c(query_gff = .md5(df$query_gff[i]), subject_gff = .md5(df$subject_gff[i])))
+                    expect = .genome_expect(df, i))
       comp_base <- sub("\\.(tsv|txt)$", "", basename(inter_path))
       legacy <- c(basename(inter_path), sprintf("%s_%s_%s.%s", comp_base, rep(c("query", "subject"), each = 2), mode_name, c("svg", "png")))
       outs <- c(outs, .publish_scope(
         dir = comp_dir, record_file = file.path(comp_dir, paste0(comp, "_", mode_name, "_record.json")), step = "dnds_ideogram",
-        inputs = c(table = dnds_path, query_gff = df$query_gff[i], subject_gff = df$subject_gff[i],
-                   query_fasta = df$query_fasta[i], subject_fasta = df$subject_fasta[i]),
-        settings = ideogram_settings, legacy = legacy,
+        inputs = .existing(c(table = dnds_path, query_gff = df$query_gff[i], subject_gff = df$subject_gff[i],
+                             query_fasta = df$query_fasta[i], subject_fasta = df$subject_fasta[i])),
+        settings = ideogram_settings, legacy = legacy, identify = .is_dndsr_ideogram_svg,
         expr = {
           req_cli("Indexing GFFs for %s", comp)
           q_map <- .gff_index(df$query_gff[i], restrict_gene = restrict_gff_to_gene)
@@ -716,9 +716,9 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
   mode_name <- if (isTRUE(dS_dN)) "ideogram_dS_dN" else "ideogram"
   outs <- .publish_scope(
     dir = single_dir, record_file = file.path(single_dir, paste0(single_base, "_", mode_name, "_record.json")), step = "dnds_ideogram",
-    inputs = c(table = dnds_annot_file, query_fasta = if (is.null(query_fasta)) NA_character_ else query_fasta,
-               subject_fasta = if (is.null(subject_fasta)) NA_character_ else subject_fasta),
-    settings = ideogram_settings,
+    inputs = .existing(c(table = dnds_annot_file, query_fasta = if (is.null(query_fasta)) NA_character_ else query_fasta,
+                         subject_fasta = if (is.null(subject_fasta)) NA_character_ else subject_fasta)),
+    settings = ideogram_settings, identify = .is_dndsr_ideogram_svg,
     legacy = sprintf("%s_%s_%s.%s", single_base, rep(c("query", "subject"), each = 2), mode_name, c("svg", "png")),
     expr = {
       made <- character(0)
@@ -807,4 +807,12 @@ dnds_ideogram <- function(dnds_annot_file = NULL,
   win$avg_ln_neg_dNdS <- ifelse(win$neg_genes == 0, NA_real_, win$total_ln_neg_dNdS / pmax(win$neg_genes, 1))
   win$avg_ln_pos_dNdS <- ifelse(win$pos_genes == 0, NA_real_, win$total_ln_pos_dNdS / pmax(win$pos_genes, 1))
   win
+}
+
+#' Whether a file is an ideogram SVG made by dndsR (positive identification of an output made
+#' before records existed: dndsR adds a background rectangle with this id)
+#' @keywords internal
+.is_dndsr_ideogram_svg <- function(path) {
+  grepl("\\.svg$", path) && file.exists(path) &&
+    any(grepl("id=[\"']svg-bg-rect[\"']", readLines(path, warn = FALSE)))
 }

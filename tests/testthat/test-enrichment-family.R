@@ -123,8 +123,10 @@ test_that("global correction spans InterPro types, before any reporting filter",
   file <- write_table(file.path(withr::local_tempdir(), "t_dnds_annot.tsv"), c(d$dnds, rep(0.1, 20)), c(d$term, extra))
   got <- ipr(file, tree_source = "none", fdr_method = "BH", adjust_scope = "global", min_total = 2, min_pos = 2)
   # Domain universe unchanged by the Family genes, which carry no Domain term. Family has no positives,
-  # so it has no rows to report, but its five tests still count.
-  expect_false(file.exists(file.path(dirname(file), "t_q_IPR_Family_enrichment.tsv")))
+  # so it has no rows to report (a header-only table), but its five tests still count.
+  fam_tab <- utils::read.delim(file.path(dirname(file), "t_q_IPR_Family_enrichment.tsv"))
+  expect_identical(nrow(fam_tab), 0L)
+  expect_true(all(c("ENTRY_TYPE", "label", "n_tested", "p_adj") %in% names(fam_tab)))
   expect_equal(unique(got$n_tested), 38L)
   expected <- bh_by_hand(c(d$p, rep(1, 5)))
   expect_equal(got$p_adj, expected[match(got$IPR, d$ids)], tolerance = 1e-10)

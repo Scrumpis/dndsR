@@ -266,3 +266,10 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 - Also verified: `check.sh --rcmd-check` at `f6f8d99`, every check passes; public-genome tutorial at `1c8db66`; development image rebuilt from `1c8db66` (SHA-256 `acd4f1c9...`): container checks, 268 tests with 0 skipped, fixture regression byte-identical; its Bioconductor is 3.24, the previous image's 3.23 (unpinned in the Dockerfile).
 - **Not verified here:** GitHub CI on consolidated `dev` (runs after the maintainer pushes).
 - **Open:** GFF ambiguity warns rather than stops (maintainer's reading needed); reference-class finalizer errors beside a database-disconnection warning, object and cause untraced (a TxDb connection is a hypothesis); old local clone commit `c3fba89`. Nothing pushed, tagged, published, or deleted.
+
+## 2026-11-30: output integrity, second round
+
+- **Done:** answered the second independent review of the D1-D7 implementation (13 points) on `dev`; backported the corrections that apply to released functions to `release/v0.4.1` (`0fb6bbb`, local).
+- **Verified:** `dev`: full test suite in the v0.4.0 image, 0 failed; new tests fail on `480ce6c` (20 of 22); fixture regression byte-identical; R CMD check reran after the two test corrections below. Release: 148 tests, 0 failed; R CMD check 1 NOTE; regression dN/dS identical.
+- **Found:** codeml is not deterministic between runs (clock-seeded initial branch lengths); the engine test assumed every start converges, and a BUSTED test expected the old message for an edited prepared foreground. Both tests corrected; provenance text corrected.
+- **Not done here:** Codex review of this round and the definitive Chenopodium reproduction were started, not finished, at the time of this entry. Nothing pushed, tagged, merged or published.
