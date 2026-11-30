@@ -2,7 +2,7 @@
 
 Draft until approved and tagged. Fill in the image digest once the publish workflow has run.
 
-**A bug-fix release for four silent data-integrity defects in v0.2.0 to v0.4.0. Please check earlier results.** Advisory, with checks you can run: [gene-id-integrity](../advisories/gene-id-integrity.md).
+**A bug-fix release for silent data-integrity defects in v0.2.0 to v0.4.0. Please check earlier results.** In progress: the 2026-11-30 independent audit's findings are being added (items 5-6 so far). Advisory, with checks you can run: [gene-id-integrity](../advisories/gene-id-integrity.md).
 
 ## Fixed
 
@@ -10,6 +10,8 @@ Draft until approved and tagged. Fill in the image digest once the publish workf
 2. Query and subject genomes with the same file name: one genome was silently used for both. Now an error.
 3. Contig, comparison, and contrast names such as `001` were rewritten when read, so regions could match nothing.
 4. Unrelated GFF features with IDs like `gene-A` and `A` were merged in annotation, as happens for a few duplicated genes in public potato RefSeq. Each such gene now gets its own coordinates and terms; a name that fits two different features is left empty, with a warning naming it.
+5. A stale `.fai` index beside a genome made `extract_cds` extract the wrong bases, even with `overwrite = TRUE` (v0.3.0 to v0.4.0, tested directly).
+6. Terms on GFF3 features without an `ID` (often CDS or exon lines) were dropped from annotation (v0.3.0 to v0.4.0).
 
 ## What changes for you
 
@@ -21,7 +23,8 @@ Draft until approved and tagged. Fill in the image digest once the publish workf
 - Upgrading does not repair files already written. Rerun from `extract_cds`, into a new folder.
 - `NA` written as a contig or comparison name still means missing.
 - If every gene of a table has an ambiguous name, `append_annotations` stops (it reports none found) instead of writing an empty table.
-- Not changed: functional terms on CDS or exon lines that have no `ID` of their own are ignored, as before.
+- Changed (corrected): functional terms on CDS or exon lines that have no `ID` of their own now reach their gene; before, they were ignored. Annotated tables change only for such GFFs.
+- A `.fai` index beside a genome is no longer used or written; dndsR indexes each genome afresh in a temporary folder. A stale index gave wrong CDS before.
 - Regenerate annotated tables and ideograms from v0.4.0 runs whatever the checks say: collisions are now resolved without a warning.
 - Not fixed: percent-encoded GFF IDs are not matched by annotation (the run reports the genes not found); a v0.4.0 table whose wrong ID happens to be another real gene name cannot be detected.
 

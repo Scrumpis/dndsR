@@ -317,3 +317,34 @@
   }
   invisible(counts)
 }
+
+#' Index a FASTA afresh, privately
+#'
+#' A `.fai` beside a genome may describe an earlier version of the file (a contig edited,
+#' added or reordered since), and extracting with it silently returns the wrong bases. So
+#' the index is never trusted: the FASTA is linked into a new temporary folder and indexed
+#' there, every time. The genome's own folder is not written to, so it may be read-only.
+#' Where links cannot be made, the FASTA is copied instead.
+#'
+#' @param fasta Path to an uncompressed FASTA.
+#' @return A list: `fasta` (the linked path to read through), `fai` (its index), and `dir`
+#'   (the temporary folder, for the caller to remove with `unlink(dir, recursive = TRUE)`).
+#' @keywords internal
+.fresh_fasta_index <- function(fasta) {
+  if (!file.exists(fasta)) stop("FASTA not found: ", fasta, call. = FALSE)
+  dir <- tempfile("dndsr_fai_")
+  dir.create(dir)
+  link <- file.path(dir, basename(fasta))
+  made <- suppressWarnings(file.symlink(normalizePath(fasta), link))
+  if (!isTRUE(made) && !isTRUE(file.copy(fasta, link))) {
+    unlink(dir, recursive = TRUE)
+    stop("Could not prepare ", fasta, " for indexing in ", dirname(dir), ".", call. = FALSE)
+  }
+  Rsamtools::indexFa(link)
+  fai <- paste0(link, ".fai")
+  if (!file.exists(fai)) {
+    unlink(dir, recursive = TRUE)
+    stop("Failed to index ", fasta, ".", call. = FALSE)
+  }
+  list(fasta = link, fai = fai, dir = dir)
+}

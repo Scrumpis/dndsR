@@ -1,11 +1,13 @@
 # dndsR 0.4.1
 
-Fixes four defects in which a run succeeded while genes, genomes, or names were mixed up (v0.2.0 to v0.4.0). Check earlier results: `docs/advisories/gene-id-integrity.md`. No method or default changes; on the real genomes compared with v0.4.0, result tables are byte-identical.
+Fixes defects in which a run succeeded while genes, genomes, sequences, names or annotations were wrong (v0.2.0 to v0.4.0). Check earlier results: `docs/advisories/gene-id-integrity.md`. No method or default changes; on the real genomes compared with v0.4.0, result tables are byte-identical. (In progress: further fixes from the 2026-11-30 audit are being added to this release.)
 
 - Fixed: sequence names that look like numbers or dates could turn `query_id` or `subject_id` values into `NA` or other values. `calculate_dnds` now uses temporary identifiers inside and restores your names, never writes a table with an ID that is not an input name, and warns about an existing damaged table.
 - Fixed: query and subject genome files with the same name were silently replaced by one genome. `extract_cds` and `calculate_dnds` now stop.
 - Fixed: contig, comparison, and contrast names such as `001` or `007` were rewritten when read. Names are converted only where nothing changes.
 - Fixed: annotation merged unrelated GFF features whose IDs differ only by a type prefix, giving genes each other's coordinates and terms (seen in public potato RefSeq). `append_annotations` and `dnds_ideogram` now keep such features apart, so each gene gets its own coordinates and terms; a name that fits two different features is left empty with a warning.
+- Fixed (found by an independent audit, 2026-11-30; v0.3.0 to v0.4.0 affected, by direct test): `extract_cds` read the genome through a `.fai` index beside the FASTA whenever one existed, so after a contig was edited, added or reordered it extracted the wrong bases, even with `overwrite = TRUE`; the CDS could still be in frame without stops, so the QC did not notice. dndsR now indexes the FASTA afresh in a private temporary folder on every run and never writes beside the genome, which may be read-only. `dnds_ideogram` reads chromosome lengths the same way. Results from genomes whose index was current are unchanged.
+- Fixed (same audit; v0.3.0 to v0.4.0): `append_annotations` ignored GO, InterPro and other terms on GFF3 features without an `ID` (allowed for CDS and exons), so their genes lost those terms and enrichment universes were wrong, with no warning. Such a feature's terms now go to each of its parents; coordinates still come from features with IDs. Annotated tables change only for GFFs with term-bearing features lacking IDs.
 - Fixed: repeated sequence names now give a clear error; `--out-prefix` and the chromosome-stripping patterns are kept as typed on the command line.
 
 # dndsR 0.4.0
