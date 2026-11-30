@@ -92,6 +92,11 @@ phylo_prepare <- function(orthogroup_file,
   mafft_bin <- .mafft_path(mafft)
   mafft_version <- .mafft_version(mafft_bin)
 
+  # Inputs are fingerprinted before they are read; the snapshot taken below, once the sources are
+  # known, must agree, and publication checks it all again (R/utils_records.R).
+  table_path <- if (is.null(genome_file)) cds_file else genome_file
+  early <- c(species_tree = species_tree_file, foreground = foreground_file, orthogroup_file = orthogroup_file, source_table = table_path)
+  first_seen <- stats::setNames(.md5(unname(early)), names(early))
   tree <- .phylo_read_species_tree(species_tree_file)
   hyp <- .phylo_read_foreground(foreground_file, tree, allow_reference = TRUE) # reference rows serve phylo_relax
   run_dir <- file.path(output_dir, run_name)
@@ -110,7 +115,6 @@ phylo_prepare <- function(orthogroup_file,
   }
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
 
-  table_path <- if (is.null(genome_file)) cds_file else genome_file
   sources <- .phylo_read_source_table(table_path, if (is.null(genome_file)) c("taxon", "cds") else c("taxon", "fasta", "gff"))
   unknown <- setdiff(sources$taxon, hyp$taxa)
   if (length(unknown)) stop("Taxa in ", table_path, " are not in the species tree: ", paste(unknown, collapse = ", "), call. = FALSE)
@@ -129,6 +133,20 @@ phylo_prepare <- function(orthogroup_file,
     sources$qc <- file.path(cds_dir, sources$taxon, paste0(stem, "_CDS_qc.tsv"))
   } else {
     sources$qc <- NA_character_
+  }
+  # Every source the preparation reads is an input: the CDS (and their QC tables), and with genomes
+  # the genome and GFF behind them (through extract_cds's records, checked back to them), and the
+  # gene trees.
+  gene_trees <- if (is.null(gene_tree_dir)) character(0) else list.files(gene_tree_dir, full.names = TRUE)
+  gene_trees <- gene_trees[!dir.exists(gene_trees)]
+  src <- c(orthogroup_file = orthogroup_file, species_tree = species_tree_file, foreground = foreground_file, source_table = table_path,
+           stats::setNames(sources$cds, paste0("cds_", sources$taxon)),
+           stats::setNames(sources$qc, paste0("cds_qc_", sources$taxon)),
+           if (!is.null(genome_file)) stats::setNames(c(sources$fasta, sources$gff), c(paste0("fasta_", sources$taxon), paste0("gff_", sources$taxon))),
+           if (length(gene_trees)) stats::setNames(gene_trees, paste0("gene_tree_", basename(gene_trees))))
+  snapshot <- .snapshot_inputs(src)
+  if (!identical(unname(snapshot$md5[names(first_seen)]), unname(first_seen))) {
+    stop("An input of phylo_prepare changed while it was running. Nothing was published.", call. = FALSE)
   }
   cds <- lapply(seq_len(nrow(sources)), function(i) .phylo_read_cds(sources$cds[i], sources$qc[i]))
   names(cds) <- sources$taxon
@@ -206,7 +224,7 @@ phylo_prepare <- function(orthogroup_file,
   }
   summary <- .publish_scope(
     dir = run_dir, record_file = file.path(run_dir, "phylo_prepare_record.json"), step = "phylo_prepare",
-    inputs = c(orthogroup_file = orthogroup_file, species_tree = species_tree_file, foreground = foreground_file, source_table = table_path),
+    snapshot = snapshot,
     settings = list(min_taxa = min_taxa, terminal_stops = terminal_stops, gene_tree_mode = gene_tree_mode, mafft_strategy = mafft_strategy,
                     gene_tree_dir = gene_tree_dir),
     identities = list(mafft = mafft_version, sources = .md5(c(sources$fasta, sources$gff, sources$cds))),

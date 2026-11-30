@@ -191,16 +191,17 @@ test_that("F08: annotation follows a changed dN/dS table; batch mode refuses tab
   expect_identical(utils::read.delim(file.path(d, "a.tsv"))$dNdS, 2L)
   # Batch: the dN/dS table must be one calculate_dnds wrote for these GFFs.
   dir.create(file.path(d, "o", "C"), recursive = TRUE)
-  comp <- data.frame(comparison_name = "C", query_fasta = "q.fa", query_gff = gff, subject_fasta = "s.fa", subject_gff = gff)
+  for (f in c("q.fa", "s.fa")) writeLines(c(">chr1", "ATGAAACCCGGGTAA"), file.path(d, f))
+  comp <- data.frame(comparison_name = "C", query_fasta = file.path(d, "q.fa"), query_gff = gff, subject_fasta = file.path(d, "s.fa"), subject_gff = gff)
   raw <- file.path(d, "o", "C", "C_dnds.tsv")
   wtab(data.frame(query_id = "g1", subject_id = "g1", dNdS = 0.2), raw)
   expect_error(append_annotations(comparison_file = comp, output_dir = file.path(d, "o")), "has no output record")
-  as_dndsr_table(raw, gff, gff)
+  as_dndsr_table(raw, gff, gff, comp$query_fasta, comp$subject_fasta)
   suppressMessages(append_annotations(comparison_file = comp, output_dir = file.path(d, "o")))
   wtab(data.frame(query_id = "g1", subject_id = "g1", dNdS = 9), raw)
   expect_error(append_annotations(comparison_file = comp, output_dir = file.path(d, "o")), "has changed since dndsR wrote it")
   other <- file.path(d, "other.gff"); writeLines(gff_one_gene("chr1", 1, 15), other)
-  as_dndsr_table(raw, gff, gff)
+  as_dndsr_table(raw, gff, gff, comp$query_fasta, comp$subject_fasta)
   comp$query_gff <- other
   expect_error(append_annotations(comparison_file = comp, output_dir = file.path(d, "o")), "different query gff")
 })
@@ -281,16 +282,17 @@ test_that("F12: batch contrasts join tables only when the focal genomes and anno
   for (n in c("A", "B", "C")) dir.create(file.path(d, n))
   g <- function(n) { p <- file.path(d, paste0(n, ".gff")); writeLines(gff_one_gene("chr1", 1, 15 + nchar(n)), p); p }
   fa <- function(n) { p <- file.path(d, paste0(n, ".fa")); writeLines(c(">chr1", strrep("A", 20 + nchar(n))), p); p }
+  sfa <- file.path(d, "x.fa"); writeLines(c(">chr1", "ACGT"), sfa)
   x <- data.frame(query_id = c("g1", "g2", "g3"), subject_id = c("s1", "s2", "s3"), dNdS = c(.2, .4, .6))
   tab <- function(n, qfa, qg, sg, shift) {
     p <- file.path(d, n, paste0(n, "_dnds_annot.tsv")); y <- x; y$dNdS <- y$dNdS + shift; wtab(y, p)
-    as_dndsr_table(p, qg, sg, query_fasta = qfa)
+    as_dndsr_table(p, qg, sg, query_fasta = qfa, subject_fasta = sfa)
   }
   tab("A", fa("sp1"), g("sp1"), g("sp2"), 0)
   tab("B", fa("sp333"), g("sp333"), g("sp4"), 1)
   tab("C", fa("sp1"), g("sp1"), g("sp55"), 2)
   comp <- data.frame(comparison_name = c("A", "B", "C"), query_fasta = c(fa("sp1"), fa("sp333"), fa("sp1")),
-                     query_gff = c(g("sp1"), g("sp333"), g("sp1")), subject_fasta = "x.fa", subject_gff = c(g("sp2"), g("sp4"), g("sp55")))
+                     query_gff = c(g("sp1"), g("sp333"), g("sp1")), subject_fasta = sfa, subject_gff = c(g("sp2"), g("sp4"), g("sp55")))
   expect_message(p <- suppressWarnings(dnds_contrast(comparison_file = comp, output_dir = d, make_plots = FALSE)), "Skipped 2 automatic")
   expect_identical(basename(p), "A_vs_C_global_q_vs_q_dnds_contrast.tsv")
   expect_equal(utils::read.delim(p)$mean_delta, -2, tolerance = 1e-12)

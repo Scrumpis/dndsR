@@ -356,6 +356,7 @@ test_that("an analysis refuses a preparation whose provenance or copied species 
   expect_silent(.phylo_read_manifest(prep))
   writeLines('{"inputs": {"species_tree": {"md5": "edited"}}}', file.path(prep, "p_provenance.json"))
   expect_error(.phylo_read_manifest(prep), "changed since")
+  unlink(file.path(prep, "p_provenance.json"))   # the edited file is the user's now: removed before preparing again
   write_prep()
   writeLines("((spA,spC),spB);", file.path(prep, "species_tree.nwk"))
   expect_error(.phylo_read_manifest(prep), "changed since")
@@ -382,4 +383,195 @@ test_that("an orthogroup whose fit lost a start to an error is flagged, and its 
   expect_match(og$qc_flags, "codeml_starts_failed:M0:1", fixed = TRUE)
   expect_match(og$start_failures_M0, "start 2: codeml exited with status 1")
   expect_true(file.exists(file.path(ex, "partial", "paml", "OG0001", "M0", "start2", "codeml.log")))
+})
+
+# ---- Third review (2026-11-30): every path written, every file replaced, every dependency read ----
+
+test_that("no record, log or notice is written through a symbolic link, and a user's folder named like staging is kept", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); other <- withr::local_tempdir()
+  victim <- file.path(other, "victim.txt"); writeLines("USER OUTSIDE", victim)
+  # The record itself
+  file.symlink(victim, file.path(d, "unit_record.json"))
+  expect_error(unit(d, list(result.tsv = "a\tb")), "symbolic link")
+  expect_identical(readLines(victim), "USER OUTSIDE")
+  unlink(file.path(d, "unit_record.json"))
+  # A log
+  file.symlink(victim, file.path(d, "x.log"))
+  expect_error(.dndsr_with_log(file.path(d, "x.log"), "t", expr = 1), "symbolic link")
+  expect_identical(readLines(victim), "USER OUTSIDE")
+  # A user's file with a log's name
+  writeLines("my notes", file.path(d, "y.log"))
+  expect_error(.dndsr_with_log(file.path(d, "y.log"), "t", expr = 1), "cannot identify")
+  expect_identical(readLines(file.path(d, "y.log")), "my notes")
+  # An enrichment notice
+  file.symlink(victim, file.path(d, "C_term_enrichment_notice.json"))
+  expect_error(.write_enrichment_notice(d, "C", "term_enrichment", list()), "symbolic link")
+  expect_identical(readLines(victim), "USER OUTSIDE")
+  # A user's folder whose name looks like a staging folder of this unit
+  e <- withr::local_tempdir()
+  mine <- file.path(e, paste0(".staging-unit_record.json-", Sys.getpid())); dir.create(mine)
+  writeLines("keep", file.path(mine, "data.txt"))
+  unit(e, list(result.tsv = "a\tb"))
+  expect_identical(readLines(file.path(mine, "data.txt")), "keep")
+})
+
+test_that("each file is identified on its own; changed or foreign files are never replaced or retired", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  # One table with the step's header does not make a user's other file the step's.
+  writeLines(c("a\tb", "9\t9"), file.path(d, "result.tsv"))
+  writeLines("my notes", file.path(d, "notes.txt"))
+  expect_error(unit(d, list(result.tsv = c("a\tb", "1\t2"), notes.txt = "dndsR notes")), "cannot identify")
+  expect_identical(readLines(file.path(d, "notes.txt")), "my notes")
+  # A dangling link in the way is not overwritten.
+  e <- withr::local_tempdir()
+  file.symlink(file.path(e, "nowhere"), file.path(e, "result.tsv"))
+  expect_error(unit(e, list(result.tsv = "a\tb")), "cannot identify|symbolic link")
+  expect_true(nzchar(Sys.readlink(file.path(e, "result.tsv"))))
+  # A recorded output that the user replaced is left in place when the unit no longer writes it.
+  f <- withr::local_tempdir()
+  unit(f, list(result.tsv = "a\tb", extra.tsv = "c\td"))
+  writeLines("the user's replacement", file.path(f, "extra.tsv"))
+  expect_warning(unit(f, list(result.tsv = "a\tb")), "changed or replaced since")
+  expect_identical(readLines(file.path(f, "extra.tsv")), "the user's replacement")
+  # ... and is not overwritten when the unit writes it again.
+  expect_error(unit(f, list(result.tsv = "a\tb", extra.tsv = "c\td")), "cannot identify")
+  # A record of another step does not let this step retire its files.
+  g <- withr::local_tempdir()
+  unit(g, list(result.tsv = "a\tb"), step = "dnds_summary")
+  expect_error(unit(g, list(), step = "term_enrichment"), "belongs to dnds_summary")
+  expect_true(file.exists(file.path(g, "result.tsv")))
+})
+
+test_that("an upstream file that changes while a step runs stops publication", {
+  d <- withr::local_tempdir()
+  src <- file.path(d, "genome.fa"); writeLines(">c1\nACGT", src)
+  dir.create(file.path(d, "up")); dir.create(file.path(d, "down"))
+  unit(file.path(d, "up"), list(table.tsv = "a\tb"), inputs = c(genome = src), step = "extract_cds")
+  tab <- file.path(d, "up", "table.tsv")
+  expect_identical(unit(file.path(d, "down"), list(result.tsv = "x\ty"), inputs = c(table = tab)), "done")
+  expect_error(unit(file.path(d, "down"), list(result.tsv = "x\tz"), inputs = c(table = tab),
+                    during = function() writeLines(">c1\nACGA", src)), "changed while")
+  expect_identical(readLines(file.path(d, "down", "result.tsv")), "x\ty")
+})
+
+test_that("a state contrast publishes nothing if its table changes after it was read", {
+  d <- withr::local_tempdir()
+  p <- file.path(d, "t.tsv")
+  writeLines(c("query_id\tsubject_id\tdNdS\tgroup", paste0("g", 1:40, "\ts", 1:40, "\t", rep(c(0.2, 2), 20), "\t", rep(c("A", "B"), each = 20))), p)
+  # The table is changed just after the command has read it.
+  real <- .read_id_table
+  testthat::local_mocked_bindings(.read_id_table = function(file, ...) {
+    x <- real(file, ...)
+    if (identical(normalizePath(file), normalizePath(p))) {
+      writeLines(c("query_id\tsubject_id\tdNdS\tgroup", paste0("g", 1:40, "\ts", 1:40, "\t0.2\t", rep(c("A", "B"), each = 20))), p)
+    }
+    x
+  })
+  expect_error(suppressWarnings(suppressMessages(dnds_state_contrast(dnds_table_file = p, group_col = "group", make_plots = FALSE))),
+               "changed while")
+  expect_false(file.exists(file.path(d, "t_dnds_state_contrasts.tsv")))
+})
+
+test_that("a comparison naming a genome that does not exist, or an incomplete record beside an input, stops the run", {
+  d <- withr::local_tempdir()
+  df <- data.frame(comparison_name = "C", query_fasta = file.path(d, "absent.fasta"), query_gff = file.path(d, "q.gff"))
+  writeLines("##gff-version 3", file.path(d, "q.gff"))
+  expect_error(.genome_expect(df, 1), "does not exist")
+  unit(d, list(result.tsv = "a\tb"))
+  r <- jsonlite::read_json(file.path(d, "unit_record.json")); r$status <- "running"
+  writeLines(jsonlite::toJSON(r, auto_unbox = TRUE, null = "null"), file.path(d, "unit_record.json"))
+  e <- withr::local_tempdir()
+  expect_error(unit(e, list(out.tsv = "x\ty"), inputs = c(table = file.path(d, "result.tsv"))), "incomplete run")
+})
+
+test_that("upstream producers are checked, and the first random numbers of a session are recorded", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "up")); dir.create(file.path(d, "down"))
+  unit(file.path(d, "up"), list(table.tsv = "a\tb"), step = "extract_cds")
+  unit(file.path(d, "down"), list(result.tsv = "x\ty"), inputs = c(table = file.path(d, "up", "table.tsv")))
+  rf <- file.path(d, "up", "unit_record.json"); r <- jsonlite::read_json(rf); r$step <- "append_annotations"
+  writeLines(jsonlite::toJSON(r, auto_unbox = TRUE, null = "null", digits = NA), rf)
+  expect_error(.check_record(file.path(d, "down", "result.tsv"), file.path(d, "down", "unit_record.json"), rerun = "it"),
+               "made by extract_cds")
+  had <- exists(".Random.seed", envir = globalenv())
+  if (had) { keep <- get(".Random.seed", envir = globalenv()); withr::defer(assign(".Random.seed", keep, envir = globalenv())) }
+  rm(list = intersect(".Random.seed", ls(globalenv(), all.names = TRUE)), envir = globalenv())
+  e <- withr::local_tempdir()
+  unit(e, list(r.tsv = "x"))
+  expect_false(is.null(jsonlite::read_json(file.path(e, "unit_record.json"))$rng$state_md5))
+})
+
+test_that("a folder of configured executables is identified by its contents", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  writeLines(c("#!/bin/sh", "echo 1"), file.path(d, "tool")); Sys.chmod(file.path(d, "tool"), "0755")
+  a <- .dnds_tool_identity(list(aligner = "diamond", aa_aln_path = d))
+  writeLines(c("#!/bin/sh", "echo 2"), file.path(d, "tool"))
+  b <- .dnds_tool_identity(list(aligner = "diamond", aa_aln_path = d))
+  expect_false(identical(a$other_tools, b$other_tools))
+})
+
+test_that("a run killed while publishing is undone by the next run", {
+  skip_on_os("windows")
+  for (k in 2:5) {
+    d <- withr::local_tempdir()
+    unit(d, list(a.tsv = "old a", b.tsv = "old b"))
+    script <- file.path(d, "kill.R")
+    writeLines(c(sprintf("suppressMessages(library(dndsR, lib.loc = %s))", paste(deparse(.libPaths()), collapse = "")),
+                 "n <- 0L; real <- base::file.rename",
+                 sprintf("f <- function(from, to) { n <<- n + 1L; if (n == %d) tools::pskill(Sys.getpid(), tools::SIGKILL); real(from, to) }", k),
+                 "for (e in list(baseenv(), .BaseNamespaceEnv)) { unlockBinding('file.rename', e); assign('file.rename', f, envir = e) }",
+                 sprintf("dndsR:::.publish_scope(dir = %s, record_file = file.path(%s, 'unit_record.json'), step = 'dnds_summary',",
+                         deparse(d), deparse(d)),
+                 sprintf("  expr = { writeLines('new a', dndsR:::.out(file.path(%s, 'a.tsv'))); writeLines('new b', dndsR:::.out(file.path(%s, 'b.tsv'))) })",
+                         deparse(d), deparse(d))),
+               script)
+    system2(file.path(R.home("bin"), "Rscript"), script, stdout = FALSE, stderr = FALSE)
+    unlink(file.path(d, "unit_record.json.lock"), recursive = TRUE)   # as the documentation says
+    expect_message(unit(d, list(a.tsv = "third a")), "Recovered", label = paste("kill at rename", k))
+    expect_identical(readLines(file.path(d, "a.tsv")), "third a", label = paste("kill at rename", k))
+    expect_false(file.exists(file.path(d, "b.tsv")))   # the recovered generation's b.tsv is retired normally
+    expect_length(list.files(d, all.files = TRUE, pattern = "^\\.staging"), 0L)
+  }
+})
+
+test_that("engine folders are used only if dndsR made them, reached without links", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); other <- withr::local_tempdir()
+  run <- file.path(d, "run"); dir.create(file.path(run, "paml"), recursive = TRUE)
+  dir.create(file.path(run, "paml", "OG2"))
+  writeLines("user", file.path(run, "paml", "OG2", "alignment.phy"))
+  expect_error(.engine_dir(run, "paml", "OG2"), "not made by this dndsR")
+  file.symlink(other, file.path(run, "paml", "OG3"))
+  expect_error(.engine_dir(run, "paml", "OG3"), "symbolic link")
+  ok <- .engine_dir(run, "paml", "OG1")
+  expect_true(file.exists(file.path(ok, ".dndsr-engine")))
+  file.symlink(file.path(other, "x"), file.path(ok, "codeml.ctl"))
+  expect_error(.engine_dir(run, "paml", "OG1"), "contains a symbolic link")
+})
+
+test_that("an analysis refuses a preparation whose sources changed", {
+  d <- withr::local_tempdir()
+  src <- file.path(d, "source_cds.fasta"); writeLines(c(">g1", "ATG"), src)
+  prep <- file.path(d, "prep")
+  .publish_scope(dir = prep, record_file = file.path(prep, "phylo_prepare_record.json"), step = "phylo_prepare",
+                 inputs = c(cds_spA = src), last = "prepare_manifest.json", expr = {
+    writeLines("((spA,spB),spC);", .out(file.path(prep, "species_tree.nwk")))
+    writeLines("{}", .out(file.path(prep, "prepare_manifest.json")))
+  })
+  inp <- list(species_tree_file = file.path(prep, "species_tree.nwk"), prepared = list(tree_dir = NULL), gene_tree_dir = NULL)
+  expect_type(.phylo_snapshot(prep, inp, character(0)), "list")
+  writeLines(c(">g1", "ATGAAA"), src)
+  expect_error(.phylo_snapshot(prep, inp, character(0)), "changed since")
+})
+
+test_that("phylogenetic tables keep their columns when fits failed or nothing was analysed", {
+  b <- .phylo_with_columns(data.frame(orthogroup = "OG1", branch = "spA", stringsAsFactors = FALSE), c("orthogroup", "branch", "omega_m0", "flags"))
+  expect_identical(names(b), c("orthogroup", "branch", "omega_m0", "flags"))
+  expect_true(is.na(b$omega_m0))
+  s <- .phylo_with_columns(data.frame(), .phylo_sequence_columns)
+  expect_identical(names(s), .phylo_sequence_columns)
+  expect_identical(nrow(s), 0L)
 })

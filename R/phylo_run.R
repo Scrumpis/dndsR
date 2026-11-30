@@ -29,6 +29,23 @@
   stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols)
 }
 
+#' A table with at least the given columns (missing ones added as NA), whatever rows it has
+#'
+#' For tables whose rows come from orthogroups that failed at different stages: every table of a
+#' kind has the same columns, also when no orthogroup produced values, or none at all.
+#' @keywords internal
+.phylo_with_columns <- function(x, cols) {
+  if (!ncol(x)) x <- stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols)
+  # Missing columns are added at the end: the order of columns in tables with values is unchanged.
+  for (cl in setdiff(cols, names(x))) x[[cl]] <- rep(NA, nrow(x))
+  x
+}
+
+#' Columns of the per-sequence QC table of an analysis
+#' @keywords internal
+.phylo_sequence_columns <- c("orthogroup", "seq_name", "taxon", "gene_id", "gap_fraction", "ambiguous_codon_fraction",
+                             "mean_p_distance", "dissimilar_windows", "terminal_stop_masked")
+
 #' List orthogroup alignments in a folder
 #' @keywords internal
 .phylo_list_alignments <- function(alignment_dir) {
@@ -66,12 +83,66 @@
   files
 }
 
+#' Identify and check an analysis's inputs before any is read (R/utils_records.R)
+#'
+#' The hypothesis files, the preparation (manifest, through its record back to the sources), and
+#' every alignment and tree the analysis will read. Prepared alignments or trees that no longer
+#' match the preparation are left out: they become failed orthogroups (F03), not a refused run.
+#' @keywords internal
+.phylo_snapshot <- function(prepared_dir, inp, files) {
+  x <- c(species_tree = inp$species_tree_file, foreground = if (is.null(inp$foreground_file)) NA_character_ else inp$foreground_file)
+  use <- unname(unlist(files))
+  if (!is.null(inp$prepared)) {
+    x <- c(x, manifest = file.path(prepared_dir, "prepare_manifest.json"))
+    rec <- .read_record(file.path(prepared_dir, "phylo_prepare_record.json"))
+    in_rec <- function(p) rec$files$md5[match(.rel_in(p, prepared_dir), rec$files$path)]
+    more <- unlist(lapply(c(inp$prepared$tree_dir, inp$gene_tree_dir), function(d) if (!is.null(d) && dir.exists(d)) list.files(d, full.names = TRUE)))
+    cand <- c(use, more)
+    cand <- cand[file.exists(cand) & !dir.exists(cand)]
+    use <- cand[vapply(cand, function(p) identical(.md5(p), in_rec(p)), logical(1))]
+  } else if (!is.null(inp$gene_tree_dir)) {
+    gt <- list.files(inp$gene_tree_dir, full.names = TRUE)
+    use <- c(use, gt[!dir.exists(gt)])
+  }
+  use <- unique(use)
+  .snapshot_inputs(c(x, if (length(use)) stats::setNames(use, paste0("file_", basename(dirname(use)), "_", basename(use)))))
+}
+
 #' @keywords internal
 .phylo_find_gene_tree <- function(gene_tree_dir, og) {
   if (is.null(gene_tree_dir)) return(NULL)
   hits <- file.path(gene_tree_dir, paste0(og, c(".nwk", ".newick", ".tre", ".tree", ".treefile", "_tree.txt")))
   hits <- hits[file.exists(hits)]
   if (length(hits)) hits[1] else NA_character_
+}
+
+#' An engine's working folder for one orthogroup, inside the run folder, checked before any write
+#'
+#' Engine folders hold reusable fits, written and removed by dndsR only. The folder must be
+#' reached without a symbolic link, contain none, and, if it exists, carry dndsR's marker
+#' (`.dndsr-engine`); otherwise the run stops before writing or removing anything there.
+#' @keywords internal
+.engine_dir <- function(run_dir, kind, og) {
+  root <- .resolved_path(run_dir)
+  dir <- file.path(root, kind, og)
+  if (.is_link(file.path(root, kind)) || .is_link(dir) || !.confined(root, file.path(kind, og, ".dndsr-engine"))) {
+    stop("dndsR will not use ", dir, ": the path leads through a symbolic link. Nothing was changed there.", call. = FALSE)
+  }
+  marker <- file.path(dir, ".dndsr-engine")
+  if (dir.exists(dir)) {
+    if (!file.exists(marker) || .is_link(marker)) {
+      stop(dir, " exists but was not made by this dndsR (no .dndsr-engine marker). Nothing was changed there; move it, or ",
+           "use another run_name.", call. = FALSE)
+    }
+    inside <- list.files(dir, recursive = TRUE, all.files = TRUE, include.dirs = TRUE, full.names = TRUE)
+    if (any(.is_link(inside))) {
+      stop(dir, " contains a symbolic link. Nothing was changed there; remove the link.", call. = FALSE)
+    }
+  } else {
+    dir.create(dir, recursive = TRUE)
+    writeLines("Engine folder of dndsR: codeml or HyPhy runs, reused only when their record and outputs match.", marker)
+  }
+  dir
 }
 
 #' One outcome row
@@ -241,8 +312,7 @@
     list(row = .phylo_outcome(base, status, reason, detail, extra), branches = branches, sequences = sequences)
   }
 
-  dir <- file.path(ctx$run_dir, "hyphy", og)
-  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  dir <- .engine_dir(ctx$run_dir, "hyphy", og)
   aln_path <- file.path(dir, "alignment.fas")
   tree_path <- file.path(dir, "tree.nwk")
   record_path <- file.path(dir, "record.json")
@@ -253,12 +323,16 @@
                  hyphy_cpu = ctx$hyphy_cpu, hyphy_version = ctx$hyphy_version,
                  alignment_md5 = unname(tools::md5sum(aln_path)), tree_md5 = unname(tools::md5sum(tree_path)))
   record_json <- as.character(jsonlite::toJSON(record, auto_unbox = TRUE, pretty = TRUE, digits = NA))
+  start_dirs <- c(dir, if (length(ctx$extra_seeds)) file.path(dir, paste0("start_seed", ctx$extra_seeds)))
+  # HyPhy's outputs are reused only if they are the bytes accepted when the run finished.
+  outputs_md5 <- file.path(dir, "outputs.md5")
+  json_paths <- file.path(start_dirs, paste0(ctx$method, ".json"))
   reuse <- !ctx$overwrite && file.exists(record_path) &&
-    identical(paste(readLines(record_path, warn = FALSE), collapse = "\n"), record_json)
+    identical(paste(readLines(record_path, warn = FALSE), collapse = "\n"), record_json) &&
+    file.exists(outputs_md5) && !anyNA(.md5(json_paths)) && identical(readLines(outputs_md5, warn = FALSE), .md5(json_paths))
   branches <- cbind(orthogroup = og, map$branches, stringsAsFactors = FALSE)
-  start_dirs <- c(dir, file.path(dir, paste0("start_seed", ctx$extra_seeds)))
   if (!reuse) {
-    unlink(c(record_path, file.path(dir, paste0(ctx$method, ".json"))))
+    unlink(c(record_path, outputs_md5, file.path(dir, paste0(ctx$method, ".json"))))
     unlink(list.files(dir, pattern = "^start_seed", full.names = TRUE), recursive = TRUE)
   }
   starts <- list()
@@ -294,7 +368,7 @@
     bv <- bv[match(branches$branch, bv$branch), setdiff(names(bv), "branch"), drop = FALSE]
     branches <- cbind(branches, bv, stringsAsFactors = FALSE)
   }
-  if (!reuse) writeLines(record_json, record_path)
+  if (!reuse) { writeLines(record_json, record_path); writeLines(.md5(json_paths), outputs_md5) }
   if (starts[[1]]$refit) flags <- c(flags, "hyphy_refit_after_negative_lrt")
   if (length(starts[[1]]$deleted)) flags <- c(flags, sprintf("hyphy_deleted_zero_length_branches:%d", length(starts[[1]]$deleted)))
   info$qc_flags <- paste(flags, collapse = ";")
@@ -374,6 +448,8 @@
   if (!identical(version, .hyphy_validated_version)) {
     message("Note: HyPhy ", version, " has not been checked with dndsR, which was validated with ", .hyphy_validated_version, ".")
   }
+  files <- if (is.null(prepared)) .phylo_list_alignments(alignment_dir) else .phylo_prepared_files(prepared)
+  snapshot <- .phylo_snapshot(prepared_dir, inp, files)
   tree <- .phylo_read_species_tree(species_tree_file)
   hyp_ref <- NULL
   if (all_branches) {
@@ -386,7 +462,6 @@
       hyp_ref <- NULL
     }
   }
-  files <- if (is.null(prepared)) .phylo_list_alignments(alignment_dir) else .phylo_prepared_files(prepared)
   if (!length(files) && is.null(prepared)) stop("No alignments (.fa, .fas, .fasta, .fna) in ", alignment_dir, call. = FALSE)
   run_dir <- file.path(output_dir, run_name)
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
@@ -425,15 +500,15 @@
     results <- .calibration_column(results, method)
     branches <- .phylo_bind_rows(lapply(res, `[[`, "branches"))
     if (!is.null(m$adjust_branches) && nrow(branches)) branches <- m$adjust_branches(branches, results)
-    if (!ncol(branches)) branches <- .phylo_empty_branches()
-    sequences <- .phylo_bind_rows(lapply(res, `[[`, "sequences"))
+    branches <- .phylo_with_columns(branches, names(.phylo_empty_branches()))
+    sequences <- .phylo_with_columns(.phylo_bind_rows(lapply(res, `[[`, "sequences")), .phylo_sequence_columns)
 
     out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
     write_tsv <- function(x, path) utils::write.table(x, .out(path), sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
     # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
     # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
     .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_run",
-                   inputs = c(species_tree = species_tree_file, foreground = if (is.null(foreground_file)) NA_character_ else foreground_file), settings = list(method = method, settings = settings, seed = seed, extra_seeds = extra_seeds, hyphy_cpu = hyphy_cpu, min_taxa = min_taxa, terminal_stops = terminal_stops), identities = list(hyphy = version, prepared_provenance_md5 = if (is.null(prepared)) NULL else prepared$provenance_md5), expr = {
+                   snapshot = snapshot, settings = list(method = method, settings = settings, seed = seed, extra_seeds = extra_seeds, hyphy_cpu = hyphy_cpu, min_taxa = min_taxa, terminal_stops = terminal_stops), identities = list(hyphy = version, prepared_provenance_md5 = if (is.null(prepared)) NULL else prepared$provenance_md5), expr = {
       write_tsv(results, out_file("results"))
       write_tsv(branches, out_file("branches"))
       write_tsv(sequences, out_file("sequences"))

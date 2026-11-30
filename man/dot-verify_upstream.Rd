@@ -4,14 +4,16 @@
 \alias{.verify_upstream}
 \title{Check that a record's inputs are still what it used, through every upstream record}
 \usage{
-.verify_upstream(r, record_file, what, seen = new.env(parent = emptyenv()))
+.verify_upstream(r, record_file, what, seen = .new_snapshot())
 }
 \arguments{
 \item{r}{A record; \code{record_file} its path; \code{what} the file it is checked for (for messages).}
 }
 \description{
 Each recorded input must exist with its recorded MD5; an input that was itself a dndsR output
-must still be listed, unchanged, by a complete record of the current format and step version,
-whose own inputs are checked the same way. Stops with what to rerun.
+must still be listed, unchanged, by a complete record of the producing step recorded for it,
+with the current format and step version, whose own inputs are checked the same way. Stops with
+what to rerun. Every file checked, records included, is added to \code{seen$files} (path -> MD5), the
+snapshot that publication checks again.
 }
 \keyword{internal}

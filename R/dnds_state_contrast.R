@@ -814,6 +814,15 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
             "If you intended non-overlapping states, set pos_threshold >= neutral_upper.")
   }
 
+  # The regions file is read once, here: its MD5 is taken first, and every unit's snapshot must match it.
+  regions_md5 <- if (is.character(regions_file)) .md5(regions_file) else NA_character_
+  .state_snapshot <- function(tables) {
+    snap <- .snapshot_inputs(c(tables, regions = if (is.character(regions_file)) regions_file else NA_character_))
+    if (is.character(regions_file) && !identical(unname(snap$md5[["regions"]]), regions_md5)) {
+      stop("The regions file ", regions_file, " changed while dnds_state_contrast was running. Nothing was published.", call. = FALSE)
+    }
+    snap
+  }
   regions <- .read_regions_file(regions_file,
                                 region_seq_col   = region_seq_col,
                                 region_start_col = region_start_col,
@@ -839,10 +848,11 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
   # -----------------------------
   # Pairwise runner (table already has group_col)
   # -----------------------------
-  .run_one_pairwise_table <- function(d, label, out_dir, in_file = NA_character_) {
+  # `snapshot`: the inputs as identified before the table was read (.snapshot_inputs()).
+  .run_one_pairwise_table <- function(d, label, out_dir, snapshot) {
     prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
     .publish_scope(dir = out_dir, record_file = file.path(out_dir, sprintf("%s_dnds_state_contrasts_record.json", prefix)),
-                   step = "dnds_state_contrast", inputs = c(table = in_file, regions = if (is.character(regions_file)) regions_file else NA_character_),
+                   step = "dnds_state_contrast", snapshot = snapshot,
                    settings = state_settings, expr = .pairwise_body(d, label, out_dir))
   }
 
@@ -984,7 +994,29 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
   # -----------------------------
   # Gene-mode runner
   # -----------------------------
+  # Gene level: one published unit over all the tables, identified before they are read.
   .run_one_gene_from_files <- function(files, label, out_dir) {
+    files <- files[file.exists(files)]
+    prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
+    snapshot <- .state_snapshot(stats::setNames(files, paste0("table_", seq_along(files))))
+    .publish_scope(dir = out_dir, record_file = file.path(out_dir, sprintf("%s_dnds_state_contrasts_record.json", prefix)),
+                   step = "dnds_state_contrast", snapshot = snapshot, settings = state_settings,
+                   expr = .gene_body(files, label, out_dir))
+  }
+  .gene_empty <- function(out_dir, label, reason, gene_table = NULL) {
+    prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
+    out_tsv <- file.path(out_dir, sprintf("%s_dnds_state_contrasts.tsv", prefix))
+    cols <- c("label", "level", "scope", "side", "state", "groupA", "groupB", "contrast", "contrast_label", "model", "log_or", "se",
+              "log_or_ci_lower", "log_or_ci_upper", "p_value", "p_adj", "odds_ratio", "or_ci_lower", "or_ci_upper",
+              "pos_threshold", "neutral_lower", "neutral_upper", "max_dnds", "min_n_per_group", "fdr_method",
+              "agg_fun", "min_pairs", "group_mode", "focal_sides")
+    utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), .out(out_tsv),
+                       sep = "\t", quote = FALSE, row.names = FALSE)
+    .record_counts(status = reason, contrasts = 0L)
+    warning("[dnds_state_contrast/gene] ", reason, " for: ", label, "; wrote a header-only ", basename(out_tsv), call. = FALSE)
+    list(results = NULL, paths = out_tsv, gene_table = gene_table)
+  }
+  .gene_body <- function(files, label, out_dir) {
     gene_rows <- list()
     used_names <- character(0)
 
@@ -1025,8 +1057,7 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
     }
 
     if (!length(gene_rows)) {
-      warning("[dnds_state_contrast/gene] No usable rows after filtering for: ", label)
-      return(list(results = NULL, paths = character(0), gene_table = NULL))
+      return(.gene_empty(out_dir, label, "No usable rows after filtering"))
     }
 
     g_all <- do.call(rbind, gene_rows)
@@ -1104,8 +1135,7 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
     }
 
     if (!length(all_res)) {
-      warning("[dnds_state_contrast/gene] No models fit for: ", label)
-      return(list(results = NULL, paths = character(0), gene_table = gene_tbl_by_scope))
+      return(.gene_empty(out_dir, label, "No models fit", gene_tbl_by_scope))
     }
 
     res <- do.call(rbind, all_res)
@@ -1195,8 +1225,9 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
       if (level == "pairwise") {
         .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "the earlier steps with this comparison file",
                       expect = .genome_expect(cf, i), step = "append_annotations")
+        snap <- .state_snapshot(c(table = in_file))
         d <- .read_tsv(in_file)
-        run <- .run_one_pairwise_table(d, label = comp, out_dir = comp_dir, in_file = in_file)
+        run <- .run_one_pairwise_table(d, label = comp, out_dir = comp_dir, snapshot = snap)
         outs_all[[comp]] <- run$results
         paths_all <- c(paths_all, run$paths)
       } else {
@@ -1219,11 +1250,12 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
     if (is.null(dnds_table_file)) stop("Provide dnds_table_file (single) or comparison_file (batch).")
     if (!file.exists(dnds_table_file)) stop("dnds_table_file not found: ", dnds_table_file)
 
+    snap <- .state_snapshot(c(table = dnds_table_file))
     d <- .read_tsv(dnds_table_file)
     label <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else sub("\\.tsv$", "", basename(dnds_table_file))
     out_dir <- dirname(dnds_table_file)
 
-    return(invisible(.run_one_pairwise_table(d, label = label, out_dir = out_dir, in_file = dnds_table_file)))
+    return(invisible(.run_one_pairwise_table(d, label = label, out_dir = out_dir, snapshot = snap)))
   }
 
   # gene single mode

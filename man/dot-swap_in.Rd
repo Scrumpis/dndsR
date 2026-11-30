@@ -7,6 +7,7 @@
 .swap_in(dir, stage, record_file, old, new, record)
 }
 \description{
-Replace owned outputs with staged ones, record last; roll back on any error
+A journal in the backup folder lists what is moved, so that a run killed part-way is undone by
+the next run of the same unit (\code{\link[=.recover_interrupted]{.recover_interrupted()}}).
 }
 \keyword{internal}

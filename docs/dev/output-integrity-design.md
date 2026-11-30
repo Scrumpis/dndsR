@@ -87,3 +87,24 @@ An independent review of the implementation (`480ce6c`) confirmed the original r
 | 12. codeml diagnostics | A new attempt clears the earlier attempt's output, marker and diagnostics; failed starts are reported (`codeml_starts_failed`, `start_failures_<model>`) and kept even when another start fitted. |
 | 13. Record identity | Files are matched by path within the record's folder, with the expected producer step; records hold the random-number state; term and GO records hold every result-affecting argument; InterPro records the content MD5 of the entry list and tree used; data-frame settings are recorded by content. |
 | 14. MK | Owner's area: channel messages 18-19. |
+
+## 9. Third review (2026-11-30)
+
+A third independent review (`dndsr-runtime/codex_fix050c/review.md`, of `8966dcd` and the v0.4.1 candidate `0fb6bbb`) found the earlier cases corrected and the example's tables unchanged, and reproduced further gaps. Corrections, with tests in `test-output-guarantees.R` (third-review section) and `test-phylo-hyphy.R`:
+
+| Review point | Correction |
+|---|---|
+| 1. Writes through unowned paths | The record is written in the staging folder and moved; a record path that is a link or folder stops the run; staging folders are new private folders (`tempfile`), never a user's; logs, notices and InterPro provenance go through `.aux_target()` (no link; replace only dndsR's own file of that kind). |
+| 2. Phylogenetic engine files | `.engine_dir()`: an orthogroup's engine folder must be reached without links, hold none, and carry dndsR's marker if it exists. |
+| 3. Ownership inferred too broadly | Each file is identified on its own (no companion adoption); a recorded file is the unit's only while unchanged (a changed one is kept, with a warning, and blocks overwriting); a record of another step stops the run; dangling links count as present. |
+| 4, 5. Dependencies read before or outside the snapshot | `.snapshot_inputs()` collects every file and record checked transitively, before the first read; publication checks the whole snapshot again. `phylo_prepare` records its CDS, QC tables, genomes, GFFs and gene trees; analyses record the preparation and every alignment and tree they read (`.phylo_snapshot()`); `dnds_state_contrast` snapshots its table before reading it, and its regions file once. |
+| 6. Missing genomes and incomplete records | `.genome_expect()` stops on a comparison file naming a file that does not exist; `.find_record()` stops on an incomplete record listing the input or a malformed record beside it. A file with no record is an external input (recorded as such). |
+| 7. HyPhy cache | `outputs.md5` holds the MD5 of each accepted HyPhy output; reuse requires it. |
+| 9. Empty schemas | Branch and sequence tables always have their full columns (`.phylo_with_columns()`), added at the end so non-empty tables keep their order; InterPro with no entry type writes a header-only table. |
+| 10. Producer and RNG | Records hold `input_steps`; upstream records must be of that step; `calculate_dnds` requires `extract_cds` CDS records; a session's generator is seeded before its state is recorded. |
+| 11. Configured executable folders | Identified by the MD5 of every file in them. |
+| 12. Relative executable paths | Resolved against the comparison folder (as before the move to staging) before orthologr runs. |
+| 13. Interrupted publication | A journal in the backup folder; the next run of the unit undoes a publication killed part-way, then publishes. |
+| 8. MK | Owner's area (channel messages 18-19). |
+
+Also found: gene-level state contrasts wrote outside any unit; they are now one unit (the level itself remains disabled).

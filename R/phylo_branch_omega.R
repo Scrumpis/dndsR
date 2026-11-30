@@ -110,10 +110,11 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   if (!identical(version, .paml_validated_version)) {
     message("Note: PAML ", version, " has not been checked with dndsR, which was validated with ", .paml_validated_version, ".")
   }
+  files <- if (is.null(inp$prepared)) .phylo_list_alignments(inp$alignment_dir) else .phylo_prepared_files(inp$prepared)
+  snapshot <- .phylo_snapshot(prepared_dir, inp, files)
   tree <- .phylo_read_species_tree(inp$species_tree_file)
   hyp_fg <- if (is.null(inp$foreground_file)) NULL else .phylo_read_foreground(inp$foreground_file, tree, allow_reference = TRUE)
   if (is.null(hyp_fg)) models <- setdiff(models, c("two_ratio", "two_ratio_null"))
-  files <- if (is.null(inp$prepared)) .phylo_list_alignments(inp$alignment_dir) else .phylo_prepared_files(inp$prepared)
   if (!length(files) && is.null(inp$prepared)) stop("No alignments (.fa, .fas, .fasta, .fna) in ", inp$alignment_dir, call. = FALSE)
   run_dir <- file.path(output_dir, run_name)
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
@@ -149,18 +150,17 @@ phylo_branch_omega <- function(prepared_dir = NULL,
     results <- results[, c(intersect(first, names(results)), setdiff(names(results), first)), drop = FALSE]
     results <- .calibration_column(results, "branch_omega")
     branches <- .phylo_bind_rows(lapply(res, `[[`, "branches"))
-    if (!ncol(branches)) {
-      sfx <- c(M0 = "m0", free = "free", two_ratio = "two")[intersect(c("M0", "free", "two_ratio"), models)]
-      branches <- .phylo_empty_branches(c(as.vector(outer(c("t", "N", "S", "omega", "dN", "dS", "NdN", "SdS"), sfx, paste, sep = "_")),
-                                          "flags", "reliable_free"))
-    }
-    sequences <- .phylo_bind_rows(lapply(res, `[[`, "sequences"))
+    # Every branch table has the columns of every model run, also when fits failed or nothing was fitted.
+    sfx <- c(M0 = "m0", free = "free", two_ratio = "two")[intersect(c("M0", "free", "two_ratio"), models)]
+    branches <- .phylo_with_columns(branches, names(.phylo_empty_branches(
+      c(as.vector(outer(c("t", "N", "S", "omega", "dN", "dS", "NdN", "SdS"), sfx, paste, sep = "_")), "flags", "reliable_free"))))
+    sequences <- .phylo_with_columns(.phylo_bind_rows(lapply(res, `[[`, "sequences")), .phylo_sequence_columns)
     out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
     write_tsv <- function(x, path) utils::write.table(x, .out(path), sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
     # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
     # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
     .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_run",
-                   inputs = c(species_tree = inp$species_tree_file, foreground = if (is.null(inp$foreground_file)) NA_character_ else inp$foreground_file), settings = list(method = "branch_omega", settings = settings, min_taxa = min_taxa, terminal_stops = terminal_stops), identities = list(paml = version), expr = {
+                   snapshot = snapshot, settings = list(method = "branch_omega", settings = settings, min_taxa = min_taxa, terminal_stops = terminal_stops), identities = list(paml = version), expr = {
       write_tsv(results, out_file("results"))
       write_tsv(branches, out_file("branches"))
       write_tsv(sequences, out_file("sequences"))
@@ -343,7 +343,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   }
   if (is.null(branches$foreground)) branches$foreground <- NA
   fits <- list()
-  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  dir <- .engine_dir(ctx$run_dir, "paml", og)
   .paml_write_phylip(aln, file.path(dir, "alignment.phy"))
   for (model in models) {
     tree_lines <- .paml_tree_lines(tp$tree, if (model %in% c("two_ratio", "two_ratio_null")) two$marks else NULL)

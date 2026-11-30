@@ -444,6 +444,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
   .write_provenance <- function(out_dir, comp_name, prov_list) {
     if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible(NULL))
     fn <- file.path(out_dir, sprintf("%s_interpro_provenance.json", comp_name))
+    .aux_target(fn, function(p) .json_has(p, c("comparison", "timestamp")))
     jsonlite::write_json(prov_list, path = fn, auto_unbox = TRUE, pretty = TRUE)
     invisible(fn)
   }
@@ -1533,9 +1534,10 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
 
     strat_types <- .infer_strat_types(d)
     if (isTRUE(stratify_by_type) && (is.null(strat_types) || !length(strat_types))) {
-      message("No InterPro ENTRY_TYPEs detected in ", in_file, "; skipping stratified analysis.")
-      .record_counts(status = "no InterPro entry types detected; nothing tested")
-      return(character(0))
+      message("No InterPro ENTRY_TYPEs detected in ", in_file, "; nothing to test.")
+      # Still a result: a header-only table (no entry type to name it after) and the reason.
+      return(.ipr_empty(file.path(comp_dir, sprintf("%s_%s_IPR_enrichment.tsv", comp_name, if (side == "query") "q" else "s")),
+                        "no InterPro entry types detected; nothing tested"))
     }
 
     outs <- character(0)

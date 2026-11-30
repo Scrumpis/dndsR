@@ -232,3 +232,22 @@ test_that("the correction leaves NA when nothing was tested", {
   expect_identical(out$p_adj, c(NA_real_, NA_real_))
   expect_identical(out$family_size, c(0L, 0L))
 })
+
+test_that("an edited cached HyPhy result is not reused", {
+  skip_on_os("windows")
+  skip_if_not_installed("ape")
+  dir <- withr::local_tempdir()
+  fake_inputs(dir, "clade")
+  run <- function(mode) suppressWarnings(suppressMessages(phylo_busted(
+    alignment_dir = file.path(dir, "aln"), species_tree_file = file.path(dir, "tree.nwk"), foreground_file = file.path(dir, "fg.tsv"),
+    output_dir = dir, hyphy = fake_hyphy(dir, mode))))
+  first <- run("bgzero")
+  expect_identical(first$status, "tested")
+  json <- file.path(dir, "busted", "hyphy", "OG0001", "busted.json")
+  j <- jsonlite::read_json(json); j[["test results"]][["p-value"]] <- 0.999
+  jsonlite::write_json(j, json, auto_unbox = TRUE, digits = NA)
+  # The engine now fails if it is called: an edited cache must be recomputed, not reused.
+  again <- run("error")
+  expect_identical(again$status, "failed")
+  expect_false(isTRUE(again$p_value == 0.999))
+})

@@ -2,11 +2,14 @@
 % Please edit documentation in R/utils_records.R
 \name{.find_record}
 \alias{.find_record}
-\title{The complete record that lists \code{path} as one of its files, or NULL}
+\title{The record that lists \code{path} as one of its files, or NULL}
 \usage{
 .find_record(path)
 }
 \description{
 Looks in the file's folder and the two above it (records sit beside or above their files).
+A record that lists the file but is incomplete, or a malformed record in the file's own folder,
+stops the run: a file dndsR made must not pass as an external input because its record is
+damaged.
 }
 \keyword{internal}
