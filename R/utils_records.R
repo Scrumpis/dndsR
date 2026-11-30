@@ -91,6 +91,7 @@
 #' MD5 of files (NA for missing ones)
 #' @keywords internal
 .md5 <- function(paths) {
+  paths <- as.character(paths)
   out <- rep(NA_character_, length(paths))
   ok <- !is.na(paths) & file.exists(paths) & !dir.exists(paths)
   out[ok] <- unname(tools::md5sum(paths[ok]))
@@ -165,9 +166,12 @@
   if (startsWith(stored, "/")) stored else file.path(record_dir, stored)
 }
 
-#' The complete record that lists `path` as one of its files, or NULL
+#' The record that lists `path` as one of its files, or NULL
 #'
 #' Looks in the file's folder and the two above it (records sit beside or above their files).
+#' A record that lists the file but is incomplete, or a malformed record in the file's own folder,
+#' stops the run: a file dndsR made must not pass as an external input because its record is
+#' damaged.
 #' @keywords internal
 .find_record <- function(path) {
   p <- .resolved_path(path)
@@ -175,9 +179,17 @@
   for (level in 1:3) {
     for (rf in list.files(d, pattern = "_record\\.json$", full.names = TRUE)) {
       r <- tryCatch(.read_record(rf), error = function(e) NULL)
-      if (is.null(r) || !identical(r$status, "complete")) next
+      if (is.null(r)) {
+        if (level == 1L) stop("The output record ", rf, " beside ", path, " is malformed, so dndsR cannot tell whether it ",
+                              "describes this file. Rerun the step that made it, or remove the record.", call. = FALSE)
+        next
+      }
       rel <- .rel_in(p, dirname(rf))
-      if (!is.na(rel) && rel %in% r$files$path) return(rf)
+      if (is.na(rel) || !rel %in% r$files$path) next
+      if (!identical(r$status, "complete")) {
+        stop(path, " is listed by ", rf, ", which comes from an incomplete run. Rerun ", r$step, ".", call. = FALSE)
+      }
+      return(rf)
     }
     if (identical(dirname(d), d)) break
     d <- dirname(d)
@@ -185,16 +197,56 @@
   NULL
 }
 
+#' Whether a path is a symbolic link (including a dangling one)
+#' @keywords internal
+.is_link <- function(p) {
+  l <- Sys.readlink(p)   # "" for a file that is not a link, NA for one that does not exist
+  !is.na(p) & !is.na(l) & nzchar(l)
+}
+
+#' Whether anything exists at a path (a file, a folder, or a link, even a dangling one)
+#' @keywords internal
+.exists_any <- function(p) file.exists(p) | .is_link(p)
+
+#' Refuse to write an auxiliary file (log, notice, provenance) over something that is not dndsR's
+#'
+#' Auxiliary files are written beside outputs but outside a unit's publication. A path that is a
+#' symbolic link, or an existing file that `ours` does not identify as an earlier one of the same
+#' kind, stops the run, changing nothing.
+#' @param ours Function of a path: TRUE if the existing file is dndsR's.
+#' @return `path`, invisibly.
+#' @keywords internal
+.aux_target <- function(path, ours) {
+  if (.is_link(path)) {
+    stop("dndsR will not write ", path, ": it is a symbolic link. Nothing was changed; remove the link.", call. = FALSE)
+  }
+  if (file.exists(path) && (dir.exists(path) || !isTRUE(tryCatch(ours(path), error = function(e) FALSE)))) {
+    stop("dndsR would overwrite ", path, ", which it cannot identify as its own. Nothing was changed. Move it, or use ",
+         "another output folder.", call. = FALSE)
+  }
+  invisible(path)
+}
+
+#' Whether a file is a JSON object with the given top-level fields (identifies dndsR's JSON files)
+#' @keywords internal
+.json_has <- function(path, fields) {
+  x <- tryCatch(jsonlite::read_json(path), error = function(e) NULL)
+  is.list(x) && all(fields %in% names(x))
+}
+
 #' Check that a record's inputs are still what it used, through every upstream record
 #'
 #' Each recorded input must exist with its recorded MD5; an input that was itself a dndsR output
-#' must still be listed, unchanged, by a complete record of the current format and step version,
-#' whose own inputs are checked the same way. Stops with what to rerun.
+#' must still be listed, unchanged, by a complete record of the producing step recorded for it,
+#' with the current format and step version, whose own inputs are checked the same way. Stops with
+#' what to rerun. Every file checked, records included, is added to `seen$files` (path -> MD5), the
+#' snapshot that publication checks again.
 #' @param r A record; `record_file` its path; `what` the file it is checked for (for messages).
 #' @keywords internal
-.verify_upstream <- function(r, record_file, what, seen = new.env(parent = emptyenv())) {
-  if (!is.null(seen[[record_file]])) return(invisible(TRUE))
-  assign(record_file, TRUE, envir = seen)
+.verify_upstream <- function(r, record_file, what, seen = .new_snapshot()) {
+  if (!is.null(seen$records[[record_file]])) return(invisible(TRUE))
+  seen$records[[record_file]] <- TRUE
+  seen$files[[record_file]] <- .md5(record_file)
   base <- dirname(record_file)
   for (k in names(r$inputs)) {
     md5 <- r$inputs[[k]]
@@ -209,6 +261,7 @@
       stop(what, " was made by ", r$step, " from ", p, " (", gsub("_", " ", k), "), which has changed since. ",
            "Rerun ", r$step, " and the steps after it.", call. = FALSE)
     }
+    seen$files[[p]] <- now
     up <- r$input_records[[k]]
     if (!is.null(up) && !is.na(up)) {
       rf <- .input_path(up, base)
@@ -219,11 +272,57 @@
         stop(what, " depends on ", p, ", whose output record (", rf, ") is missing, incomplete or no longer lists it. ",
              "Rerun the step that makes it and the steps after it.", call. = FALSE)
       }
+      want <- r$input_steps[[k]]
+      if (!is.null(want) && !identical(rr$step, want)) {
+        stop(what, " depends on ", p, ", which was made by ", want, ", but its record now names ", rr$step, ". ",
+             "Rerun ", want, " and the steps after it.", call. = FALSE)
+      }
       .check_current_format(rr, rf, p)
       .verify_upstream(rr, rf, p, seen)
     }
   }
   invisible(TRUE)
+}
+
+#' An empty snapshot of checked dependencies
+#' @keywords internal
+.new_snapshot <- function() {
+  e <- new.env(parent = emptyenv())
+  e$files <- list(); e$records <- list()
+  e
+}
+
+#' Identify and check a unit's inputs before they are read
+#'
+#' Each input must exist. An input dndsR made must match its record, which is checked through
+#' every upstream record back to the genomes ([.verify_upstream()]). Returns what publication
+#' records (MD5s, input records and their steps) and the snapshot of every file checked, which
+#' [.publish_scope()] checks again before publishing. Take it before the inputs are first read.
+#' @param inputs Named character vector of input files (NA for an absent optional one).
+#' @keywords internal
+.snapshot_inputs <- function(inputs = character(0)) {
+  inputs <- inputs[!is.na(inputs)]
+  md5 <- .md5(unname(inputs))
+  missing_in <- names(inputs)[is.na(md5)]
+  if (length(missing_in)) stop("Input not found: ", paste(inputs[missing_in], collapse = ", "), call. = FALSE)
+  names(md5) <- names(inputs)
+  seen <- .new_snapshot()
+  input_records <- list(); input_steps <- list()
+  for (k in names(inputs)) {
+    seen$files[[.resolved_path(inputs[[k]])]] <- md5[[k]]
+    rf <- .find_record(inputs[[k]])
+    if (is.null(rf)) next
+    rr <- .read_record(rf)
+    i <- match(.rel_in(inputs[[k]], dirname(rf)), rr$files$path)
+    if (!identical(rr$files$md5[i], md5[[k]])) {
+      stop(inputs[[k]], " has changed since ", rr$step, " wrote it. Rerun ", rr$step, " and the steps after it.", call. = FALSE)
+    }
+    .check_current_format(rr, rf, inputs[[k]])
+    .verify_upstream(rr, rf, inputs[[k]], seen)
+    input_records[[k]] <- rf
+    input_steps[[k]] <- rr$step
+  }
+  list(inputs = inputs, md5 = md5, input_records = input_records, input_steps = input_steps, files = seen$files)
 }
 
 #' Stop unless a record has the current format and its step's current version
@@ -254,108 +353,124 @@
 #' @param record_file The unit's record, in `dir`.
 #' @param step Step name (a name in `.step_versions`).
 #' @param inputs Named character vector of the files the work reads (NA for an absent optional
-#'   one). Before the work, each input that is a dndsR output is checked against its record,
-#'   transitively; after it, each must still have the MD5 it had before, or nothing is published.
+#'   one), checked by [.snapshot_inputs()] before the work.
+#' @param snapshot The result of [.snapshot_inputs()], when the caller read inputs before the
+#'   scope began: take it before the first read. Otherwise it is taken from `inputs` here.
 #' @param settings Named list of the result-affecting settings, after validation.
 #' @param expr The work. It writes outputs through [.out()]; its value is returned.
 #' @param identities Named list of further identities to record (for example genome and
 #'   annotation MD5s carried from upstream records, tool versions).
-#' @param legacy File names (relative to `dir`) of this step's outputs that an older dndsR,
-#'   which kept no record, wrote here. Without a record, existing files are replaced or retired
-#'   only once the unit is positively identified as such an output: one of its new tables
-#'   replaces an existing table with exactly the same header, or `identify` accepts a legacy file.
+#' @param legacy File names (relative to `dir`) of this step's outputs that an older dndsR wrote,
+#'   which may be retired, without a record, only when `identify` accepts each one.
 #' @param identify Optional function of a path: TRUE if that existing file is positively an
-#'   output of this step made by an older dndsR (for outputs that are not tables).
+#'   output of this step made by an older dndsR (for outputs that are not tables; a table is
+#'   identified by having exactly the header the step writes now).
 #' @param last Outputs to move into place after all others (for example a manifest that
 #'   readers use to find the rest).
+#' @details Before publishing, every file of the snapshot (inputs, upstream inputs and records)
+#'   must still have its MD5; otherwise nothing is published. A file in the way of an output is
+#'   replaced, or a file retired, only if it is this unit's: listed by its previous record (of the
+#'   same step) and unchanged since, or, without a record, positively identified one by one. No
+#'   path is written or removed through a symbolic link.
 #' @keywords internal
 .publish_scope <- function(dir, record_file, step, inputs = character(0), settings = list(), expr,
-                           identities = list(), legacy = character(0), last = character(0), identify = NULL) {
+                           identities = list(), legacy = character(0), last = character(0), identify = NULL,
+                           snapshot = NULL) {
   if (!is.null(.publish_state$scope)) stop("Internal error: nested output scopes", call. = FALSE)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dir <- .resolved_path(dir)
   record_file <- file.path(dir, basename(record_file))
   lock <- paste0(record_file, ".lock")
-  own_lock <- TRUE
   .take_lock(lock)
-  stage <- file.path(dir, paste0(".staging-", basename(record_file), "-", Sys.getpid()))
-  unlink(stage, recursive = TRUE)
-  dir.create(stage)
+  on.exit(unlink(lock, recursive = TRUE), add = TRUE)
+  if (.is_link(record_file) || dir.exists(record_file)) {
+    stop("The output record ", record_file, " is a symbolic link or a folder. Nothing was changed.", call. = FALSE)
+  }
+  .recover_interrupted(dir, record_file)
+  # A private staging folder that did not exist before (never a folder of the user's).
+  stage <- tempfile(paste0(".staging-", basename(record_file), "-", Sys.getpid(), "-"), tmpdir = dir)
+  if (!dir.create(stage)) stop("Could not create a staging folder in ", dir, call. = FALSE)
   scope <- new.env(parent = emptyenv())
   scope$dir <- dir; scope$stage <- stage; scope$files <- character(0); scope$counts <- list()
   on.exit({
     .publish_state$scope <- NULL
     unlink(stage, recursive = TRUE)
-    if (own_lock) unlink(lock, recursive = TRUE)
   }, add = TRUE)
-  # Read the previous record first: a malformed one stops the run before anything changes.
+  # Read the previous record first: a malformed one, or one of another step, stops the run before anything changes.
   prev <- .read_record(record_file)
-  # Inputs: identified and checked before use (through their records, if dndsR made them).
-  inputs <- inputs[!is.na(inputs)]
-  before <- .md5(unname(inputs))
-  missing_in <- names(inputs)[is.na(before)]
-  if (length(missing_in)) stop("Input not found: ", paste(inputs[missing_in], collapse = ", "), call. = FALSE)
-  input_records <- list()
-  for (k in names(inputs)) {
-    rf <- .find_record(inputs[[k]])
-    if (is.null(rf)) next
-    rr <- .read_record(rf)
-    i <- match(.rel_in(inputs[[k]], dirname(rf)), rr$files$path)
-    if (!identical(rr$files$md5[i], before[match(k, names(inputs))])) {
-      stop(inputs[[k]], " has changed since ", rr$step, " wrote it. Rerun ", rr$step, " and the steps after it.", call. = FALSE)
-    }
-    .check_current_format(rr, rf, inputs[[k]])
-    .verify_upstream(rr, rf, inputs[[k]])
-    input_records[[k]] <- .stored_path(rf, dir)
+  if (!is.null(prev) && !identical(prev$step, step)) {
+    stop("The output record ", record_file, " belongs to ", prev$step, ", not ", step, ". Nothing was changed; ",
+         "use another output folder.", call. = FALSE)
   }
-  rng <- list(kind = RNGkind(),
-              state_md5 = if (exists(".Random.seed", envir = globalenv())) .string_md5(get(".Random.seed", envir = globalenv())) else NA_character_)
+  if (is.null(snapshot)) snapshot <- .snapshot_inputs(inputs)
+  # A session's first random numbers are seeded now, so that the state used is the state recorded.
+  # (One draw seeds it; runif(0) does not.)
+  if (!exists(".Random.seed", envir = globalenv())) stats::runif(1)
+  rng <- list(kind = RNGkind(), state_md5 = .string_md5(get(".Random.seed", envir = globalenv())))
   .publish_state$scope <- scope
   value <- force(expr)
   .publish_state$scope <- NULL
-  # Inputs that changed while the work read them make its results of unknown origin.
-  after <- .md5(unname(inputs))
-  changed <- names(inputs)[is.na(after) | after != before]
+  # Inputs, upstream inputs or records that changed while the work ran make its results of unknown origin.
+  paths <- as.character(names(snapshot$files))
+  now <- .md5(paths)
+  changed <- paths[is.na(now) | now != unlist(snapshot$files, use.names = FALSE)]
   if (length(changed)) {
-    stop("Input(s) changed while ", step, " was running (", paste(inputs[changed], collapse = ", "), "). ",
-         "Nothing was published; run again once they are stable.", call. = FALSE)
+    stop("Input(s) changed while ", step, " was running (", paste(utils::head(changed, 3), collapse = ", "),
+         if (length(changed) > 3) ", ...", "). Nothing was published; run again once they are stable.", call. = FALSE)
   }
   # Everything in the staging folder, including what forked worker processes wrote there.
   new <- sort(list.files(stage, recursive = TRUE, all.files = TRUE), method = "radix")
   new <- c(setdiff(new, last), intersect(last, new))
   if (basename(record_file) %in% new) stop("Internal error: an output has the record's name ", basename(record_file), call. = FALSE)
-  present <- list.files(dir, recursive = TRUE, all.files = TRUE)
-  if (is.null(prev)) {
-    # No record: nothing here is known to be ours unless positively identified (see `legacy`).
-    clash <- intersect(new, present)
-    anchored <- any(vapply(clash, function(f) .same_table_header(file.path(dir, f), file.path(stage, f)), logical(1))) ||
-      (is.function(identify) && any(vapply(intersect(c(new, legacy), present), function(f) isTRUE(identify(file.path(dir, f))), logical(1))))
-    owned <- if (anchored) intersect(union(new, legacy), present) else character(0)
-  } else {
-    owned <- prev$files$path
+  present <- function(f) .exists_any(file.path(dir, f))
+  ours_now <- function(f) {
+    # A recorded file is still ours only if it is the same file: not a link, and unchanged.
+    p <- file.path(dir, f)
+    !.is_link(p) && !dir.exists(p) && identical(.md5(p), prev$files$md5[match(f, prev$files$path)])
   }
-  outside <- unique(c(new, intersect(owned, present)))
+  identified <- function(f) {
+    p <- file.path(dir, f)
+    if (.is_link(p) || dir.exists(p)) return(FALSE)
+    staged <- file.path(stage, f)
+    (file.exists(staged) && .same_table_header(p, staged)) || (is.function(identify) && isTRUE(identify(p)))
+  }
+  candidates <- if (is.null(prev)) union(new, legacy) else union(prev$files$path, new)
+  candidates <- candidates[vapply(candidates, present, logical(1))]
+  # Every path to write, and every recorded path, must stay inside the folder (no link on the way).
+  outside <- unique(c(new, candidates))
   outside <- outside[!vapply(outside, function(f) .confined(dir, f), logical(1))]
   if (length(outside)) {
     stop("dndsR will not write or remove ", paste(utils::head(outside, 3), collapse = ", "), if (length(outside) > 3) ", ...",
          " in ", dir, ": the path now leads outside the output folder through a symbolic link. Nothing was changed.", call. = FALSE)
   }
-  in_way <- new[file.exists(file.path(dir, new)) & !(new %in% owned)]
+  owned <- candidates[vapply(candidates, function(f) if (is.null(prev)) identified(f) else (f %in% prev$files$path && ours_now(f)), logical(1))]
+  outside <- unique(c(new, owned))
+  outside <- outside[!vapply(outside, function(f) .confined(dir, f), logical(1))]
+  if (length(outside)) {
+    stop("dndsR will not write or remove ", paste(utils::head(outside, 3), collapse = ", "), if (length(outside) > 3) ", ...",
+         " in ", dir, ": the path now leads outside the output folder through a symbolic link. Nothing was changed.", call. = FALSE)
+  }
+  in_way <- new[vapply(new, present, logical(1)) & !(new %in% owned)]
   if (length(in_way)) {
     stop("dndsR would replace ", length(in_way), " file(s) it cannot identify as its own earlier outputs (",
          paste(utils::head(in_way, 3), collapse = ", "), if (length(in_way) > 3) ", ...", ") in ", dir,
          ". Nothing was changed. Move them, or use another output folder.", call. = FALSE)
   }
+  kept <- if (is.null(prev)) character(0) else setdiff(prev$files$path[vapply(prev$files$path, present, logical(1))], owned)
+  if (length(kept)) {
+    warning("Left in place ", length(kept), " file(s) that ", step, " wrote earlier but that have been changed or replaced since (",
+            paste(utils::head(kept, 3), collapse = ", "), if (length(kept) > 3) ", ...", "); they are no longer dndsR outputs.", call. = FALSE)
+  }
   record <- list(
     step = step, step_version = unname(.step_versions[step]), record_version = .record_version, status = "complete",
     dndsR = as.character(utils::packageVersion("dndsR")), written = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
-    inputs = if (length(inputs)) as.list(stats::setNames(before, names(inputs))) else list(),
-    input_paths = if (length(inputs)) as.list(stats::setNames(vapply(inputs, .stored_path, "", dir = dir), names(inputs))) else list(),
-    input_records = input_records, rng = rng,
+    inputs = as.list(snapshot$md5),
+    input_paths = as.list(stats::setNames(vapply(snapshot$inputs, .stored_path, "", dir = dir), names(snapshot$inputs))),
+    input_records = lapply(snapshot$input_records, .stored_path, dir = dir), input_steps = snapshot$input_steps, rng = rng,
     identities = identities, settings = settings, counts = scope$counts,
     files = data.frame(path = new, md5 = .md5(file.path(stage, new)), stringsAsFactors = FALSE)
   )
-  .swap_in(dir, stage, record_file, intersect(owned, present), new, record)
+  .swap_in(dir, stage, record_file, owned, new, record)
   value
 }
 
@@ -373,13 +488,18 @@
 }
 
 #' Replace owned outputs with staged ones, record last; roll back on any error
+#'
+#' A journal in the backup folder lists what is moved, so that a run killed part-way is undone by
+#' the next run of the same unit ([.recover_interrupted()]).
 #' @keywords internal
 .swap_in <- function(dir, stage, record_file, old, new, record) {
   backup <- paste0(stage, ".previous")
-  unlink(backup, recursive = TRUE)
-  dir.create(backup)
+  if (!dir.create(backup)) stop("Could not create ", backup, call. = FALSE)
   moved_old <- character(0); moved_new <- character(0)
   had_record <- file.exists(record_file)
+  new_md5 <- .md5(file.path(stage, new))
+  writeLines(jsonlite::toJSON(list(old = old, new = new, new_md5 = new_md5, had_record = had_record), auto_unbox = FALSE),
+             file.path(backup, ".journal"))
   move <- function(from, to) {
     dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
     if (!file.rename(from, to)) stop("Could not move ", from, " to ", to, call. = FALSE)
@@ -387,23 +507,57 @@
   ok <- FALSE
   tryCatch({
     if (had_record) move(record_file, file.path(backup, ".record"))
-    for (f in old) { move(file.path(dir, f), file.path(backup, f)); moved_old <- c(moved_old, f) }
+    for (f in old) { move(file.path(dir, f), file.path(backup, "files", f)); moved_old <- c(moved_old, f) }
     for (f in new) { move(file.path(stage, f), file.path(dir, f)); moved_new <- c(moved_new, f) }
-    tmp <- paste0(record_file, ".tmp")
+    # The record is written in the staging folder (never through a path in the output folder), then moved.
+    tmp <- file.path(stage, ".record.tmp")
     writeLines(jsonlite::toJSON(record, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null"), tmp)
     move(tmp, record_file)
     ok <- TRUE
   }, error = function(e) {
     for (f in moved_new) unlink(file.path(dir, f))
-    for (f in moved_old) try(move(file.path(backup, f), file.path(dir, f)), silent = TRUE)
+    for (f in moved_old) try(move(file.path(backup, "files", f), file.path(dir, f)), silent = TRUE)
     if (had_record) try(move(file.path(backup, ".record"), record_file), silent = TRUE)
+    # The backup goes only once everything in it is back; otherwise the next run recovers from it.
+    if (!length(list.files(file.path(backup, "files"), recursive = TRUE, all.files = TRUE)) && !file.exists(file.path(backup, ".record"))) {
+      unlink(backup, recursive = TRUE)
+    }
     stop("Publishing outputs in ", dir, " failed (", conditionMessage(e), "); the previous outputs were restored.", call. = FALSE)
   })
   if (ok) unlink(backup, recursive = TRUE)
   # Empty folders left by retired outputs are removed.
   for (d in unique(dirname(old[dirname(old) != "."]))) {
     p <- file.path(dir, d)
-    if (dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) unlink(p, recursive = TRUE)
+    if (dir.exists(p) && !.is_link(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) unlink(p, recursive = TRUE)
+  }
+  invisible(TRUE)
+}
+
+#' Undo a publication that was killed part-way (power loss, SIGKILL), from its journal
+#'
+#' Runs with the unit's lock held. New files moved in (identified by their MD5 in the journal)
+#' are removed, the previous files and record moved back, and the leftover folders removed.
+#' @keywords internal
+.recover_interrupted <- function(dir, record_file) {
+  prefix <- paste0(".staging-", basename(record_file), "-")
+  cand <- list.files(dir, all.files = TRUE, no.. = TRUE)
+  cand <- cand[startsWith(cand, prefix) & endsWith(cand, ".previous")]
+  for (b in file.path(dir, cand)) {
+    jf <- file.path(b, ".journal")
+    if (!dir.exists(b) || .is_link(b) || !file.exists(jf)) next
+    j <- jsonlite::read_json(jf, simplifyVector = TRUE)
+    new <- as.character(unlist(j$new)); new_md5 <- as.character(unlist(j$new_md5))
+    for (k in seq_along(new)) {
+      p <- file.path(dir, new[k])
+      if (!.is_link(p) && identical(.md5(p), new_md5[k])) unlink(p)
+    }
+    for (f in as.character(unlist(j$old))) {
+      from <- file.path(b, "files", f); to <- file.path(dir, f)
+      if (file.exists(from) && !.exists_any(to)) { dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE); file.rename(from, to) }
+    }
+    if (file.exists(file.path(b, ".record")) && !.exists_any(record_file)) file.rename(file.path(b, ".record"), record_file)
+    message("Recovered the previous outputs of ", basename(record_file), " from an interrupted run.")
+    unlink(c(b, sub("\\.previous$", "", b)), recursive = TRUE)
   }
   invisible(TRUE)
 }
@@ -474,7 +628,14 @@
        aligner = aligner, aligner_bin = if (nzchar(bin)) bin else NA_character_,
        aligner_bin_md5 = if (nzchar(bin)) .md5(bin) else NA_character_,
        aligner_version = if (nzchar(bin)) first_line(bin, if (identical(aligner, "diamond")) "version" else "-version") else NA_character_,
-       other_tools = lapply(paths, function(p) { p <- as.character(p); if (file.exists(p) && !dir.exists(p)) .md5(p) else p }),
+       other_tools = lapply(paths, function(p) {
+         p <- path.expand(as.character(p))
+         if (dir.exists(p)) {
+           # A folder of executables: every file in it, by name and MD5.
+           f <- sort(list.files(p, full.names = TRUE), method = "radix"); f <- f[!dir.exists(f)]
+           stats::setNames(as.list(.md5(f)), basename(f))
+         } else if (file.exists(p)) .md5(p) else p
+       }),
        kaks_calculator = if (is.null(kaks)) NA_character_ else as.character(kaks$version))
 }
 
@@ -562,9 +723,13 @@
   for (k in c("query_fasta", "query_gff", "subject_fasta", "subject_gff")) {
     if (!k %in% names(df)) next
     v <- as.character(df[[k]][i])
-    # A file the comparison names but that does not exist is not read by the later steps; a
-    # record that names a genome is still checked against every one that exists.
-    if (!is.na(v) && nzchar(v) && file.exists(v)) out[[k]] <- .md5(v)
+    if (is.na(v) || !nzchar(v)) next
+    # The comparison must name the files the results came from: one that does not exist cannot be checked.
+    if (!file.exists(v)) {
+      stop("The comparison file names ", v, " (", gsub("_", " ", k), ") for ", df[[1]][i], ", which does not exist, so the ",
+           "results cannot be checked against it. Correct the comparison file.", call. = FALSE)
+    }
+    out[[k]] <- .md5(v)
   }
   out
 }

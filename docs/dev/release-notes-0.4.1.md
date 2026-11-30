@@ -22,17 +22,20 @@ Draft until approved and tagged. Fill in the image digest once the publish workf
 14. `append_annotations` with an output file not ending in `.tsv` wrote its record over the annotation. Now every output has its own record.
 15. Empty InterPro, term enrichment and state-contrast tables lacked columns of a full table, and InterPro wrote no table for an entry type with nothing reported; `covariate_enrichment` failed when no gene had dS above 0. Now each writes a header-only table with every column.
 16. `calculate_dnds` did not identify a configured aligner (`aligner_path`) or kept alignment files, and refused a result when a default was spelled out. Now the executable used is identified by path, MD5 and version, settings are recorded with orthologr's defaults filled in, and every file of the result must be unchanged for reuse.
+17. A rerun could still overwrite files through a symbolic link (the record's temporary file, logs, notices), replace a user's file beside a table that had the step's header, retire a recorded output the user had since replaced, or miss a genome that changed while a step ran or a comparison file naming a genome that no longer exists. Now each file is identified on its own, changed recorded files are left in place, every dependency is checked again before publication, and a publication killed part-way is undone by the next run.
 
 ## What changes for you
 
-- No method, default, or output column changes. Compared with v0.4.0 on the same inputs, CDS, dN/dS and annotated tables are byte-identical for a public genome pair and one further genome set, and the bundled example's downstream outputs differ only in the version number and timestamps.
+- No method or default changes. Compared with v0.4.0 on the same inputs, CDS, dN/dS and annotated tables are byte-identical for a public genome pair and one further genome set, and the bundled example's downstream outputs differ only in the version number and timestamps.
 - New errors where v0.4.0 mixed data up: shared genome file names (also a cached extraction left by v0.4.0); repeated sequence names already failed and now say why.
 - Annotation of genes with colliding GFF IDs changes (corrected). A name that fits two different features is empty, with a warning.
 - Percent-encoded IDs, IDs given only by `Name`, and Ensembl-style `gene:` prefixes are not handled by this release.
 - A column of names or gene IDs that v0.4.0 would have rewritten is now text. A numeric comparison on such a column in `filter_expr` compares text.
 - Upgrading does not repair files already written. Rerun from `extract_cds`, into a new folder.
 - `calculate_dnds` no longer reuses v0.4.0 results (they have no record): rerun with `--overwrite`, or into a new folder. Later steps stop on tables without records, naming the step to rerun, and on records whose genomes, annotations or upstream tables have changed or moved since.
-- Rerunning in a v0.4.0 output folder: a file is replaced only where dndsR can identify it as its own (a table with the header it writes; for CDS files, the QC table beside them; for ideograms, dndsR's SVG). Otherwise the step stops and names the files: move them, or use a new folder.
+- Rerunning in a v0.4.0 output folder: each file is replaced only if dndsR can identify it as its own (a table with the header it writes, an ideogram SVG, a dN/dS provenance file). CDS FASTA files and ideogram PNGs of v0.4.0 cannot be identified: the step stops and names them; move them, or use a new folder.
+- A comparison file must name genomes and GFFs that exist; later steps check them.
+- No output column changes for tables with rows. Header-only tables for empty results now have every column of a full table (InterPro, term enrichment, state contrasts), and InterPro writes one for an entry type with nothing reported.
 - An automatic contrast that a rerun skips (its query genomes now differ) is removed, with the reason in its record.
 - `NA` written as a contig or comparison name still means missing.
 - If every gene of a table has an ambiguous name, `append_annotations` stops (it reports none found) instead of writing an empty table.

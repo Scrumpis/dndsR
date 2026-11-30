@@ -27,6 +27,8 @@ as_dndsr_table <- function(path, query_gff, subject_gff, query_fasta = NA_charac
   ids <- list(query_gff = .md5(query_gff), subject_gff = .md5(subject_gff))
   if (!is.na(query_fasta)) ids$query_fasta <- .md5(query_fasta)
   if (!is.na(subject_fasta)) ids$subject_fasta <- .md5(subject_fasta)
+  # A table changed by hand is recorded afresh: its old record goes first.
+  unlink(.record_of_table(path, dir, comp))
   .publish_scope(dir = dir, record_file = .record_of_table(path, dir, comp),
                  step = if (grepl("_dnds\\.tsv$", path)) "calculate_dnds" else "append_annotations",
                  identities = ids, expr = writeLines(lines, .out(path)))

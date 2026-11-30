@@ -11,6 +11,12 @@
                             header = NULL,
                             expr) {
   dir.create(dirname(log_file), showWarnings = FALSE, recursive = TRUE)
+  # A log replaces only an earlier dndsR log (its first line is "[<tag>] started=..."), never a
+  # link or a file of the user's (R/utils_records.R).
+  .aux_target(log_file, function(p) {
+    first <- readLines(p, n = 1L, warn = FALSE)
+    !length(first) || grepl("^\\[[A-Za-z_./-]+\\] started=", first)
+  })
 
   con <- file(log_file, open = "wt")
 

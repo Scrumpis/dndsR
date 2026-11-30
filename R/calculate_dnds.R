@@ -352,7 +352,8 @@ calculate_dnds <- function(comparison_file = NULL,
       expect <- c(fasta = .md5(fa))
       if (nzchar(gf)) expect <- c(expect, gff = .md5(gf))
       base <- file.path(comp_dir, tools::file_path_sans_ext(basename(fa)))
-      .check_record(cds, paste0(base, "_CDS_record.json"), rerun = "extract_cds with this comparison file", expect = expect)
+      .check_record(cds, paste0(base, "_CDS_record.json"), rerun = "extract_cds with this comparison file", expect = expect,
+                    step = "extract_cds")
       genomes[[paste0(side, "_fasta")]] <- expect[["fasta"]]
       if (nzchar(gf)) genomes[[paste0(side, "_gff")]] <- expect[["gff"]]
     }
@@ -465,6 +466,14 @@ calculate_dnds <- function(comparison_file = NULL,
     record_file <- file.path(comp_dir, paste0(comparison_basename, "_dnds_record.json"))
     # orthologr treats any truthy value (1, "TRUE") as yes: pass it a plain logical and act on the same one.
     if (!is.null(args$store_locally)) args$store_locally <- isTRUE(as.logical(args$store_locally))
+    # Executable paths given relative are relative to the comparison folder, where orthologr ran
+    # before it moved to the staging folder: resolved here, so they mean the same.
+    for (n in intersect(c("aligner_path", "aa_aln_path", "kaks_calc_path", "ortho_path", "cdd.path"), names(args))) {
+      v <- args[[n]]
+      if (is.character(v) && length(v) == 1L && nzchar(v) && !startsWith(path.expand(v), "/")) {
+        args[[n]] <- .resolved_path(file.path(comp_dir, v))
+      }
+    }
     key_settings <- .dnds_key_settings(args, "Comeron")
     identities <- c(.dnds_tool_identity(args, NULL), inp$genomes)
     key <- .string_md5(jsonlite::toJSON(list(.step_versions[["calculate_dnds"]], unname(.md5(c(q_in, s_in))), key_settings, identities),
@@ -549,6 +558,8 @@ calculate_dnds <- function(comparison_file = NULL,
       inputs = c(query_cds = q_in, subject_cds = s_in), settings = key_settings,
       identities = c(identities, list(key = key)),
       legacy = c(basename(c(out_tsv, prov_json)), paste0(sub("\\.gz$", "", basename(c(q_in, s_in))), "_corrupted_cds_seqs.fasta")),
+      # The provenance file of an older dndsR is identified by its fields (tables by their header).
+      identify = function(path) endsWith(path, "_dnds_provenance.json") && .json_has(path, c("dndsR", "orthologr", "query_md5", "subject_md5")),
       expr = compute()
     )
     message("[calculate_dnds] Finished: ", comparison_basename)
