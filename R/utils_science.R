@@ -1,7 +1,7 @@
 #' Choose one representative transcript per gene
 #'
 #' Prefers a transcript with a valid CDS, then the longest CDS, then the first transcript
-#' name, so the choice does not depend on input order.
+#' name in byte order, so the choice depends neither on input order nor on the locale.
 #'
 #' @param tx Transcript names.
 #' @param gene Gene identifier for each transcript.
@@ -13,7 +13,8 @@
 #' @keywords internal
 .select_longest_isoform <- function(tx, gene, length_nt, valid = length_nt %% 3L == 0L) {
   stopifnot(length(tx) == length(gene), length(tx) == length(length_nt), !anyNA(gene))
-  ord <- order(gene, !valid, -length_nt, tx)
+  # Byte (C-locale) order, so the choice among equal-length isoforms is the same on every machine.
+  ord <- order(gene, !valid, -length_nt, tx, method = "radix")
   first <- ord[!duplicated(gene[ord])]
   data.frame(
     gene = gene[first],

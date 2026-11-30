@@ -2,6 +2,28 @@
 
 All outputs for a comparison go in `<output_dir>/<comparison_name>/`. Contrasts go in `<output_dir>/contrast/`. Tables are tab-separated.
 
+## Records, reuse and empty results (v0.4.1)
+
+Every unit of output (one genome's CDS, one comparison's dN/dS or annotated table, one comparison side's enrichment, one contrast) has a `*_record.json` beside it, written last:
+
+| Field | Meaning |
+|---|---|
+| `step`, `step_version`, `record_version`, `status` | The command, the version of its output format and meaning, the record format, and `complete` |
+| `inputs`, `input_paths` | MD5 (taken before the step read them) and path of every input file; paths inside the unit's folder are relative to it |
+| `input_records` | For each input that is itself a dndsR output, the record that lists it |
+| `identities` | What else the result depends on: genome and annotation MD5s carried from earlier steps, software versions and executables (with MD5), resource releases and content MD5s, how gene IDs were matched (`gene_id_correspondence` in contrasts) |
+| `settings` | Every setting that affects the result, after validation, with defaults filled in; a data frame given as a setting is recorded by the MD5 of its content |
+| `rng` | The random-number generator and an MD5 of its state when the step started (bootstrap intervals depend on it) |
+| `counts` | What was found: rows kept, terms tested and reported, and for a table with no rows, or a unit that was retired, why (`status`) |
+| `files` | The files this unit owns, with their MD5s |
+
+- **Reuse.** Only `calculate_dnds` reuses a result, when its record matches the CDS, genomes, annotations, effective settings and software exactly, and every file it lists is unchanged; otherwise it stops and says what differs (`--overwrite` recomputes). Every other step recomputes on every run; `overwrite` is kept for compatibility and ignored there.
+- **Checks before use.** Before a step uses a file that dndsR made, it checks the file against its record, and then every input of that record, and their records in turn, back to the genomes and annotations: each must exist with its recorded MD5, and each record must be complete and of the current format and step version. In batch mode the records must also name the comparison file's current genomes and GFFs. Anything else stops the run, naming the step to rerun; a summary or enrichment of an annotated table whose dN/dS table, CDS or genome has changed since is refused. Records hold absolute paths for inputs outside the unit's folder, so a moved genome is reported as missing: rerun from `extract_cds`.
+- **Inputs that change during a run.** Each input's MD5 is taken before the step reads it and again before publication; if any differs, nothing is published.
+- **Replacing outputs.** A unit is written to a private staging folder, then swapped in for the files its previous record owned, with the record last; a failure restores the previous outputs. Engines that write to their working folder (orthologr's kept alignments and files of discarded sequences) run in the staging folder, so their files belong to the unit too. Files the unit does not own are never written over or removed, and no path is followed through a symbolic link out of the output folder. Without a record (outputs of an older dndsR, or files of your own), an existing file is replaced only if the unit is positively identified as an earlier dndsR output of the same step: one of its new tables has exactly the header of the existing table of that name (or, for ideograms, the SVG carries dndsR's marker). Otherwise the run stops, naming the files, and changes nothing. A `<record>.lock` folder means another process is writing the unit, or one was interrupted: if none is running, remove the lock and run again.
+- **Units no longer produced.** An automatic contrast that a rerun skips (its query genomes now differ) is retired: its files are removed and its record says why. Enrichment units are per comparison side: running one side leaves the other side's results, whose record still describes the settings they were made with.
+- **Empty results.** A table with nothing to report (no genes after filtering, no positive genes, no term reaching the thresholds, no InterPro entry type with a reported term, no matched genes in a contrast) is written with its header (the full set of columns of a non-empty table) only, and its record's `counts` says why.
+
 ## extract_cds
 
 | File | Contents |
@@ -61,6 +83,8 @@ The tested groups: positive genes have `dNdS > pos_threshold` (default 1), and t
 ## dnds_contrast
 
 `contrast/<contrast>_<mode>_<sides>_dnds_contrast.tsv` has `n` paired genes, `mean_dnds_A`, `mean_dnds_B`, `mean_delta` (A minus B), `delta_ci_lower`, `delta_ci_upper`, `wilcox_p_value` (paired signed-rank), `n_pos_A`, `n_pos_B`, `discordant_Apos_Bnon`, `discordant_Anon_Bpos`, `mcnemar_p_two_sided`, and `binom_p_A_gt_B_on_discordant`. No multiple-testing adjustment is applied across contrasts.
+
+Genes of the two comparisons are paired by the focal gene ID. From v0.4.1, batch mode pairs two comparisons only when their focal sides are the same genome and annotation, as recorded when each table was made: automatic all-pairs contrasts skip and list pairs that differ, and an explicit contrast between them stops. `--assume-shared-ids` (`assume_shared_ids = TRUE`) allows it when the IDs are harmonized across genomes; the record's `gene_id_correspondence` then says the correspondence was assumed. In single mode without records, the record says it was not verified.
 
 ## dnds_state_contrast
 

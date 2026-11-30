@@ -41,8 +41,7 @@ columns (lowercased) when present.}
 \item{threads}{Integer threads to use for per-ID annotation. If \code{NULL}/\code{NA},
 uses \code{options(dndsR.threads)} or \code{DNDSR_THREADS}; defaults to 1.}
 
-\item{overwrite}{Logical; in batch mode, skip a comparison if output exists unless
-\code{TRUE}. Default \code{FALSE}.}
+\item{overwrite}{Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}. In batch mode, the dN/dS table must be the one \code{calculate_dnds} wrote from this comparison file's genomes and GFFs (its record is checked); otherwise the run stops, naming the step to rerun.}
 }
 \value{
 In single mode: a data.frame (unless \code{output_file} is provided, in which

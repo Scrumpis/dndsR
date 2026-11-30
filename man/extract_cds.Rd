@@ -36,7 +36,7 @@ extract_cds(
 
 \item{output_dir}{Output directory; one subdir per comparison.}
 
-\item{overwrite}{Overwrite existing outputs if TRUE (default FALSE).}
+\item{overwrite}{Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}. CDS extraction takes about a minute per genome.}
 
 \item{verbose}{Print progress messages if TRUE (default FALSE).}
 

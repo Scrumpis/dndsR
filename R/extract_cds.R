@@ -16,7 +16,7 @@
 #' @param query_gff Path to the query GFF3.
 #' @param subject_gff Path to the subject GFF3 (optional in single-genome mode).
 #' @param output_dir Output directory; one subdir per comparison.
-#' @param overwrite Overwrite existing outputs if TRUE (default FALSE).
+#' @param overwrite Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}. CDS extraction takes about a minute per genome.
 #' @param verbose Print progress messages if TRUE (default FALSE).
 #' @param threads Integer; maximum number of parallel workers (forked processes; default 1).
 #'   In batch mode, workers are applied across unique genome extraction tasks.
@@ -239,16 +239,19 @@ extract_cds <- function(comparison_name = NULL,
       dropped_with_internal_stops = 0L
     )
 
-    if (!overwrite && file.exists(res$cds_path) && !file.exists(res$qc_path)) {
-      message("Regenerating ", res$cds_path, ": it has no QC table, so an older dndsR made it, ",
-              "and those versions could assemble exons incorrectly.")
-    } else if (!overwrite && file.exists(res$cds_path) &&
-        (!export_proteins || file.exists(res$prot_path))) {
-      vmsg("[OK] Existing outputs found for ", basename(out_base),
-           " (use overwrite=TRUE to regenerate).")
-      return(res)
-    }
+    # Always extracted afresh (about a minute per genome), so a CDS file never outlives the genome,
+    # annotation or options it came from. Outputs are published with a record (R/utils_records.R).
+    .publish_scope(
+      dir = dirname(out_base), record_file = paste0(out_base, "_CDS_record.json"), step = "extract_cds",
+      inputs = c(fasta = fasta_path, gff = gff_path),
+      settings = list(group_by = group_by, genetic_code = as.integer(genetic_code), keep_internal_stops = isTRUE(keep_internal_stops),
+                      export_proteins = isTRUE(export_proteins), cds_suffix = cds_suffix, protein_suffix = protein_suffix),
+      legacy = basename(c(res$cds_path, res$prot_path, res$qc_path)),
+      expr = .extract_one_unit(fasta_path, gff_path, out_base, res)
+    )
+  }
 
+  .extract_one_unit <- function(fasta_path, gff_path, out_base, res) {
     vmsg("  - Indexing/opening FASTA: ", basename(fasta_path))
     h <- .open_indexed_fasta(fasta_path)
     on.exit({
@@ -262,6 +265,13 @@ extract_cds <- function(comparison_name = NULL,
     cds_groups2 <- .keep_valid_groups(cds_groups, h$chroms)
     if (length(cds_groups2$cds) == 0L) {
       warning("No CDS matched chromosomes in FASTA for: ", out_base, call. = FALSE)
+      # Explicitly empty outputs, so no earlier CDS remains in their place.
+      writeLines(character(0), .out(res$cds_path))
+      utils::write.table(data.frame(id = character(0), transcript = character(0), n_isoforms = integer(0), length_nt = integer(0),
+                                    multiple_of_3 = logical(0), internal_stop = logical(0), written = logical(0)),
+                         .out(res$qc_path), sep = "\t", quote = FALSE, row.names = FALSE)
+      if (export_proteins) writeLines(character(0), .out(res$prot_path))
+      .record_counts(cds_written = 0L, cds_excluded = 0L, no_cds_matched = TRUE)
       return(res)
     }
 
@@ -286,7 +296,8 @@ extract_cds <- function(comparison_name = NULL,
       stringsAsFactors = FALSE,
       row.names = NULL
     )
-    utils::write.table(qc, res$qc_path, sep = "\t", quote = FALSE, row.names = FALSE)
+    utils::write.table(qc, .out(res$qc_path), sep = "\t", quote = FALSE, row.names = FALSE)
+    .record_counts(cds_written = sum(qc$written), cds_excluded = sum(!qc$written))
     message(sprintf(
       "[extract_cds] %s: %d CDS written; %d excluded (%d length not a multiple of 3, %d in-frame stop). See %s",
       basename(out_base), sum(qc$written), sum(!qc$written),
@@ -296,14 +307,14 @@ extract_cds <- function(comparison_name = NULL,
     ))
     cds <- cds[qc$written]
 
-    Biostrings::writeXStringSet(cds, filepath = res$cds_path, compress = FALSE)
+    Biostrings::writeXStringSet(cds, filepath = .out(res$cds_path), compress = FALSE)
     res$cds_written <- TRUE
 
     if (export_proteins) {
       vmsg("  - Translating CDS -> proteins (genetic code ", genetic_code, ")")
       aa <- .translate_cds(cds, genetic_code = genetic_code, keep_internal_stops = keep_internal_stops)
       res$dropped_with_internal_stops <- attr(aa, "dropped_with_internal_stops")
-      Biostrings::writeXStringSet(aa, filepath = res$prot_path, compress = FALSE)
+      Biostrings::writeXStringSet(aa, filepath = .out(res$prot_path), compress = FALSE)
       res$prot_written <- TRUE
     }
 

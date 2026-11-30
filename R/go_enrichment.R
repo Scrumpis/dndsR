@@ -130,6 +130,7 @@ go_enrichment <- function(
   if (is.na(threads) || threads < 1L) threads <- 1L
   message(sprintf("[go_enrichment] threads=%d (pid=%d)", threads, Sys.getpid()))
   warning(.enrichment_notice("go_enrichment"), call. = FALSE)
+  record_settings <- .settings_from_formals(go_enrichment, environment())
   notice_settings <- list(algorithm = algorithm, statistic = statistic, pos_threshold = pos_threshold, max_dnds = max_dnds,
                           filter_expr = filter_expr, node_min = node_min, p_adjust = p_adjust, adjust_scope = adjust_scope,
                           ontologies = ontologies, sides = sides)
@@ -450,6 +451,20 @@ go_enrichment <- function(
   base_exclude_set <- .build_exclude_set(exclude_gos)
 
   # Tests one ontology, without correcting or writing, so a family can span ontologies.
+  .go_out_file <- function(comp, comp_dir, side, ont) {
+    file.path(
+      comp_dir,
+      sprintf(
+        "%s_%s_GO_%s_topGO_%s_%s.tsv",
+        comp,
+        if (side == "query") "q" else "s",
+        ont,
+        algorithm,
+        statistic
+      )
+    )
+  }
+
   .test_one <- function(d, side, ont, comp, comp_dir, runTest_args = NULL) {
     ont <- as.character(ont)
     if (length(ont) != 1L) ont <- ont[[1L]]
@@ -626,17 +641,7 @@ go_enrichment <- function(
     )
     if (!isTRUE(include_definition)) out$term_def <- NULL
 
-    out_file <- file.path(
-      comp_dir,
-      sprintf(
-        "%s_%s_GO_%s_topGO_%s_%s.tsv",
-        comp,
-        if (side == "query") "q" else "s",
-        ont,
-        algorithm,
-        statistic
-      )
-    )
+    out_file <- .go_out_file(comp, comp_dir, side, ont)
 
     # An ontology with no positive genes writes nothing, but its terms were tested, so they
     # stay in a global family: whether to count them must not depend on the outcome.
@@ -659,7 +664,7 @@ go_enrichment <- function(
     sorted <- order(out$p_adj, out$raw_p, -out$enrichment, out$GO_ID)
     utils::write.table(
       out[sorted, ],
-      file = out_file,
+      file = .out(out_file),
       sep = "\t",
       quote = FALSE,
       row.names = FALSE
@@ -744,9 +749,9 @@ go_enrichment <- function(
         dev_fun <- .svg_device()
 
         if (!is.null(dev_fun)) {
-          ggplot2::ggsave(out_svg, gg, device = dev_fun, width = 11, height = 9)
+          ggplot2::ggsave(.out(out_svg), gg, device = dev_fun, width = 11, height = 9)
         } else {
-          ggplot2::ggsave(out_svg, gg, width = 11, height = 9)
+          ggplot2::ggsave(.out(out_svg), gg, width = 11, height = 9)
         }
       }
     }
@@ -760,8 +765,7 @@ go_enrichment <- function(
       r <- .test_one(d, side, ont, comp, comp_dir, runTest_args = topgo_dots)
       if (!is.null(r)) tested[[ont]] <- r
     }
-    if (!length(tested)) return(character(0))
-    if (identical(adjust_scope, "global")) {
+    if (length(tested) && identical(adjust_scope, "global")) {
       fam <- .adjust_family(unlist(lapply(tested, function(r) r$out$raw_p), use.names = FALSE))
       ends <- cumsum(vapply(tested, function(r) nrow(r$out), integer(1)))
       starts <- c(1L, utils::head(ends, -1L) + 1L)
@@ -769,7 +773,7 @@ go_enrichment <- function(
         tested[[i]]$out$p_adj <- fam$p_adj[starts[i]:ends[i]]
         tested[[i]]$out$n_tested <- fam$n_tested
       }
-    } else {
+    } else if (length(tested)) {
       for (i in seq_along(tested)) {
         fam <- .adjust_family(tested[[i]]$out$raw_p)
         tested[[i]]$out$p_adj <- fam$p_adj
@@ -777,7 +781,26 @@ go_enrichment <- function(
       }
     }
     paths <- character(0)
-    for (r in tested) if (r$n_pos > 0L) paths <- c(paths, .write_one(r))
+    for (ont in ontologies) {
+      r <- tested[[ont]]
+      if (!is.null(r) && r$n_pos > 0L) {
+        paths <- c(paths, .write_one(r))
+        do.call(.record_counts, stats::setNames(list(list(status = "reported", positive_genes = r$n_pos, tested = nrow(r$out))),
+                                                basename(r$out_file)))
+        next
+      }
+      # No result is still a result: a header-only table and the reason in the record.
+      f <- .go_out_file(comp, comp_dir, side, ont)
+      cols <- c("GO_ID", "term_name", if (isTRUE(include_definition)) "term_def", "annotated", "significant", "raw_p", "p_adj",
+                "p_adjust_method", "adjust_scope", "n_tested", "enrichment", "label", "side", "ontology", "comparison")
+      utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), file = .out(f),
+                         sep = "\t", quote = FALSE, row.names = FALSE)
+      why <- if (is.null(r)) "no genes, GO terms or testable terms" else sprintf("no positive genes (%d terms tested)", nrow(r$out))
+      do.call(.record_counts, stats::setNames(list(list(status = why, positive_genes = if (is.null(r)) 0L else r$n_pos,
+                                                         tested = if (is.null(r)) 0L else nrow(r$out))), basename(f)))
+      message(sprintf("[go_enrichment] %s %s %s: nothing reported (%s); wrote a header-only %s", comp, side, ont, why, basename(f)))
+      paths <- c(paths, f)
+    }
     paths
   }
 
@@ -830,7 +853,12 @@ go_enrichment <- function(
           sprintf("[go_enrichment] pid=%d threads=%d", Sys.getpid(), threads)
         ),
         expr = {
-          .run_comp_side(comp, comp_dir, side)
+          in_file <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
+          .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "append_annotations with this comparison file",
+                        expect = .genome_expect(df, i), step = "append_annotations")
+          .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_go_enrichment_record.json", comp, side)),
+                         step = "go_enrichment", inputs = c(table = in_file), settings = record_settings,
+                         identities = .go_identity(), expr = .run_comp_side(comp, comp_dir, side))
         }
       )
     }
@@ -877,9 +905,9 @@ go_enrichment <- function(
       header = c(
         sprintf("[go_enrichment] comp=%s side=%s", comp_name, sd)
       ),
-      expr = {
-        .run_side(d, sd, comp_name, comp_dir)
-      }
+      expr = .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_go_enrichment_record.json", comp_name, sd)),
+                            step = "go_enrichment", inputs = c(table = dnds_annot_file), settings = record_settings,
+                            identities = .go_identity(), expr = .run_side(d, sd, comp_name, comp_dir))
     )
 
   }

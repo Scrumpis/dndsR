@@ -122,15 +122,22 @@ test_that("a provenance record identifies the inputs", {
   expect_match(.provenance_mismatch("does-not-exist.json", "a", "b"), "older dndsR")
 })
 
-test_that("existing outputs without a QC table are not reused", {
+test_that("existing CDS outputs are never reused: extraction is always done afresh", {
   dir.create("stale")
   writeLines(c(">spA_g01", "ACGT"), "stale/spA_CDS.fasta")
   writeLines(c(">spB_g01", "ACGT"), "stale/spB_CDS.fasta")
-  expect_message(
-    extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = "."),
-    "Regenerating"
-  )
+  # A FASTA of the output's name, with nothing that identifies it as dndsR's: refused, unchanged.
+  expect_error(suppressMessages(extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = ".")),
+               "cannot identify")
+  expect_identical(readLines("stale/spA_CDS.fasta"), c(">spA_g01", "ACGT"))
+  # An earlier dndsR's output (v0.4.0 wrote the QC table, with this header, beside the CDS): replaced.
+  writeLines(c("id\ttranscript\tn_isoforms\tlength_nt\tmultiple_of_3\tinternal_stop\twritten", "spA_g01\tt\t1\t4\tFALSE\tNA\tTRUE"),
+             "stale/spA_CDS_qc.tsv")
+  suppressMessages(extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = "."))
   expect_gt(file.info("stale/spA_CDS.fasta")$size, 1000)
+  expect_true(file.exists("stale/spA_CDS_record.json"))
+  # An unrelated file in the folder is left alone.
+  expect_identical(readLines("stale/spB_CDS.fasta"), c(">spB_g01", "ACGT"))
 })
 
 test_that("proteins can be exported and match the CDS", {

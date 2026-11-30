@@ -821,9 +821,9 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
 
     dev_fun <- .svg_device()
     if (!is.null(dev_fun)) {
-      ggplot2::ggsave(out_svg, gg, device = dev_fun, width = 11, height = 9)
+      ggplot2::ggsave(.out(out_svg), gg, device = dev_fun, width = 11, height = 9)
     } else {
-      ggplot2::ggsave(out_svg, gg, width = 11, height = 9)
+      ggplot2::ggsave(.out(out_svg), gg, width = 11, height = 9)
     }
 
     invisible(NULL)
@@ -1290,8 +1290,14 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
     best_coverage = best_cov,
     backtrack = backtrack_meta,
     entries_provenance = el$provenance,
-    tree_provenance = tr$provenance
+    tree_provenance = tr$provenance,
+    # The resources actually used, by content (wherever they came from).
+    entries_content = if (is.data.frame(el$df)) .data_identity(el$df) else NA_character_,
+    tree_content = if (is.data.frame(tree_df)) .data_identity(tree_df) else NA_character_
   )
+  # Every result-affecting argument, as given after validation (threads and folders excluded).
+  .ipr_settings <- lapply(mget(setdiff(names(formals(sys.function())), c("dnds_annot_file", "comparison_file", "output_dir", "threads")),
+                               envir = environment()), function(v) if (is.function(v) || is.language(v)) paste(deparse(v), collapse = " ") else v)
 
   # ---------- exclusions (now using loaded tree_df if asked) ----------
   exclude_seeds <- exclude_ids
@@ -1498,6 +1504,18 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
     st
   }
 
+  # No result is still a result: a header-only table, and the reason in the record.
+  .ipr_empty <- function(out_tsv, reason) {
+    cols <- c("IPR", "pos_count", "nonpos_count", "pos_total", "nonpos_total", "odds_ratio", "ci_lower", "ci_upper", "p_value",
+              "total_count", "enrichment", "ENTRY_TYPE", "ENTRY_NAME", "label", "p_adjust_method", "n_tested", "adjust_scope",
+              "p_adj", "side", "comparison")
+    utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), file = .out(out_tsv),
+                       sep = "\t", quote = FALSE, row.names = FALSE)
+    do.call(.record_counts, stats::setNames(list(list(status = reason, reported = 0L)), basename(out_tsv)))
+    message("[ipr_enrichment] nothing reported (", reason, "); wrote a header-only ", basename(out_tsv))
+    out_tsv
+  }
+
   # ---------- NEW: run a single (comparison, side) ----------
   .run_comp_side <- function(comp_name, comp_dir, side) {
     in_file <- file.path(comp_dir, paste0(comp_name, "_dnds_annot.tsv"))
@@ -1510,6 +1528,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
     strat_types <- .infer_strat_types(d)
     if (isTRUE(stratify_by_type) && (is.null(strat_types) || !length(strat_types))) {
       message("No InterPro ENTRY_TYPEs detected in ", in_file, "; skipping stratified analysis.")
+      .record_counts(status = "no InterPro entry types detected; nothing tested")
       return(character(0))
     }
 
@@ -1522,11 +1541,22 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
       comp_dir = comp_dir,
       stratified_types = if (isTRUE(stratify_by_type)) strat_types else NULL
     )
-    if (!length(slices)) return(character(0))
+    if (!length(slices) && !isTRUE(stratify_by_type)) {
+      return(.ipr_empty(file.path(comp_dir, sprintf("%s_%s_IPR_enrichment.tsv", comp_name, if (side == "query") "q" else "s")),
+                        "no genes or terms to test"))
+    }
+    # Stratified: one table per entry type present in the data; a type with nothing reported gets a
+    # header-only table, so no table from an earlier run stands in for it.
+    strat_file <- function(tp) file.path(comp_dir, sprintf("%s_%s_IPR_%s_enrichment.tsv", comp_name, if (side == "query") "q" else "s", .sanitize_type(tp)))
+    if (!length(slices)) {
+      return(vapply(strat_types, function(tp) .ipr_empty(strat_file(tp), "no genes or terms to test"), ""))
+    }
 
     if (isTRUE(stratify_by_type)) {
       allres <- do.call(rbind, Filter(function(x) is.data.frame(x) && nrow(x) > 0, slices))
-      if (!nrow(allres)) return(character(0))
+      if (is.null(allres) || !nrow(allres)) {
+        return(vapply(strat_types, function(tp) .ipr_empty(strat_file(tp), "no terms reported for this entry type"), ""))
+      }
       allres$side <- side
       allres$comparison <- comp_name
 
@@ -1545,7 +1575,8 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
           )
         )
 
-        utils::write.table(sub, file = out_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+        utils::write.table(sub, file = .out(out_tsv), sep = "\t", quote = FALSE, row.names = FALSE)
+        do.call(.record_counts, stats::setNames(list(list(status = "reported", reported = nrow(sub))), basename(out_tsv)))
 
         out_svg <- sub("_enrichment.tsv$", sprintf("_enrichment_top%d.svg", top_n), out_tsv)
         .write_plot(
@@ -1557,18 +1588,20 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
         )
         outs <- c(outs, out_tsv)
       }
+      for (tp in setdiff(strat_types, unique(allres$ENTRY_TYPE))) outs <- c(outs, .ipr_empty(strat_file(tp), "no terms reported for this entry type"))
     } else {
       res <- slices[[1]]
-      if (is.null(res) || !nrow(res)) return(character(0))
-      res$side <- side
-      res$comparison <- comp_name
-      res <- res[order(res$p_adj, -res$enrichment, res$IPR), , drop = FALSE]
-
       out_tsv <- file.path(
         comp_dir,
         sprintf("%s_%s_IPR_enrichment.tsv", comp_name, if (side == "query") "q" else "s")
       )
-      utils::write.table(res, file = out_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+      if (is.null(res) || !nrow(res)) return(.ipr_empty(out_tsv, "no terms reported"))
+      res$side <- side
+      res$comparison <- comp_name
+      res <- res[order(res$p_adj, -res$enrichment, res$IPR), , drop = FALSE]
+
+      utils::write.table(res, file = .out(out_tsv), sep = "\t", quote = FALSE, row.names = FALSE)
+      do.call(.record_counts, stats::setNames(list(list(status = "reported", reported = nrow(res))), basename(out_tsv)))
 
       out_svg <- sub("_enrichment.tsv$", "_enrichment_top20.svg", out_tsv)
       .write_plot(
@@ -1591,13 +1624,11 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
                                  timestamp  = format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")))
     lock <- file.path(comp_dir, sprintf(".%s_interpro_provenance.lock", comp_name))
 
-    got_lock <- FALSE
-    try({
-      got_lock <- isTRUE(file.create(lock))
-    }, silent = TRUE)
+    # dir.create is exclusive (file.create is not): only one parallel side writes this file.
+    got_lock <- isTRUE(dir.create(lock, showWarnings = FALSE))
 
     if (isTRUE(got_lock)) {
-      on.exit(try(unlink(lock), silent = TRUE), add = TRUE)
+      on.exit(try(unlink(lock, recursive = TRUE), silent = TRUE), add = TRUE)
       .write_provenance(comp_dir, comp_name, prov)
     }
     invisible(NULL)
@@ -1634,7 +1665,12 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
           sprintf("[ipr_enrichment] pid=%d threads=%d", Sys.getpid(), threads)
         ),
         expr = {
-          .run_comp_side(comp, comp_dir, side)
+          in_file <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
+          .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "append_annotations with this comparison file",
+                        expect = .genome_expect(df, i), step = "append_annotations")
+          .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_ipr_enrichment_record.json", comp, side)),
+                         step = "ipr_enrichment", inputs = c(table = in_file), settings = .ipr_settings,
+                         identities = list(resources = .prov_common), expr = .run_comp_side(comp, comp_dir, side))
         }
       )
 
@@ -1669,9 +1705,9 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
         sprintf("[ipr_enrichment] comp=%s side=%s", comp_name, sd),
         sprintf("[ipr_enrichment] pid=%d threads=%d", Sys.getpid(), threads)
       ),
-      expr = {
-        .run_comp_side(comp_name, comp_dir, sd)
-      }
+      expr = .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_ipr_enrichment_record.json", comp_name, sd)),
+                            step = "ipr_enrichment", inputs = c(table = dnds_annot_file), settings = .ipr_settings,
+                            identities = list(resources = .prov_common), expr = .run_comp_side(comp_name, comp_dir, sd))
     )
 
     .write_prov_once(comp_dir, comp_name)

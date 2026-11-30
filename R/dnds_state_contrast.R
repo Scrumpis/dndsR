@@ -835,15 +835,33 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
   # -----------------------------
   # Pairwise runner (table already has group_col)
   # -----------------------------
-  .run_one_pairwise_table <- function(d, label, out_dir) {
+  .run_one_pairwise_table <- function(d, label, out_dir, in_file = NA_character_) {
+    prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
+    .publish_scope(dir = out_dir, record_file = file.path(out_dir, sprintf("%s_dnds_state_contrasts_record.json", prefix)),
+                   step = "dnds_state_contrast", inputs = c(table = in_file, regions = if (is.character(regions_file)) regions_file else NA_character_),
+                   settings = state_settings, expr = .pairwise_body(d, label, out_dir))
+  }
+
+  # No result is still a result: a header-only table, and the reason in the record.
+  .state_empty <- function(out_dir, label, reason) {
+    prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
+    out_tsv <- file.path(out_dir, sprintf("%s_dnds_state_contrasts.tsv", prefix))
+    cols <- c("label", "level", "scope", "side", "state", "groupA", "groupB", "contrast", "contrast_label", "model", "log_or", "se",
+              "log_or_ci_lower", "log_or_ci_upper", "p_value", "p_adj", "odds_ratio", "or_ci_lower", "or_ci_upper",
+              "pos_threshold", "neutral_lower", "neutral_upper", "max_dnds", "min_n_per_group", "fdr_method")
+    utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), .out(out_tsv),
+                       sep = "\t", quote = FALSE, row.names = FALSE)
+    .record_counts(status = reason, contrasts = 0L)
+    warning("[dnds_state_contrast] ", reason, " for: ", label, "; wrote a header-only ", basename(out_tsv), call. = FALSE)
+    list(results = NULL, paths = out_tsv)
+  }
+
+  .pairwise_body <- function(d, label, out_dir) {
     if (!group_col %in% names(d)) stop("Missing group_col: ", group_col)
     if (!dnds_col %in% names(d)) stop("Missing dnds_col: ", dnds_col)
 
     d <- .filter_dnds(d, dnds_col = dnds_col, filter_expr = filter_expr, max_dnds = max_dnds)
-    if (!nrow(d)) {
-      warning("[dnds_state_contrast/pairwise] No rows after filtering for: ", label)
-      return(list(results = NULL, paths = character(0)))
-    }
+    if (!nrow(d)) return(.state_empty(out_dir, label, "No rows after filtering"))
 
     scopes_pw <- scopes
     if (!is.null(regions) && "region" %in% scopes_pw) {
@@ -918,10 +936,7 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
       }
     }
 
-    if (!length(all_res)) {
-      warning("[dnds_state_contrast/pairwise] No models fit for: ", label)
-      return(list(results = NULL, paths = character(0)))
-    }
+    if (!length(all_res)) return(.state_empty(out_dir, label, "No models fit"))
 
     res <- do.call(rbind, all_res)
 
@@ -947,14 +962,15 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
     prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
 
     out_tsv <- file.path(out_dir, sprintf("%s_dnds_state_contrasts.tsv", prefix))
-    utils::write.table(res, out_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+    utils::write.table(res, .out(out_tsv), sep = "\t", quote = FALSE, row.names = FALSE)
+    .record_counts(status = "fitted", contrasts = nrow(res))
     out_paths <- c(out_tsv)
 
     if (isTRUE(make_plots)) {
       out_pdf <- file.path(out_dir, sprintf("%s_dnds_state_contrasts_forest.pdf", prefix))
       out_png <- file.path(out_dir, sprintf("%s_dnds_state_contrasts_forest.png", prefix))
-      .plot_state_forest(res, out_pdf, base_family = base_family, facet_by = "scope")
-      .plot_state_forest(res, out_png, base_family = base_family, facet_by = "scope", dpi = 600)
+      .plot_state_forest(res, .out(out_pdf), base_family = base_family, facet_by = "scope")
+      .plot_state_forest(res, .out(out_png), base_family = base_family, facet_by = "scope", dpi = 600)
       out_paths <- c(out_paths, out_pdf, out_png)
     }
 
@@ -1116,26 +1132,34 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
     prefix <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else label
 
     out_tsv <- file.path(out_dir, sprintf("%s_dnds_state_contrasts.tsv", prefix))
-    utils::write.table(res, out_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+    utils::write.table(res, .out(out_tsv), sep = "\t", quote = FALSE, row.names = FALSE)
+    .record_counts(status = "fitted", contrasts = nrow(res))
     out_paths <- c(out_tsv)
 
     for (scp in names(gene_tbl_by_scope)) {
       gt <- gene_tbl_by_scope[[scp]]
       out_gt <- file.path(out_dir, sprintf("%s_gene_table_%s.tsv", prefix, scp))
-      utils::write.table(gt, out_gt, sep = "\t", quote = FALSE, row.names = FALSE)
+      utils::write.table(gt, .out(out_gt), sep = "\t", quote = FALSE, row.names = FALSE)
       out_paths <- c(out_paths, out_gt)
     }
 
     if (isTRUE(make_plots)) {
       out_pdf <- file.path(out_dir, sprintf("%s_dnds_state_contrasts_forest.pdf", prefix))
       out_png <- file.path(out_dir, sprintf("%s_dnds_state_contrasts_forest.png", prefix))
-      .plot_state_forest(res, out_pdf, base_family = base_family, facet_by = "scope")
-      .plot_state_forest(res, out_png, base_family = base_family, facet_by = "scope", dpi = 600)
+      .plot_state_forest(res, .out(out_pdf), base_family = base_family, facet_by = "scope")
+      .plot_state_forest(res, .out(out_png), base_family = base_family, facet_by = "scope", dpi = 600)
       out_paths <- c(out_paths, out_pdf, out_png)
     }
 
     list(results = res, paths = out_paths, gene_table = gene_tbl_by_scope)
   }
+
+  state_settings <- list(level = level, dnds_col = dnds_col, group_col = group_col, random_effect_col = random_effect_col,
+                         pos_threshold = pos_threshold, neutral_lower = neutral_lower, neutral_upper = neutral_upper,
+                         max_dnds = max_dnds, filter_expr = if (is.null(filter_expr)) NULL else paste(deparse(filter_expr), collapse = " "),
+                         min_n_per_group = min_n_per_group, fdr_method = fdr_method, regions_file = regions_file,
+                         region_seq_col = region_seq_col, region_start_col = region_start_col, region_end_col = region_end_col,
+                         region_name_col = region_name_col, side = side, scopes = scopes, make_plots = isTRUE(make_plots))
 
   # --------------------
   # Mode dispatch
@@ -1164,8 +1188,10 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
       }
 
       if (level == "pairwise") {
+        .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "the earlier steps with this comparison file",
+                      expect = .genome_expect(cf, i), step = "append_annotations")
         d <- .read_tsv(in_file)
-        run <- .run_one_pairwise_table(d, label = comp, out_dir = comp_dir)
+        run <- .run_one_pairwise_table(d, label = comp, out_dir = comp_dir, in_file = in_file)
         outs_all[[comp]] <- run$results
         paths_all <- c(paths_all, run$paths)
       } else {
@@ -1192,7 +1218,7 @@ dnds_state_contrast <- function(level            = c("pairwise", "gene"),
     label <- if (!is.null(out_prefix) && nzchar(out_prefix)) out_prefix else sub("\\.tsv$", "", basename(dnds_table_file))
     out_dir <- dirname(dnds_table_file)
 
-    return(invisible(.run_one_pairwise_table(d, label = label, out_dir = out_dir)))
+    return(invisible(.run_one_pairwise_table(d, label = label, out_dir = out_dir, in_file = dnds_table_file)))
   }
 
   # gene single mode

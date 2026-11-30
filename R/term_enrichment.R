@@ -124,6 +124,7 @@ term_enrichment <- function(dnds_annot_file = NULL,
   message(sprintf("[term_enrichment] threads=%d (pid=%d)", threads, Sys.getpid()))
   .require_numeric_threshold(pos_threshold, "term_enrichment")
   warning(.enrichment_notice("term_enrichment"), call. = FALSE)
+  record_settings <- .settings_from_formals(term_enrichment, environment())
   notice_settings <- list(terms = terms, exclude_terms = exclude_terms, sides = sides, pos_threshold = pos_threshold, max_dnds = max_dnds,
                           filter_expr = filter_expr, min_total = min_total, min_pos = min_pos, fdr_method = fdr_method)
   if (isTRUE(make_plots) && threads > 8L && !is.null(comparison_file)) {
@@ -552,8 +553,24 @@ term_enrichment <- function(dnds_annot_file = NULL,
 
     if (!col %in% names(d) || !is.character(d[[col]])) return(NULL)
 
+    out_tsv <- file.path(comp_dir, sprintf("%s_%s_%s_enrichment.tsv", comp_name, if (side == "query") "q" else "s",
+                                           toupper(.sanitize_type(term_type))))
+    # No result is still a result: a header-only table, and the reason in the record, so no table
+    # from an earlier run can stand in for it.
+    empty <- function(reason, eligible = 0L, positives = 0L, tested = 0L) {
+      cols <- c("term", "pos_count", "nonpos_count", "pos_total", "nonpos_total", "odds_ratio", "p_value", "total_count",
+                "enrichment", "p_adjust_method", "n_tested", "p_adj", "side", "term_type", "term_name", "label")
+      utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), file = .out(out_tsv),
+                         sep = "\t", quote = FALSE, row.names = FALSE)
+      do.call(.record_counts, stats::setNames(list(list(status = reason, eligible_genes = eligible, positive_genes = positives,
+                                                         tested = tested, reported = 0L)), basename(out_tsv)))
+      message(sprintf("[term_enrichment] %s %s %s: no terms reported (%s); wrote a header-only %s",
+                      comp_name, side, toupper(term_type), reason, basename(out_tsv)))
+      out_tsv
+    }
+
     df <- .apply_filter(d)
-    if (!nrow(df)) return(NULL)
+    if (!nrow(df)) return(empty("no genes left after filtering"))
     pos <- df[df$dNdS > pos_threshold, , drop = FALSE]
 
     sep_here <- .best_sep(df[[col]], seps = term_seps)
@@ -578,31 +595,30 @@ term_enrichment <- function(dnds_annot_file = NULL,
     }
 
     res <- .fisher_enrichment(vec_all, vec_pos, sep = sep_here, drop_empty = drop_rows_without_term)
-    if (is.null(res) || !nrow(res)) return(NULL)
+    if (is.null(res) || !nrow(res)) return(empty("no positive genes, or no terms", nrow(df), nrow(pos)))
 
     # The tested family must not depend on the outcome, and pos_count is the outcome.
     res <- res[res$total_count >= min_total, , drop = FALSE]
-    if (!nrow(res)) return(NULL)
+    if (!nrow(res)) return(empty("no term reaches min_total", nrow(df), nrow(pos)))
 
     res <- .adjust_pvals(res)
+    n_tested <- nrow(res)
 
     res <- res[res$pos_count >= min_pos, , drop = FALSE]
-    if (!nrow(res)) return(NULL)
+    if (!nrow(res)) return(empty("no tested term reaches min_pos", nrow(df), nrow(pos), n_tested))
 
     res$side <- side
     res$term_type <- term_type
     res <- .attach_metadata(res, meta)
     res <- res[order(res$p_adj, -res$enrichment, res$term), , drop = FALSE]
 
-    out_tsv <- file.path(comp_dir, sprintf("%s_%s_%s_enrichment.tsv",
-                                           comp_name,
-                                           if (side == "query") "q" else "s",
-                                           toupper(.sanitize_type(term_type))))
-    utils::write.table(res, file = out_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+    utils::write.table(res, file = .out(out_tsv), sep = "\t", quote = FALSE, row.names = FALSE)
+    do.call(.record_counts, stats::setNames(list(list(status = "reported", eligible_genes = nrow(df), positive_genes = nrow(pos),
+                                                       tested = n_tested, reported = nrow(res))), basename(out_tsv)))
 
     if (isTRUE(make_plots)) {
       out_svg <- sub("_enrichment.tsv$", "_enrichment_top20.svg", out_tsv)
-      .write_plot(res, sprintf("%s (%s)", toupper(term_type), side), out_svg)
+      .write_plot(res, sprintf("%s (%s)", toupper(term_type), side), .out(out_svg))
     }
 
     out_tsv
@@ -623,6 +639,7 @@ term_enrichment <- function(dnds_annot_file = NULL,
 
     if (!length(det$term_set)) {
       .msg("No eligible term columns found in ", in_file, "; skipping.")
+      .record_counts(status = "no eligible term columns")
       return(character(0))
     }
 
@@ -668,7 +685,12 @@ term_enrichment <- function(dnds_annot_file = NULL,
           sprintf("[term_enrichment] pid=%d threads=%d", Sys.getpid(), threads)
         ),
         expr = {
-          .run_one_comparison(comp, comp_dir, sides_run = side)
+          in_file <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
+          .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "append_annotations with this comparison file",
+                        expect = .genome_expect(df, i), step = "append_annotations")
+          .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_term_enrichment_record.json", comp, side)),
+                         step = "term_enrichment", inputs = c(table = in_file), settings = record_settings,
+                         expr = .run_one_comparison(comp, comp_dir, sides_run = side))
         }
       )
     }
@@ -704,7 +726,8 @@ term_enrichment <- function(dnds_annot_file = NULL,
         sprintf("[term_enrichment] comp=%s side=%s", comp_name, sd),
         sprintf("[term_enrichment] pid=%d threads=%d", Sys.getpid(), threads)
       ),
-      expr = {
+      expr = .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, sprintf("%s_%s_term_enrichment_record.json", comp_name, sd)),
+                            step = "term_enrichment", inputs = c(table = dnds_annot_file), settings = record_settings, expr = {
         d <- .read_dnds_annot(dnds_annot_file)
         d <- .coerce_qs_cols_to_char(d)
 
@@ -721,7 +744,7 @@ term_enrichment <- function(dnds_annot_file = NULL,
           if (!is.null(p)) outs <- c(outs, p)
         }
         outs
-      }
+      })
     )
   }
 

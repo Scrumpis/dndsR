@@ -22,6 +22,6 @@ ordered by gene.
 }
 \description{
 Prefers a transcript with a valid CDS, then the longest CDS, then the first transcript
-name, so the choice does not depend on input order.
+name in byte order, so the choice depends neither on input order nor on the locale.
 }
 \keyword{internal}

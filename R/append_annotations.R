@@ -20,8 +20,7 @@
 #'   columns (lowercased) when present.
 #' @param threads Integer threads to use for per-ID annotation. If \code{NULL}/\code{NA},
 #'   uses \code{options(dndsR.threads)} or \code{DNDSR_THREADS}; defaults to 1.
-#' @param overwrite Logical; in batch mode, skip a comparison if output exists unless
-#'   \code{TRUE}. Default \code{FALSE}.
+#' @param overwrite Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}. In batch mode, the dN/dS table must be the one \code{calculate_dnds} wrote from this comparison file's genomes and GFFs (its record is checked); otherwise the run stops, naming the step to rerun.
 #'
 #' @details
 #' In batch mode, each comparison is expected at:
@@ -540,10 +539,23 @@ append_annotations <- function(dnds_file = NULL,
 
     if (!is.null(out_path)) {
       vmsg(sprintf("Writing: %s", out_path))
-      utils::write.table(d, file = out_path, sep = "\t", quote = FALSE, row.names = FALSE)
+      utils::write.table(d, file = .out(out_path), sep = "\t", quote = FALSE, row.names = FALSE)
+      .record_counts(rows = nrow(d))
       return(out_path)
     }
     d
+  }
+
+  # Annotation is always recomputed (seconds to minutes), and a written table is published with a
+  # record of the dN/dS table, GFFs and patterns it came from.
+  .annotate_to_file <- function(dnds_path, q_gff, s_gff, out_path, threads, identities = list()) {
+    .publish_scope(
+      dir = dirname(out_path), record_file = .record_path_for(out_path), step = "append_annotations",
+      inputs = c(dnds = dnds_path, query_gff = q_gff, subject_gff = s_gff),
+      settings = list(custom = if (is.null(custom)) NULL else as.character(custom)), identities = identities,
+      legacy = basename(out_path),
+      expr = .annotate_single(dnds_path, q_gff, s_gff, out_path, threads = threads)
+    )
   }
 
   ## ---------- batch vs single ----------
@@ -560,14 +572,13 @@ append_annotations <- function(dnds_file = NULL,
       dnds_path <- file.path(comp_dir, paste0(comp, "_dnds.tsv"))
       out_path  <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
 
-      if (!isTRUE(overwrite) && file.exists(out_path) && file.info(out_path)$size > 0) {
-        vmsg(sprintf("[%s] exists; skipping (use overwrite=TRUE to regenerate).", basename(out_path)))
-        out_paths <- c(out_paths, out_path)
-        next
-      }
-
+      # The dN/dS table must be the one calculate_dnds wrote, from genomes annotated by these GFFs.
+      rec <- .check_record(dnds_path, file.path(comp_dir, paste0(comp, "_dnds_record.json")),
+                           rerun = "extract_cds and calculate_dnds with this comparison file",
+                           expect = .genome_expect(df, i), step = "calculate_dnds")
       vmsg(sprintf("[%s] reading GFFs & appending annotations...", comp))
-      out <- .annotate_single(dnds_path, df$query_gff[i], df$subject_gff[i], out_path, threads = threads)
+      out <- .annotate_to_file(dnds_path, df$query_gff[i], df$subject_gff[i], out_path, threads = threads,
+                               identities = rec$identities[intersect(c("query_fasta", "query_gff", "subject_fasta", "subject_gff"), names(rec$identities))])
       vmsg(sprintf("[%s] wrote %s", comp, out))
       out_paths <- c(out_paths, out)
     }
@@ -578,5 +589,6 @@ append_annotations <- function(dnds_file = NULL,
   if (is.null(dnds_file) || is.null(query_gff) || is.null(subject_gff)) {
     stop("Provide either comparison_file (batch) OR dnds_file + query_gff + subject_gff (single).")
   }
-  .annotate_single(dnds_file, query_gff, subject_gff, output_file, threads = threads)
+  if (is.null(output_file)) return(.annotate_single(dnds_file, query_gff, subject_gff, NULL, threads = threads))
+  .annotate_to_file(dnds_file, query_gff, subject_gff, output_file, threads = threads)
 }
