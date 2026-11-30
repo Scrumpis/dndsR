@@ -421,18 +421,18 @@
   if (!file.exists(fasta)) stop("FASTA not found: ", fasta, call. = FALSE)
   dir <- tempfile("dndsr_fai_")
   dir.create(dir)
+  # The folder is the caller's only on success; any error here removes it.
+  done <- FALSE
+  on.exit(if (!done) unlink(dir, recursive = TRUE), add = TRUE)
   link <- file.path(dir, basename(fasta))
   made <- suppressWarnings(file.symlink(normalizePath(fasta), link))
   if (!isTRUE(made) && !isTRUE(file.copy(fasta, link))) {
-    unlink(dir, recursive = TRUE)
     stop("Could not prepare ", fasta, " for indexing in ", dirname(dir), ".", call. = FALSE)
   }
   Rsamtools::indexFa(link)
   fai <- paste0(link, ".fai")
-  if (!file.exists(fai)) {
-    unlink(dir, recursive = TRUE)
-    stop("Failed to index ", fasta, ".", call. = FALSE)
-  }
+  if (!file.exists(fai)) stop("Failed to index ", fasta, ".", call. = FALSE)
+  done <- TRUE
   list(fasta = link, fai = fai, dir = dir)
 }
 

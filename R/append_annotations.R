@@ -210,6 +210,9 @@ append_annotations <- function(dnds_file = NULL,
       value
     }
     ids <- first_value("ID")
+    # Features with no ID at all, before normalization (an ID such as "gene-" normalizes to "",
+    # but the feature has an ID and keeps the behavior it had).
+    anonymous <- is.na(ids) | !nzchar(ids)
     lookup <- .gff_lookup(ids, first_value("Parent"), as.character(gff_df$type))
     # extract_cds names sequences as Bioconductor does, without prefixes such as gene-.
     ids <- .gff_node(ids, lookup$separate)
@@ -271,10 +274,11 @@ append_annotations <- function(dnds_file = NULL,
     # A feature without an ID (allowed in GFF3, common for CDS and exons) still belongs to its
     # parents: its terms and term-bearing attributes go to each of them, as a child's would.
     # Coordinates come only from features with IDs, as before.
-    for (i in which((is.na(ids) | !nzchar(ids)) & !is.na(parents) & nzchar(parents) & may_have_terms)) {
+    # Only parents that are features with IDs receive terms: a Parent naming no feature is ignored.
+    for (i in which(anonymous & !is.na(parents) & nzchar(parents) & may_have_terms)) {
       new_terms <- .extract_terms_from_text(text[i], patterns, normalizers)
       for (p in unique(.gff_node(strsplit(parents[i], ",", fixed = TRUE)[[1]], lookup$separate))) {
-        if (is.na(p) || !nzchar(p)) next
+        if (is.na(p) || !nzchar(p) || !exists(p, envir = own_coords, inherits = FALSE)) next
         old <- if (exists(p, envir = own_terms, inherits = FALSE)) get(p, envir = own_terms) else no_terms
         assign(p, .union_term_lists(old, new_terms), envir = own_terms)
         if (matches_term[i]) {

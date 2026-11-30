@@ -141,14 +141,29 @@ test_that("a labelled tree changed after preparation fails the orthogroup before
 
 test_that("F02: preparing again in the same folder leaves no alignment of an orthogroup no longer prepared", {
   og <- utils::read.delim(file.path(ex, "orthogroup_table.tsv"), colClasses = "character")
-  keep <- base$orthogroup[base$status == "prepared"][1:2]
+  # Expected membership from the independent design, not from dndsR's output.
+  keep <- design$orthogroup[design$expected_prepare == "prepared"][1:2]
   utils::write.table(og[og$orthogroup %in% keep, ], file.path(ex, "subset.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
   prep(genome_file = "genomes.tsv", run_name = "again")
+  # Files a user put in the folder are not phylo_prepare's to remove.
+  writeLines(">x\nATG", file.path(ex, "again", "alignments", "user.fasta"))
+  writeLines("(a,b);", file.path(ex, "again", "trees", "user.nwk"))
   again <- prep(genome_file = "genomes.tsv", run_name = "again", orthogroups = "subset.tsv")
   expect_setequal(again$orthogroup, keep)
-  left <- sub("\\.fasta$", "", list.files(file.path(ex, "again", "alignments")))
-  expect_setequal(left, keep)
-  expect_setequal(sub("\\.nwk$", "", list.files(file.path(ex, "again", "trees"))), keep)
+  expect_setequal(sub("\\.fasta$", "", list.files(file.path(ex, "again", "alignments"))), c(keep, "user"))
+  expect_setequal(sub("\\.nwk$", "", list.files(file.path(ex, "again", "trees"))), c(keep, "user"))
+  expect_setequal(names(suppressMessages(.phylo_prepared_files(.phylo_read_manifest(file.path(ex, "again"))))), keep)
+  expect_length(list.files(file.path(ex, "again"), pattern = "^\\.prepare-staging", all.files = TRUE), 0L)
+})
+
+test_that("F02: a preparation that fails part-way leaves the previous one complete", {
+  prep(genome_file = "genomes.tsv", run_name = "keep")
+  before <- tools::md5sum(c(file.path(ex, "keep", "prepare_manifest.json"), sort(list.files(file.path(ex, "keep", "alignments"), full.names = TRUE))))
+  testthat::local_mocked_bindings(.phylo_bind_rows = function(...) stop("injected failure"))
+  expect_error(prep(genome_file = "genomes.tsv", run_name = "keep"), "injected failure")
+  after <- tools::md5sum(c(file.path(ex, "keep", "prepare_manifest.json"), sort(list.files(file.path(ex, "keep", "alignments"), full.names = TRUE))))
+  expect_identical(unname(after), unname(before))
+  expect_length(list.files(file.path(ex, "keep"), pattern = "^\\.prepare-staging", all.files = TRUE), 0L)
 })
 
 test_that("F02: an input inside the folder phylo_prepare replaces is refused, not deleted", {
@@ -165,7 +180,7 @@ test_that("F03: analyses of a prepared folder test exactly its prepared orthogro
   copy <- withr::local_tempdir()
   file.copy(file.path(ex, "prepared"), copy, recursive = TRUE)
   p <- file.path(copy, "prepared")
-  prepared <- base$orthogroup[base$status == "prepared"]
+  prepared <- design$orthogroup[design$expected_prepare == "prepared"]
   # An extra file (as an earlier preparation could leave) is not tested.
   file.copy(file.path(p, "alignments", paste0(prepared[1], ".fasta")), file.path(p, "alignments", "OG99.fasta"))
   # One prepared alignment edited, one removed.

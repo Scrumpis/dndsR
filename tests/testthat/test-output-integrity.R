@@ -44,15 +44,24 @@ test_that("F01: a genome in a read-only folder is extracted without writing an i
   expect_false(file.exists(paste0(fa, ".fai")))
 })
 
-test_that("F01: the private index is removed after use", {
+test_that("F01: the private index is removed after extraction, and when indexing fails", {
   skip_if_no_bioc()
   d <- withr::local_tempdir()
+  left <- function() list.files(tempdir(), pattern = "^dndsr_fai_")
+  start <- left()
   fa <- file.path(d, "g.fa")
-  writeLines(c(">c", "ACGT"), fa)
+  writeLines(c(">chr2", "ATGAAACCCGGGTTTCCCAAAGGGCCCTTTAAACCCGGG"), fa)
+  gff <- file.path(d, "g.gff")
+  writeLines(gff_one_gene("chr2", 10, 24), gff)
+  suppressMessages(extract_cds("C", query_fasta = fa, query_gff = gff, output_dir = file.path(d, "out")))
+  expect_setequal(left(), start)
+  bad <- file.path(d, "bad.fa")
+  writeLines(c(">a", "ACGT", "AC", "ACGT"), bad) # lines of unequal length: Rsamtools refuses to index
+  expect_error(.fresh_fasta_index(bad))
+  expect_setequal(left(), start)
   ix <- .fresh_fasta_index(fa)
-  expect_identical(utils::read.delim(ix$fai, header = FALSE)[[2]], 4L)
+  expect_identical(utils::read.delim(ix$fai, header = FALSE)[[2]], 39L)
   unlink(ix$dir, recursive = TRUE)
-  expect_false(dir.exists(ix$dir))
 })
 
 fake_codeml <- function(dir, exit) {
@@ -133,4 +142,18 @@ test_that("F05: an ID-less feature with two parents annotates both, and coordina
   expect_identical(a$q_go, c("GO:0003674", "GO:0003674"))
   expect_identical(a$q_gff_start, c(1L, 101L))
   expect_identical(a$q_gff_end, c(30L, 130L))
+})
+
+test_that("F05: features that have an ID are unaffected, even one that normalizes to empty; orphan Parents are ignored", {
+  d <- withr::local_tempdir()
+  gff <- file.path(d, "g.gff")
+  writeLines(c(gff_one_gene("chr1", 1, 15, "ID=gene-;Parent=t1;Dbxref=GO:0008150"),
+               "chr1\t.\texon\t1\t15\t.\t+\t.\tParent=missing;Ontology_term=GO:0003674"), gff)
+  tsv <- file.path(d, "d.tsv")
+  utils::write.table(data.frame(query_id = "g1", subject_id = "g1", dNdS = 0.2), tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+  suppressWarnings(suppressMessages(append_annotations(dnds_file = tsv, query_gff = gff, subject_gff = gff, output_file = file.path(d, "a.tsv"))))
+  a <- utils::read.delim(file.path(d, "a.tsv"))
+  # As before the fix: the CDS has an ID ("gene-"), so it is not treated as anonymous, and
+  # the exon's Parent names no feature, so its term goes nowhere.
+  expect_false("q_go" %in% names(a) && any(grepl("GO:", a$q_go)))
 })

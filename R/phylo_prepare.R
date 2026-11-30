@@ -140,18 +140,14 @@ phylo_prepare <- function(orthogroup_file,
   bad <- ogs[!grepl("^[A-Za-z0-9_.-]+$", ogs)]
   if (length(bad)) stop("Orthogroup names may contain only letters, digits, '.', '_' and '-': ", paste(utils::head(bad, 5), collapse = ", "), call. = FALSE)
 
-  # Inputs are valid: replace the previous preparation (an invalid call above leaves it intact).
-  # Only files of the kinds phylo_prepare writes are removed, never other files a user put there.
-  unlink(owned_files[1])
-  for (d in owned_dirs) {
-    unlink(list.files(d, pattern = "\\.(fasta|faa|nwk)$", full.names = TRUE))
-    if (dir.exists(d) && !length(list.files(d, all.files = TRUE, no.. = TRUE))) unlink(d, recursive = TRUE)
-  }
-  unlink(owned_files[-1])
-  for (d in c("alignments", "proteins", "trees")) dir.create(file.path(run_dir, d), recursive = TRUE, showWarnings = FALSE)
-  if (!is.null(gene_tree_dir)) dir.create(file.path(run_dir, "gene_trees"), showWarnings = FALSE)
+  # The new preparation is built in a private staging folder. The previous one stays complete
+  # and usable until this one is finished; then .phylo_publish_preparation() replaces it.
+  stage <- file.path(run_dir, sprintf(".prepare-staging-%d", Sys.getpid()))
+  unlink(stage, recursive = TRUE)
+  for (d in c("alignments", "proteins", "trees", if (!is.null(gene_tree_dir)) "gene_trees")) dir.create(file.path(stage, d), recursive = TRUE)
+  on.exit(unlink(stage, recursive = TRUE), add = TRUE)
 
-  ctx <- list(hyp = hyp, cds = cds, run_dir = run_dir, min_taxa = min_taxa, terminal_stops = terminal_stops,
+  ctx <- list(hyp = hyp, cds = cds, run_dir = stage, min_taxa = min_taxa, terminal_stops = terminal_stops,
               mafft = mafft_bin, mafft_args = .mafft_args(mafft_strategy), gene_tree_dir = gene_tree_dir,
               gene_tree_mode = gene_tree_mode, aliases = aliases)
   message(sprintf("[phylo_prepare] %d orthogroups, MAFFT %s (%s), %d at a time", length(ogs), mafft_version, mafft_strategy, threads))
@@ -163,9 +159,9 @@ phylo_prepare <- function(orthogroup_file,
   sequences <- .phylo_bind_rows(lapply(res, `[[`, "sequences"))
   first <- c("orthogroup", "status", "reason", "exclusion_basis", "detail", "n_taxa", "taxa", "taxa_absent", "n_codons")
   summary <- summary[, c(intersect(first, names(summary)), setdiff(names(summary), first)), drop = FALSE]
-  file.copy(species_tree_file, file.path(run_dir, "species_tree.nwk"), overwrite = TRUE)
-  file.copy(foreground_file, file.path(run_dir, "foreground.tsv"), overwrite = TRUE)
-  out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
+  file.copy(species_tree_file, file.path(stage, "species_tree.nwk"), overwrite = TRUE)
+  file.copy(foreground_file, file.path(stage, "foreground.tsv"), overwrite = TRUE)
+  out_file <- function(what, ext = "tsv") file.path(stage, sprintf("%s_%s.%s", run_name, what, ext))
   write_tsv <- function(x, path) utils::write.table(x, path, sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
   write_tsv(summary, out_file("summary"))
   write_tsv(member_tab, out_file("members"))
@@ -203,7 +199,8 @@ phylo_prepare <- function(orthogroup_file,
                    foreground_file = "foreground.tsv", gene_tree_dir = if (is.null(gene_tree_dir)) NULL else "gene_trees",
                    tree_dir = "trees", gene_tree_mode = gene_tree_mode, summary = basename(out_file("summary")),
                    summary_md5 = md5(out_file("summary")), provenance = basename(out_file("provenance", "json")))
-  writeLines(jsonlite::toJSON(manifest, auto_unbox = TRUE, pretty = TRUE, null = "null"), file.path(run_dir, "prepare_manifest.json"))
+  .phylo_publish_preparation(run_dir, stage, manifest)
+  out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
 
   message(sprintf("[phylo_prepare] prepared %d, excluded %d, failed %d. Summary: %s", sum(summary$status == "prepared"),
                   sum(summary$status == "excluded"), sum(summary$status == "failed"), out_file("summary")))
@@ -465,6 +462,42 @@ phylo_prepare <- function(orthogroup_file,
   switch(strategy,
          linsi = c("--localpair", "--maxiterate", "1000", "--thread", "1", "--quiet"),
          auto = c("--auto", "--thread", "1", "--quiet"))
+}
+
+#' Replace the preparation in a folder with a finished staged one
+#'
+#' Retires only what the previous preparation recorded as its own (files named after the
+#' orthogroups in its summary, and its tables), so files a user put in the folder are never
+#' removed; any that remain are ignored by analyses, which test only the prepared set. Then
+#' moves the staged files into place and writes the manifest last, so a folder never has a
+#' manifest that describes a partial preparation.
+#' @keywords internal
+.phylo_publish_preparation <- function(run_dir, stage, manifest) {
+  old_path <- file.path(run_dir, "prepare_manifest.json")
+  old <- if (file.exists(old_path)) tryCatch(jsonlite::read_json(old_path, simplifyVector = TRUE), error = function(e) NULL) else NULL
+  unlink(old_path)
+  if (!is.null(old)) {
+    sp <- if (is.character(old$summary)) file.path(run_dir, old$summary) else ""
+    ogs <- if (nzchar(sp) && file.exists(sp)) {
+      tryCatch(utils::read.delim(sp, colClasses = c(orthogroup = "character"))$orthogroup, error = function(e) character(0))
+    } else character(0)
+    ogs <- ogs[!is.na(ogs) & grepl("^[A-Za-z0-9_.-]+$", ogs)]
+    unlink(c(file.path(run_dir, "alignments", paste0(ogs, ".fasta")), file.path(run_dir, "trees", paste0(ogs, ".nwk")),
+             file.path(run_dir, "gene_trees", paste0(ogs, ".nwk")), file.path(run_dir, "proteins", paste0(ogs, ".faa")),
+             file.path(run_dir, "proteins", paste0(ogs, ".input.faa"))))
+    tables <- c(old$summary, old$provenance, old$species_tree_file, old$foreground_file)
+    if (is.character(old$run_name)) tables <- c(tables, paste0(old$run_name, c("_members.tsv", "_sequences.tsv")))
+    tables <- tables[is.character(tables) & !grepl("/", tables, fixed = TRUE)]
+    unlink(file.path(run_dir, tables))
+  }
+  staged <- list.files(stage, recursive = TRUE, all.files = TRUE)
+  for (f in staged) {
+    dest <- file.path(run_dir, f)
+    dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+    if (!file.rename(file.path(stage, f), dest)) stop("Could not move ", f, " into ", run_dir, ".", call. = FALSE)
+  }
+  writeLines(jsonlite::toJSON(manifest, auto_unbox = TRUE, pretty = TRUE, null = "null"), old_path)
+  invisible(NULL)
 }
 
 #' Read a phylo_prepare manifest
