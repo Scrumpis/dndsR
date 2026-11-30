@@ -2,6 +2,24 @@
 
 All outputs for a comparison go in `<output_dir>/<comparison_name>/`. Contrasts go in `<output_dir>/contrast/`. Tables are tab-separated.
 
+## Records, reuse and empty results (v0.5.0)
+
+Every unit of output (one genome's CDS, one comparison's dN/dS or annotated table, one comparison side's enrichment, one contrast, one preparation or analysis run) has a `*_record.json` beside it, written last:
+
+| Field | Meaning |
+|---|---|
+| `step`, `step_version`, `status` | The command, the version of its output format and meaning, and `complete` |
+| `inputs`, `input_paths` | MD5 and path of every input file |
+| `identities` | What else the result depends on: genome and annotation MD5s carried from earlier steps, software versions, resource releases, how gene IDs were matched (`gene_id_correspondence` in contrasts) |
+| `settings` | Every setting that affects the result, after validation |
+| `counts` | What was found: rows kept, terms tested and reported, and for a table with no rows, why (`status`) |
+| `files` | The files this unit owns, with their MD5s |
+
+- **Reuse.** Only `calculate_dnds` reuses a result, when its record matches the CDS, genomes, annotations, effective settings and software exactly; otherwise it stops and says what differs (`--overwrite` recomputes). Every other step recomputes on every run; `overwrite` is kept for compatibility and ignored there. The phylogenetic engines reuse per-orthogroup engine runs as before (`hyphy/<orthogroup>/record.json`; codeml starts with `codeml.ok`).
+- **Checks by later steps.** In batch mode, a step reads a table only if its record exists, is complete, lists it with its current MD5, and was made from the comparison file's current genomes and GFFs; otherwise it stops, naming the step to rerun. A `phylo_prepare` folder is used only with its complete `phylo_prepare_record.json`.
+- **Replacing outputs.** A unit is written to a private staging folder, then swapped in for the files its previous record owned, with the record last; a failure restores the previous outputs. Files the unit does not own are never removed, and a file it did not write that stands in the way of an output stops the run. Outputs of an older dndsR (no record) are replaced only where they have this run's own output names. A `<record>.lock` folder means another process is writing the unit, or one was interrupted: if none is running, remove the lock and run again.
+- **Empty results.** A table with nothing to report (no genes after filtering, no positive genes, no term reaching the thresholds, no matched genes in a contrast) is written with its header only, and its record's `counts` says why.
+
 ## extract_cds
 
 | File | Contents |
@@ -105,6 +123,8 @@ The tested groups: positive genes have `dNdS > pos_threshold` (default 1), and t
 
 `contrast/<contrast>_<mode>_<sides>_dnds_contrast.tsv` has `n` paired genes, `mean_dnds_A`, `mean_dnds_B`, `mean_delta` (A minus B), `delta_ci_lower`, `delta_ci_upper`, `wilcox_p_value` (paired signed-rank), `n_pos_A`, `n_pos_B`, `discordant_Apos_Bnon`, `discordant_Anon_Bpos`, `mcnemar_p_two_sided`, and `binom_p_A_gt_B_on_discordant`. No multiple-testing adjustment is applied across contrasts.
 
+Genes of the two comparisons are paired by the focal gene ID. From v0.5.0, batch mode pairs two comparisons only when their focal sides are the same genome and annotation, as recorded when each table was made: automatic all-pairs contrasts skip and list pairs that differ, and an explicit contrast between them stops. `--assume-shared-ids` (`assume_shared_ids = TRUE`) allows it when the IDs are harmonized across genomes; the record's `gene_id_correspondence` then says the correspondence was assumed. In single mode without records, the record says it was not verified.
+
 ## dnds_state_contrast
 
 `--level gene` is disabled, because its results were not meaningful. The default, `--level pairwise`, classifies each row as Positive, Neutral, or Purifying and compares groups given by a `group` column in `--dnds-table-file`. `<label>_dnds_state_contrasts.tsv` has `state`, `groupA`, `groupB`, `model`, `log_or`, `se`, `p_value`, `p_adj`, `odds_ratio` (A relative to B), `or_ci_lower`, and `or_ci_upper`.
@@ -173,7 +193,7 @@ Experimental, development code. In `<output_dir>/<run_name>/` (default `branch_o
 
 | Column | Meaning |
 |---|---|
-| `orthogroup`, `status`, `stage`, `reason`, `exclusion_basis`, `detail`, `n_taxa`, `n_codons`, `taxa_absent`, `qc_flags` | As for `phylo_busted`; flags add `starts_disagree:<model>`, `codeml_warning:<model>`, `lrt_negative:<test>`, `<model>_failed` |
+| `orthogroup`, `status`, `stage`, `reason`, `exclusion_basis`, `detail`, `n_taxa`, `n_codons`, `taxa_absent`, `qc_flags` | As for `phylo_busted`; flags add `starts_disagree:<model>`, `codeml_warning:<model>`, `lrt_negative:<test>`, `<model>_failed`; `codeml_starts_not_converged:<model>:<n>` when some starting values did not converge (codeml wrote "check convergence"; the best of the converged starts is used); `<model>_failed` and `<model>_failure_reason:<reason>` when no start of a model succeeded. An orthogroup whose one-ratio fit did not converge at any start is `failed`, reason `codeml_not_converged`, and is not tested; its codeml folder is kept for diagnosis |
 | `lnl_m0`, `np_m0`, `kappa_m0`, `omega_m0`, `tree_length_m0` | One-ratio model: log-likelihood, parameters, transition/transversion ratio, omega, tree length |
 | `lnl_free`, `np_free`, `lrt_free_vs_m0`, `df_free_vs_m0`, `p_free_vs_m0`, `p_adj_free_vs_m0` | Free-ratio model and its test against M0, BH across tested orthogroups |
 | `two_ratio_status`, `two_ratio_reason`, `n_fg_branches` | Whether the two-ratio model ran (`tested`, `excluded` with a reason when the foreground is not identifiable, `not_run` without a foreground) |

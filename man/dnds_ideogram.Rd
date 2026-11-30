@@ -65,10 +65,11 @@ the augmented table (e.g. \code{"q_gff_seqname == s_gff_seqname"}). Rows failing
 
 \item{make_png}{Logical; if \code{TRUE} (default) also write a PNG via \code{convertSVG()}.}
 
-\item{overwrite}{Logical; if \code{FALSE} (default) skip when outputs exist.}
+\item{overwrite}{Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}.}
 
 \item{keep_intermediate}{Logical; keep the generated
-\code{<comp>_ideogram_input.tsv} (default \code{FALSE}).}
+\code{<comp>_ideogram_input.tsv} (\code{<comp>_ideogram_dS_dN_input.tsv} with
+\code{dS_dN = TRUE}) (default \code{FALSE}).}
 
 \item{dS_dN}{Logical; if \code{TRUE}, plot \code{dS} as the red heatmap and \code{dN}
 as the blue heatmap (per window). Output files will be named

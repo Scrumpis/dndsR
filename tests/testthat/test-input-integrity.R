@@ -163,6 +163,7 @@ test_that("ideogram positions do not depend on the order of GFF lines", {
     writeLines(c("query_id\tsubject_id\tdN\tdS\tdNdS", "X\tX\t0.1\t0.2\t0.5"), file.path(out, "x", "x_dnds.tsv"))
     gff <- file.path(out, "g.gff3")
     writeLines(c("##gff-version 3", features[order]), gff)
+    as_dndsr_table(file.path(out, "x", "x_dnds.tsv"), gff, gff)
     withr::local_dir(out)                      # the plotting package writes into the working directory
     suppressMessages(suppressWarnings(dnds_ideogram(comparison_file = data.frame(comparison_name = "x", query_fasta = fa, query_gff = gff, subject_fasta = fa, subject_gff = gff),
                                                     output_dir = out, sides = "query", make_png = FALSE, keep_intermediate = TRUE, overwrite = TRUE, restrict_gff_to_gene = FALSE)))

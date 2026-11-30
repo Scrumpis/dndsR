@@ -52,7 +52,7 @@ phylo_prepare(
 
 \item{threads}{Orthogroups (and genomes) to process at once.}
 
-\item{overwrite}{Re-extract CDS even if they exist.}
+\item{overwrite}{Kept for compatibility and ignored: CDS are always extracted afresh, and a preparation always replaces the previous one in its folder (only files it recorded as its own; others are kept).}
 
 \item{mafft}{Path to the MAFFT executable, if not on \code{PATH}.}
 }

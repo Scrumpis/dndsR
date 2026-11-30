@@ -325,7 +325,7 @@ test_that("every GO algorithm has p_adj corrected from its own raw p-values", {
   }
 })
 
-test_that("an ontology with no positive genes writes nothing but stays in the GO family", {
+test_that("an ontology with no positive genes writes a header-only table but stays in the GO family", {
   skip_if_not_installed("topGO")
   skip_if_not_installed("GO.db")
   d <- go_design()
@@ -333,7 +333,11 @@ test_that("an ontology with no positive genes writes nothing but stays in the GO
   dir <- withr::local_tempdir()
   file <- go_table(dir, dnds, d$go)
   got <- go_tables(file)
-  expect_false(file.exists(file.path(dir, "t_q_GO_CC_topGO_classic_fisher.tsv")))
+  # Explicitly empty (header only), so no table from an earlier run can stand in for it.
+  cc <- file.path(dir, "t_q_GO_CC_topGO_classic_fisher.tsv")
+  expect_true(file.exists(cc))
+  expect_identical(nrow(utils::read.delim(cc)), 0L)
+  expect_true("GO_ID" %in% names(utils::read.delim(cc)))
   expect_gt(unique(got$n_tested), nrow(got))
   extra <- unique(got$n_tested) - nrow(got)
   expect_equal(got$p_adj, bh_by_hand(c(got$raw_p, rep(1, extra)))[seq_len(nrow(got))], tolerance = 1e-10)

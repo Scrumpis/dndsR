@@ -38,5 +38,5 @@ test_that("the kept pair's results equal a run of that row alone", {
 
 test_that("without unique_pairs a later step reports the missing output", {
   expect_error(suppressMessages(append_annotations(comparison_file = "both.txt", output_dir = ".")),
-               "dN/dS file not found: .*example_BvA")
+               "example_BvA_dnds\\.tsv does not exist\\. Rerun")
 })

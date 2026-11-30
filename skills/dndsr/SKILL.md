@@ -67,7 +67,9 @@ dndsr dnds_ideogram -c comparison_file.txt
 dndsr dnds_summary -c comparison_file.txt --regions-bed regions.bed
 ```
 
-If the comparison file lists the same two genomes twice, in either order, dndsR v0.5.0 and later can skip the repeats: pass `--unique-pairs` to every step that reads the file, or later steps stop on the skipped row's missing output. A repeated row with its own `snp_file` is kept. Details: [docs/tutorials/your-own-data.md](../../docs/tutorials/your-own-data.md).
+From v0.5.0, steps other than `calculate_dnds` always recompute; `calculate_dnds` reuses a result only when its `<comparison>_dnds_record.json` matches the CDS, genomes, annotations, settings and software, and otherwise stops: rerun it with `--overwrite`. A batch step stops, naming the step to rerun, if a table it reads was not written by the earlier step for this comparison file's genomes and GFFs. A step that finds nothing writes a header-only table; its `*_record.json` says why.
+
+If the comparison file lists the same two genomes twice (same FASTA and GFF files), in either order, dndsR v0.5.0 and later can skip the repeats: pass `--unique-pairs` to every step that reads the file, or later steps stop on the skipped row's missing output. A repeated row with its own `snp_file` is kept. Details: [docs/tutorials/your-own-data.md](../../docs/tutorials/your-own-data.md).
 
 `calculate_dnds` can take many hours on whole genomes, so on a cluster use the scheduler. Commands and options: [references/commands.md](references/commands.md). Output columns: [docs/output-files.md](../../docs/output-files.md).
 

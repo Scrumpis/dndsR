@@ -138,7 +138,11 @@
   branches <- data.frame(parent = parent, child = child, t = vals[, 1], N = vals[, 2], S = vals[, 3], omega = vals[, 4],
                          dN = vals[, 5], dS = vals[, 6], NdN = vals[, 7], SdS = vals[, 8], stringsAsFactors = FALSE)
   branches$tips <- I(lapply(child, below))
-  warn <- grep("check convergence|[Ee]rror|not converge", x, value = TRUE)
+  # codeml 4.10.10 (codeml.c, Forestry) writes "check convergence.." to this file when its
+  # optimizer ming2 stops at its iteration limit (also after repeated line-search failure) or
+  # the likelihood is invalid: the fit did not converge. Other messages are warnings only.
+  converged <- !any(grepl("check convergence", x, fixed = TRUE))
+  warn <- grep("[Ee]rror|not converge", x, value = TRUE)
   list(lnl = lnl, np = np, kappa = num("^kappa \\(ts/tv\\) ="), omega = omega, tree_length = num("^tree length ="),
-       warnings = trimws(warn), branches = branches)
+       warnings = trimws(warn), converged = converged, branches = branches)
 }

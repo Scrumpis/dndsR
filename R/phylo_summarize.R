@@ -96,43 +96,48 @@ phylo_summarize <- function(branch_omega_dir = NULL,
   run_dir <- file.path(output_dir, run_name)
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
   out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
-  write_tsv <- function(x, path) utils::write.table(x, path, sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
-  write_tsv(ids, out_file("branch_ids"))
-  labelled <- tree
-  labelled$node.label <- ids$tree_label[match(ape::Ntip(tree) + seq_len(tree$Nnode), ids$ape_node)]
-  labelled$node.label[is.na(labelled$node.label)] <- "root"
-  ape::write.tree(labelled, out_file("species_tree_ids", "nwk"))
+  write_tsv <- function(x, path) utils::write.table(x, .out(path), sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
+  # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
+  # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
+  .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_summarize",
+                 inputs = character(0), settings = list(pairs = pairs, alpha = alpha, bootstrap = bootstrap, seed = seed), identities = list(input_results_md5 = lapply(runs, function(r) r$results_md5)), expr = {
+    write_tsv(ids, out_file("branch_ids"))
+    labelled <- tree
+    labelled$node.label <- ids$tree_label[match(ape::Ntip(tree) + seq_len(tree$Nnode), ids$ape_node)]
+    labelled$node.label[is.na(labelled$node.label)] <- "root"
+    ape::write.tree(labelled, .out(out_file("species_tree_ids", "nwk")))
 
-  lineages <- ids[, c("branch_id", "terminal", "n_descendants", "species_tree_length")]
-  long <- NULL
-  if (!is.null(runs$branch_omega)) {
-    bo <- .phylo_summarize_omega(runs$branch_omega, ids, bootstrap, seed)
-    lineages <- merge(lineages, bo$lineages, by = "branch_id", all.x = TRUE, sort = FALSE)
-    long <- bo$long
-    if (pairs != "none") {
-      keep <- if (pairs == "terminal") ids$branch_id[ids$terminal] else ids$branch_id
-      write_tsv(.phylo_lineage_pairs(long, keep), out_file("lineage_pairs"))
+    lineages <- ids[, c("branch_id", "terminal", "n_descendants", "species_tree_length")]
+    long <- NULL
+    if (!is.null(runs$branch_omega)) {
+      bo <- .phylo_summarize_omega(runs$branch_omega, ids, bootstrap, seed)
+      lineages <- merge(lineages, bo$lineages, by = "branch_id", all.x = TRUE, sort = FALSE)
+      long <- bo$long
+      if (pairs != "none") {
+        keep <- if (pairs == "terminal") ids$branch_id[ids$terminal] else ids$branch_id
+        write_tsv(.phylo_lineage_pairs(long, keep), out_file("lineage_pairs"))
+      }
+      write_tsv(long, out_file("orthogroup_branches"))
+      fg <- .phylo_summarize_foreground(runs$branch_omega, alpha)
+      if (!is.null(fg)) write_tsv(fg, out_file("foreground"))
     }
-    write_tsv(long, out_file("orthogroup_branches"))
-    fg <- .phylo_summarize_foreground(runs$branch_omega, alpha)
-    if (!is.null(fg)) write_tsv(fg, out_file("foreground"))
-  }
-  if (!is.null(runs$absrel)) {
-    lineages <- merge(lineages, .phylo_summarize_absrel(runs$absrel, ids, alpha), by = "branch_id", all.x = TRUE, sort = FALSE)
-  }
-  if (!is.null(runs$relax)) write_tsv(.phylo_summarize_relax(runs$relax, alpha), out_file("relax"))
-  lineages <- lineages[match(ids$branch_id, lineages$branch_id), , drop = FALSE]
-  write_tsv(lineages, out_file("lineages"))
+    if (!is.null(runs$absrel)) {
+      lineages <- merge(lineages, .phylo_summarize_absrel(runs$absrel, ids, alpha), by = "branch_id", all.x = TRUE, sort = FALSE)
+    }
+    if (!is.null(runs$relax)) write_tsv(.phylo_summarize_relax(runs$relax, alpha), out_file("relax"))
+    lineages <- lineages[match(ids$branch_id, lineages$branch_id), , drop = FALSE]
+    write_tsv(lineages, out_file("lineages"))
 
-  version_of <- function(pkg) if (requireNamespace(pkg, quietly = TRUE)) as.character(utils::packageVersion(pkg)) else NA_character_
-  prov <- list(
-    analysis = "summarize", dndsR = version_of("dndsR"), inputs = lapply(runs, function(r) list(dir = r$dir, results_md5 = r$results_md5)),
-    species_tree = runs[[1]]$prov$species_tree, pairs = pairs, alpha = alpha, bootstrap = bootstrap, seed = seed,
-    pooled_omega = "(sum N*dN / sum N) / (sum S*dS / sum S) over orthogroups where the branch exists unmerged and dS <= 1, free-ratio fits",
-    interpretation = paste("Descriptive summaries of per-gene estimates. Not evidence of adaptation; lineage comparisons confound",
-                           "branch length, gene sampling, and saturation. Fit lineage-level hypotheses in a phylogenetic comparative model.")
-  )
-  writeLines(jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null"), out_file("provenance", "json"))
+    version_of <- function(pkg) if (requireNamespace(pkg, quietly = TRUE)) as.character(utils::packageVersion(pkg)) else NA_character_
+    prov <- list(
+      analysis = "summarize", dndsR = version_of("dndsR"), inputs = lapply(runs, function(r) list(dir = r$dir, results_md5 = r$results_md5)),
+      species_tree = runs[[1]]$prov$species_tree, pairs = pairs, alpha = alpha, bootstrap = bootstrap, seed = seed,
+      pooled_omega = "(sum N*dN / sum N) / (sum S*dS / sum S) over orthogroups where the branch exists unmerged and dS <= 1, free-ratio fits",
+      interpretation = paste("Descriptive summaries of per-gene estimates. Not evidence of adaptation; lineage comparisons confound",
+                             "branch length, gene sampling, and saturation. Fit lineage-level hypotheses in a phylogenetic comparative model.")
+    )
+    writeLines(jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null"), .out(out_file("provenance", "json")))
+  })
   message(sprintf("[summarize] %d species-tree branches. Results: %s", nrow(lineages), out_file("lineages")))
   invisible(lineages)
 }

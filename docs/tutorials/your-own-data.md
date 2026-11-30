@@ -34,7 +34,7 @@ dndsr append_annotations -c comparison_file.txt -t 8
 
 ### Several species, or a file with reversed pairs
 
-A file may list the same two genomes twice, for example `A_v_B` and then `B_v_A`. Every row runs as written unless you add `--unique-pairs`. With it, a row that repeats an earlier genome pair, in either order, is skipped, and its name is reported. A repeated row with its own McDonald-Kreitman inputs (a different `snp_file`, or the same file on the other genome) is kept, so its MK table is written. Pass `--unique-pairs` to every step that reads the file, so that each step skips the same rows:
+A file may list the same two genomes twice, for example `A_v_B` and then `B_v_A`. Every row runs as written unless you add `--unique-pairs`. With it, a row that repeats an earlier genome pair (the same FASTA and GFF files), in either order, is skipped, and its name is reported. A repeated row with its own McDonald-Kreitman inputs (a different `snp_file`, or the same file on the other genome) is kept, so its MK table is written. Pass `--unique-pairs` to every step that reads the file, so that each step skips the same rows:
 
 ```
 dndsr extract_cds -c comparison_file.txt -t 8 --unique-pairs
@@ -108,4 +108,6 @@ Before trusting a table, check the run's messages. dndsR stops when no contig of
 
 ## Re-running
 
-Existing results are kept unless you add `--overwrite`. dndsR tells you when an existing result no longer matches its inputs, using content hashes rather than file dates. Results record their software versions and parameters in `<comparison>_dnds_provenance.json`. Keep that file with your results and report it in your methods.
+From v0.5.0, every step except `calculate_dnds` (and the phylogenetic engines) recomputes its outputs on every run: CDS extraction, annotation, ideograms, enrichment, summaries and contrasts take minutes, and a reused file could have come from other inputs. `calculate_dnds` reuses an existing result only when its record (`<comparison>_dnds_record.json`) shows the same CDS, genomes, annotations, effective settings and software; if anything differs, or the result has no record (an older dndsR, or a run that did not finish), it stops and says what differs. Rerun it with `--overwrite` to recompute. Batch steps also check that each table they read is the one the earlier step wrote for this comparison file's genomes and GFFs, and name the step to rerun if not.
+
+Each output comes with a `*_record.json` beside it: what made it (input hashes, settings, software) and the files it owns. A rerun replaces exactly those files: anything else in the folder is left alone, and a file in the way that dndsR did not write stops the run rather than being overwritten. A step that finds nothing (no genes left after filtering, no enriched terms) writes a header-only table, and its record says why. Results also record their software versions and parameters in `<comparison>_dnds_provenance.json`. Keep these files with your results and report them in your methods.

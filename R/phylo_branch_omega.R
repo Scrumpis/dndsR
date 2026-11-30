@@ -149,32 +149,37 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   branches <- .phylo_bind_rows(lapply(res, `[[`, "branches"))
   sequences <- .phylo_bind_rows(lapply(res, `[[`, "sequences"))
   out_file <- function(what, ext = "tsv") file.path(run_dir, sprintf("%s_%s.%s", run_name, what, ext))
-  write_tsv <- function(x, path) utils::write.table(x, path, sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
-  write_tsv(results, out_file("results"))
-  write_tsv(branches, out_file("branches"))
-  write_tsv(sequences, out_file("sequences"))
+  write_tsv <- function(x, path) utils::write.table(x, .out(path), sep = "\t", quote = FALSE, row.names = FALSE, na = "NA")
+  # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
+  # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
+  .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_run",
+                 inputs = c(species_tree = inp$species_tree_file, foreground = if (is.null(inp$foreground_file)) NA_character_ else inp$foreground_file), settings = list(method = "branch_omega", settings = settings, min_taxa = min_taxa, terminal_stops = terminal_stops), identities = list(paml = version), expr = {
+    write_tsv(results, out_file("results"))
+    write_tsv(branches, out_file("branches"))
+    write_tsv(sequences, out_file("sequences"))
 
-  tested <- results$status == "tested"
-  label <- ifelse(tested, "tested", paste0(results$status, ":", results$reason))
-  version_of <- function(pkg) if (requireNamespace(pkg, quietly = TRUE)) as.character(utils::packageVersion(pkg)) else NA_character_
-  prov <- list(
-    analysis = "branch_omega", dndsR = version_of("dndsR"), r = paste(R.version$major, R.version$minor, sep = "."),
-    ape = version_of("ape"), paml_version = version, paml_validated_version = .paml_validated_version, codeml_path = bin,
-    settings = settings, control_file_example = .paml_ctl(1L, omega_starts[1], 0L, kappa_start, unname(cf)),
-    reproducibility = "codeml is deterministic for the same inputs, version, and starting values; the best of the starts is reported.",
-    min_taxa = min_taxa, terminal_stops = terminal_stops,
-    gene_tree_mode = if (is.null(inp$gene_tree_dir)) NA_character_ else gene_tree_mode,
-    species_tree = list(path = inp$species_tree_file, md5 = unname(tools::md5sum(inp$species_tree_file))),
-    foreground = if (is.null(inp$foreground_file)) NULL else list(path = inp$foreground_file, md5 = unname(tools::md5sum(inp$foreground_file))),
-    gene_tree_dir = inp$gene_tree_dir, alignment_dir = inp$alignment_dir, prepared_dir = prepared_dir,
-    multiple_testing = list(method = "BH", family = "orthogroups with status 'tested' in this run, separately for each test",
-                            tests = c("p_two_vs_m0", "p_free_vs_m0", "p_fg_omega_gt1")),
-    counts = as.list(table(label)),
-    calibration = .calibration_notes("branch_omega", results),
-    alignment_check = .alignment_check(results),
-    interpretation = "Branch-model omega averages over all sites of a gene. Omega above 1 on a branch is not by itself evidence of positive selection."
-  )
-  writeLines(jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null"), out_file("provenance", "json"))
+    tested <- results$status == "tested"
+    label <- ifelse(tested, "tested", paste0(results$status, ":", results$reason))
+    version_of <- function(pkg) if (requireNamespace(pkg, quietly = TRUE)) as.character(utils::packageVersion(pkg)) else NA_character_
+    prov <- list(
+      analysis = "branch_omega", dndsR = version_of("dndsR"), r = paste(R.version$major, R.version$minor, sep = "."),
+      ape = version_of("ape"), paml_version = version, paml_validated_version = .paml_validated_version, codeml_path = bin,
+      settings = settings, control_file_example = .paml_ctl(1L, omega_starts[1], 0L, kappa_start, unname(cf)),
+      reproducibility = "codeml is deterministic for the same inputs, version, and starting values; the best of the starts is reported.",
+      min_taxa = min_taxa, terminal_stops = terminal_stops,
+      gene_tree_mode = if (is.null(inp$gene_tree_dir)) NA_character_ else gene_tree_mode,
+      species_tree = list(path = inp$species_tree_file, md5 = unname(tools::md5sum(inp$species_tree_file))),
+      foreground = if (is.null(inp$foreground_file)) NULL else list(path = inp$foreground_file, md5 = unname(tools::md5sum(inp$foreground_file))),
+      gene_tree_dir = inp$gene_tree_dir, alignment_dir = inp$alignment_dir, prepared_dir = prepared_dir,
+      multiple_testing = list(method = "BH", family = "orthogroups with status 'tested' in this run, separately for each test",
+                              tests = c("p_two_vs_m0", "p_free_vs_m0", "p_fg_omega_gt1")),
+      counts = as.list(table(label)),
+      calibration = .calibration_notes("branch_omega", results),
+      alignment_check = .alignment_check(results),
+      interpretation = "Branch-model omega averages over all sites of a gene. Omega above 1 on a branch is not by itself evidence of positive selection."
+    )
+    writeLines(jsonlite::toJSON(prov, auto_unbox = TRUE, pretty = TRUE, digits = NA, null = "null"), .out(out_file("provenance", "json")))
+  })
   message(sprintf("[branch_omega] tested %d, excluded %d, failed %d. Results: %s", sum(tested),
                   sum(results$status == "excluded"), sum(results$status == "failed"), out_file("results")))
   if (any(!tested)) {
@@ -197,6 +202,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   fix <- as.integer(model == "two_ratio_null")
   fits <- list()
   errors <- character()
+  nonconverged <- 0L
   # With the marked omega fixed at 1, codeml has no omega to start from, so one run.
   n_starts <- if (fix == 1L) 1L else length(s$omega_starts)
   for (k in seq_len(n_starts)) {
@@ -230,6 +236,21 @@ phylo_branch_omega <- function(prepared_dir = NULL,
     }
     fit <- tryCatch(.codeml_parse(mlc, tips), error = function(e) conditionMessage(e))
     if (is.character(fit)) { unlink(c(mlc, ok_path)); errors <- c(errors, sprintf("start %d: %s", k, fit)); next }
+    # A start that did not converge is a failed fit: never used, never reused. Its output and
+    # log are kept for diagnosis. codeml exits 0 in this case, so the exit status cannot show it.
+    # The same failure also goes to codeml's separate "rub" file when noisy > 2 ("check
+    # convergence!", tools.c, ming2); dndsR runs with noisy = 0, but reads it if present.
+    # codeml prints no convergence message to standard output.
+    side_logs <- file.path(d, "rub")
+    side_logs <- side_logs[file.exists(side_logs)]
+    in_side <- any(vapply(side_logs, function(f) any(grepl("check convergence", readLines(f, warn = FALSE), fixed = TRUE)), logical(1)))
+    if (!isTRUE(fit$converged) || in_side) {
+      unlink(ok_path)
+      nonconverged <- nonconverged + 1L
+      errors <- c(errors, sprintf("start %d: codeml did not converge (\"check convergence\" in %s)", k,
+                                  if (!isTRUE(fit$converged)) "codeml.mlc" else "rub"))
+      next
+    }
     if (!reuse) writeLines(as.character(ctx$version), ok_path)
     # codeml's other outputs are not read; its log is kept only when a run fails.
     unlink(file.path(d, .paml_aux_files))
@@ -237,8 +258,8 @@ phylo_branch_omega <- function(prepared_dir = NULL,
     fits[[length(fits) + 1L]] <- fit
   }
   if (!length(fits)) {
-    return(list(ok = FALSE, reason = if (any(grepl("timed out", errors))) "codeml_timeout" else "codeml_error",
-                detail = paste(model, paste(errors, collapse = "; "))))
+    reason <- if (nonconverged == length(errors)) "codeml_not_converged" else if (any(grepl("timed out", errors))) "codeml_timeout" else "codeml_error"
+    return(list(ok = FALSE, reason = reason, detail = paste(model, paste(errors, collapse = "; ")), n_nonconverged = nonconverged))
   }
   lnl <- vapply(fits, `[[`, numeric(1), "lnl")
   best <- fits[[which.max(lnl)]]
@@ -247,6 +268,8 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   best$n_starts_ok <- length(fits)
   best$lnl_spread <- max(lnl) - min(lnl)
   best$n_starts_at_best <- sum(max(lnl) - lnl < 0.01)
+  best$n_nonconverged <- nonconverged
+  best$start_errors <- errors
   best
 }
 
@@ -316,8 +339,8 @@ phylo_branch_omega <- function(prepared_dir = NULL,
     fits[[model]] <- .paml_fit(ctx, dir, tree_lines, model, tips)
     if (!isTRUE(fits[[model]]$ok)) {
       if (model == "M0") return(done("failed", fits[[model]]$reason, fits[[model]]$detail, info, branches))
-      if (model %in% c("two_ratio", "two_ratio_null")) two$status <- "failed"
-      flags <- c(flags, sprintf("%s_failed", model))
+      if (model %in% c("two_ratio", "two_ratio_null")) { two$status <- "failed"; two$reason <- fits[[model]]$reason }
+      flags <- c(flags, sprintf("%s_failed", model), sprintf("%s_failure_reason:%s", model, fits[[model]]$reason))
     }
   }
   ok <- function(m) !is.null(fits[[m]]) && isTRUE(fits[[m]]$ok)
@@ -328,6 +351,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
     if (m != "two_ratio_null") branches <- cbind(branches, vals, stringsAsFactors = FALSE)
     if (fits[[m]]$n_starts_at_best < fits[[m]]$n_starts_ok) flags <- c(flags, sprintf("starts_disagree:%s", m))
     if (length(fits[[m]]$warnings)) flags <- c(flags, sprintf("codeml_warning:%s", m))
+    if (isTRUE(fits[[m]]$n_nonconverged > 0L)) flags <- c(flags, sprintf("codeml_starts_not_converged:%s:%d", m, fits[[m]]$n_nonconverged))
   }
   # Per-branch reliability, from the free-ratio fit when present, otherwise M0.
   src <- if (ok("free")) "free" else "m0"
@@ -367,7 +391,9 @@ phylo_branch_omega <- function(prepared_dir = NULL,
          n_branches = nrow(branches), n_branches_reliable = sum(branches$reliable_free %in% TRUE))
   )
   info$qc_flags <- paste(unique(flags), collapse = ";")
-  if (!isTRUE(ctx$settings$keep_runs)) unlink(dir, recursive = TRUE)
+  # Runs with a failed or non-converged start are kept for diagnosis, whatever keep_runs says.
+  troubled <- any(vapply(fits, function(f) !isTRUE(f$ok) || isTRUE(f$n_nonconverged > 0L), logical(1)))
+  if (!isTRUE(ctx$settings$keep_runs) && !troubled) unlink(dir, recursive = TRUE)
   list(row = .phylo_outcome(base, "tested", NA_character_, NA_character_, c(info, values)), branches = branches, sequences = seq_qc)
 }
 

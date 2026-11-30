@@ -272,7 +272,14 @@
 #'   `calculate_dnds(unique_pairs = TRUE)` skips: a later row naming the same two
 #'   genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
 #'   same value to every step of one analysis. Default `FALSE`, which uses every row.
-#' @return Invisibly, a character vector of summary TSV paths (one per contrast).
+#' @param assume_shared_ids Logical. Contrasts join two tables by the focal gene ID, which
+#'   identifies the same gene only when both focal sides are the same genome and annotation.
+#'   By default (`FALSE`), batch mode checks this from the tables' records: automatic pairs
+#'   whose focal sides differ are skipped and listed, and an explicit contrast between them
+#'   stops. Set `TRUE` only when the IDs are harmonized across genomes (for example ortholog
+#'   group names); the output record then says the correspondence was assumed.
+#' @return Invisibly, a character vector of summary TSV paths (one per contrast). A contrast
+#'   with no matched genes writes a header-only table, and its record gives the reason.
 #' @export
 dnds_contrast <- function(dnds_annot_file_a = NULL,
                           dnds_annot_file_b = NULL,
@@ -293,7 +300,8 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
                           pos_threshold     = 1,
                           drop_zero_deltas  = FALSE,
                           dedup_keys        = c("error", "first"),
-                          unique_pairs = FALSE) {
+                          unique_pairs = FALSE,
+                          assume_shared_ids = FALSE) {
 
   ci_method     <- match.arg(ci_method)
   regions_coord <- match.arg(regions_coord)
@@ -337,7 +345,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       )
 
     ggplot2::ggsave(
-      filename = file.path(out_dir, paste0(contrast_name, "_", side_tag, "_dnds_scatter.pdf")),
+      filename = .out(file.path(out_dir, paste0(contrast_name, "_", side_tag, "_dnds_scatter.pdf"))),
       plot     = gg,
       width    = 5,
       height   = 4
@@ -353,7 +361,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       )
 
     ggplot2::ggsave(
-      filename = file.path(out_dir, paste0(contrast_name, "_", side_tag, "_delta_hist.pdf")),
+      filename = .out(file.path(out_dir, paste0(contrast_name, "_", side_tag, "_delta_hist.pdf"))),
       plot     = gg2,
       width    = 5,
       height   = 4
@@ -369,7 +377,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       )
 
     ggplot2::ggsave(
-      filename = file.path(out_dir, paste0(contrast_name, "_", side_tag, "_delta_ecdf.pdf")),
+      filename = .out(file.path(out_dir, paste0(contrast_name, "_", side_tag, "_delta_ecdf.pdf"))),
       plot     = gg3,
       width    = 5,
       height   = 4
@@ -469,7 +477,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     )
   }
 
-  .run_one_contrast <- function(contrast_name,
+  .contrast_body <- function(contrast_name,
                                 compA_name,
                                 compB_name,
                                 sideA,
@@ -481,6 +489,24 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     if (!file.exists(fileA)) stop("dNdS file A not found: ", fileA)
     if (!file.exists(fileB)) stop("dNdS file B not found: ", fileB)
 
+    if (!sideA %in% c("query", "subject")) stop("sideA must be 'query' or 'subject'.")
+    if (!sideB %in% c("query", "subject")) stop("sideB must be 'query' or 'subject'.")
+    side_tag <- paste0(if (do_regions) "regional_" else "global_", .side_abbrev(sideA), "_vs_", .side_abbrev(sideB))
+    out_tsv <- file.path(out_dir, paste0(contrast_name, "_", side_tag, "_dnds_contrast.tsv"))
+    # No result is still a result: a header-only table, and the reason in the record.
+    empty_out <- function(reason) {
+      warning(reason, " for contrast ", contrast_name, "; wrote a header-only ", basename(out_tsv), call. = FALSE)
+      cols <- c("contrast_name", "compA", "compB", "mode", "regions_coord", "sideA", "sideB", "side_tag", "n", "max_dnds",
+                "mean_dnds_A", "median_dnds_A", "mean_dnds_B", "median_dnds_B", "mean_delta", "median_delta", "delta_sd",
+                "delta_se", "delta_ci_lower", "delta_ci_upper", "wilcox_p_value", "wilcox_drop_zero_deltas", "pos_threshold",
+                "n_pairs_both_finite_for_pos", "n_pos_A", "n_pos_B", "discordant_Apos_Bnon", "discordant_Anon_Bpos",
+                "mcnemar_p_two_sided", "binom_p_A_gt_B_on_discordant")
+      utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), file = .out(out_tsv),
+                         sep = "\t", quote = FALSE, row.names = FALSE)
+      .record_counts(status = reason, matched_genes = 0L)
+      out_tsv
+    }
+
     dA_raw <- .read_id_table(fileA, sep = "\t", header = TRUE, stringsAsFactors = FALSE,
                                quote = "", comment.char = "", check.names = FALSE)
     dA_raw <- .clean_colnames(dA_raw)
@@ -489,10 +515,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
                                quote = "", comment.char = "", check.names = FALSE)
     dB_raw <- .clean_colnames(dB_raw)
 
-    if (!nrow(dA_raw) || !nrow(dB_raw)) {
-      warning("Empty dNdS table(s) for contrast ", contrast_name)
-      return(NA_character_)
-    }
+    if (!nrow(dA_raw) || !nrow(dB_raw)) return(empty_out("Empty dN/dS table(s)"))
 
     .require_cols(dA_raw, c("dNdS"), context = fileA)
     .require_cols(dB_raw, c("dNdS"), context = fileB)
@@ -500,10 +523,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     dA <- .filter_dnds(dA_raw, max_dnds = max_dnds)
     dB <- .filter_dnds(dB_raw, max_dnds = max_dnds)
 
-    if (!nrow(dA) || !nrow(dB)) {
-      warning("No rows after filtering for contrast ", contrast_name)
-      return(NA_character_)
-    }
+    if (!nrow(dA) || !nrow(dB)) return(empty_out("No rows after filtering"))
 
     mode_label <- if (do_regions) {
       paste0("regional (region-only; regions_coord=", regions_coord, ")")
@@ -527,10 +547,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       dA <- dA[dA[[status_col_A]] == "region", , drop = FALSE]
       dB <- dB[dB[[status_col_B]] == "region", , drop = FALSE]
 
-      if (!nrow(dA) || !nrow(dB)) {
-        warning("No region rows for contrast ", contrast_name)
-        return(NA_character_)
-      }
+      if (!nrow(dA) || !nrow(dB)) return(empty_out("No region rows"))
     }
 
     # ----------------------------
@@ -564,10 +581,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       paste0("global_", a, "_vs_", b)
     }
 
-    if (!nrow(merged)) {
-      warning("No overlapping matched rows for contrast ", contrast_name, " (", mode_label, ")")
-      return(NA_character_)
-    }
+    if (!nrow(merged)) return(empty_out(paste0("No overlapping matched rows (", mode_label, ")")))
 
     # standardize names for downstream code
     if (!("dNdS_A" %in% names(merged))) {
@@ -639,15 +653,49 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       stringsAsFactors = FALSE
     )
 
-    dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
-    out_tsv <- file.path(out_dir, paste0(contrast_name, "_", side_tag, "_dnds_contrast.tsv"))
-    utils::write.table(summary_df, file = out_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
+    utils::write.table(summary_df, file = .out(out_tsv), sep = "\t", quote = FALSE, row.names = FALSE)
+    .record_counts(status = "contrasted", matched_genes = n)
 
     if (make_plots) {
       .plot_contrast(merged, contrast_name, compA_name, compB_name, out_dir, side_tag, mode_label)
     }
 
     out_tsv
+  }
+
+  contrast_settings <- list(regions_bed = if (is.character(regions_bed)) regions_bed else if (is.null(regions_bed)) NULL else "data frame",
+                            regions_coord = regions_coord, max_dnds = max_dnds, ci_method = ci_method, n_boot = n_boot,
+                            ci_seed = ci_seed, make_plots = isTRUE(make_plots), pos_threshold = pos_threshold,
+                            drop_zero_deltas = drop_zero_deltas, dedup_keys = dedup_keys)
+
+  # One contrast, published as a unit with a record. `shared` says how the two tables' gene IDs
+  # are known to refer to the same genes (see .contrast_ids_compatible()).
+  .run_one_contrast <- function(contrast_name, compA_name, compB_name, sideA, sideB, fileA, fileB, out_dir, shared = "verified") {
+    side_tag <- paste0(if (do_regions) "regional_" else "global_", .side_abbrev(sideA), "_vs_", .side_abbrev(sideB))
+    .publish_scope(
+      dir = out_dir, record_file = file.path(out_dir, paste0(contrast_name, "_", side_tag, "_dnds_contrast_record.json")),
+      step = "dnds_contrast", inputs = c(table_A = fileA, table_B = fileB,
+                                         regions = if (is.character(regions_bed)) regions_bed else NA_character_),
+      settings = c(contrast_settings, list(sideA = sideA, sideB = sideB)), identities = list(gene_id_correspondence = shared),
+      expr = .contrast_body(contrast_name, compA_name, compB_name, sideA, sideB, fileA, fileB, out_dir)
+    )
+  }
+
+  # Batch mode joins two comparisons' tables by the focal gene ID. That is meaningful only when
+  # both focal sides are the same genome and annotation, as recorded when each table was made.
+  .focal_identity <- function(file, side) {
+    rec_file <- sub("\\.(tsv|txt)$", "_record.json", file)
+    r <- tryCatch(.read_record(rec_file), error = function(e) NULL)
+    if (is.null(r)) return(NULL)
+    ids <- c(unlist(r$identities), unlist(r$inputs))
+    keys <- paste0(side, c("_fasta", "_gff"))
+    if (!all(keys %in% names(ids))) return(NULL)
+    unname(ids[keys])
+  }
+  .contrast_ids_compatible <- function(fileA, sideA, fileB, sideB) {
+    a <- .focal_identity(fileA, sideA); b <- .focal_identity(fileB, sideB)
+    if (is.null(a) || is.null(b)) return("unknown")
+    if (identical(a, b)) "same" else "different"
   }
 
   # ------------------ mode dispatch ------------------
@@ -663,6 +711,12 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     # NOTE: Keep output subdir name as "contrast" to avoid breaking existing paths/workflows.
     contrast_dir <- file.path(output_dir, "contrast")
     dir.create(contrast_dir, showWarnings = FALSE, recursive = TRUE)
+    # Each table must be the one append_annotations wrote from this comparison file's GFFs.
+    .check_contrast_inputs <- function(comp, file) {
+      k <- match(comp, comps$comparison_name)
+      .check_record(file, .record_of_table(file, dirname(file), comp), rerun = "append_annotations with this comparison file",
+                    expect = c(query_gff = .md5(comps$query_gff[k]), subject_gff = .md5(comps$subject_gff[k])))
+    }
 
     if (!is.null(contrast_file)) {
       # Explicit contrasts
@@ -686,9 +740,17 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
 
         fileA <- file.path(output_dir, cA, paste0(cA, "_dnds_annot.tsv"))
         fileB <- file.path(output_dir, cB, paste0(cB, "_dnds_annot.tsv"))
-
+        .check_contrast_inputs(cA, fileA); .check_contrast_inputs(cB, fileB)
+        same <- .contrast_ids_compatible(fileA, sideA, fileB, sideB)
+        if (!identical(same, "same") && !isTRUE(assume_shared_ids)) {
+          stop("Contrast '", cn, "' joins ", cA, " (", sideA, ") and ", cB, " (", sideB, ") by gene ID, but their focal sides are ",
+               if (same == "different") "different genomes or annotations" else "not known to be the same genome and annotation",
+               ", so the same ID need not be the same gene. Use the same genome and GFF for both focal sides, or, if the IDs are ",
+               "harmonized across genomes (for example ortholog group names), set assume_shared_ids = TRUE (--assume-shared-ids).", call. = FALSE)
+        }
         out_paths <- c(out_paths,
-                       .run_one_contrast(cn, cA, cB, sideA, sideB, fileA, fileB, contrast_dir))
+                       .run_one_contrast(cn, cA, cB, sideA, sideB, fileA, fileB, contrast_dir,
+                                         shared = if (identical(same, "same")) "verified: same genome and annotation" else "assumed by the user (assume_shared_ids)"))
       }
 
       out_paths <- out_paths[!is.na(out_paths) & nzchar(out_paths)]
@@ -703,6 +765,7 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
 
     # Auto all-pairs (defaults: query/query focal matching)
     pairs <- utils::combn(comp_names, 2, simplify = FALSE)
+    skipped <- character(0)
     for (p in pairs) {
       cA    <- p[1]
       cB    <- p[2]
@@ -710,8 +773,20 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
       fileB <- file.path(output_dir, cB, paste0(cB, "_dnds_annot.tsv"))
 
       cn <- paste0(cA, "_vs_", cB)
+      .check_contrast_inputs(cA, fileA); .check_contrast_inputs(cB, fileB)
+      same <- .contrast_ids_compatible(fileA, "query", fileB, "query")
+      if (!identical(same, "same") && !isTRUE(assume_shared_ids)) {
+        skipped <- c(skipped, cn)
+        next
+      }
       out_paths <- c(out_paths,
-                     .run_one_contrast(cn, cA, cB, "query", "query", fileA, fileB, contrast_dir))
+                     .run_one_contrast(cn, cA, cB, "query", "query", fileA, fileB, contrast_dir,
+                                       shared = if (identical(same, "same")) "verified: same genome and annotation" else "assumed by the user (assume_shared_ids)"))
+    }
+    if (length(skipped)) {
+      message("Skipped ", length(skipped), " automatic contrast(s) whose query genomes or annotations differ, so gene IDs need not ",
+              "refer to the same genes: ", paste(skipped, collapse = ", "), ". Give explicit contrasts with a contrast_file, or ",
+              "set assume_shared_ids = TRUE if the IDs are harmonized across genomes.")
     }
 
     out_paths <- out_paths[!is.na(out_paths) & nzchar(out_paths)]
@@ -735,11 +810,23 @@ dnds_contrast <- function(dnds_annot_file_a = NULL,
     out_dir <- dirname(dnds_annot_file_a)
 
     cn <- paste0(compA_name, "_vs_", compB_name)
+    same <- .contrast_ids_compatible(dnds_annot_file_a, "query", dnds_annot_file_b, "query")
+    if (identical(same, "different") && !isTRUE(assume_shared_ids)) {
+      stop("The two tables' query sides are different genomes or annotations (from their records), so the same gene ID need ",
+           "not be the same gene. If the IDs are harmonized across genomes, set assume_shared_ids = TRUE (--assume-shared-ids).", call. = FALSE)
+    }
+    if (identical(same, "unknown") && !isTRUE(assume_shared_ids)) {
+      warning("Joining ", basename(dnds_annot_file_a), " and ", basename(dnds_annot_file_b), " by gene ID without records that ",
+              "show their query sides are the same genome and annotation; the output record says so.", call. = FALSE)
+    }
     out_paths <- c(out_paths,
                    .run_one_contrast(cn, compA_name, compB_name,
                                      "query", "query",
                                      dnds_annot_file_a, dnds_annot_file_b,
-                                     out_dir))
+                                     out_dir,
+                                     shared = switch(same, same = "verified: same genome and annotation",
+                                                     different = "assumed by the user (assume_shared_ids)",
+                                                     unknown = if (isTRUE(assume_shared_ids)) "assumed by the user (assume_shared_ids)" else "not verified: no records")))
 
     out_paths <- out_paths[!is.na(out_paths) & nzchar(out_paths)]
     if (!length(out_paths)) {

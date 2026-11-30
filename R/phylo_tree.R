@@ -288,7 +288,7 @@
     gene_not_found = "input", unknown_taxon = "input", empty_alignment = "input", not_aligned = "input",
     gene_tree_missing = "input", gene_tree_unreadable = "input", gene_tree_taxa_mismatch = "input",
     hyphy_error = "software", hyphy_output_invalid = "software", label_mismatch = "software",
-    alignment_failed = "software", backtranslation_mismatch = "software", prepared_tree_mismatch = "software",
+    alignment_failed = "software", backtranslation_mismatch = "software", prepared_tree_mismatch = "software", codeml_not_converged = "software",
     prepared_alignment_missing = "software", prepared_alignment_mismatch = "software",
     gene_tree_error = "software"
   )

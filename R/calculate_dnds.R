@@ -46,8 +46,11 @@
 #'
 #' @param output_dir Root directory containing per-comparison folders. Each run uses
 #'   \code{file.path(output_dir, comparison_name)}.
-#' @param overwrite Logical; if \code{FALSE}, skip a comparison when the output TSV already exists.
-#'   Default \code{FALSE}.
+#' @param overwrite Logical. With \code{FALSE} (default), an existing result is reused only
+#'   if its record (\code{<comparison>_dnds_record.json}) shows it was made from the same CDS,
+#'   genomes, annotations, effective settings and software; otherwise the run stops and says
+#'   what differs. A result without a record (made by an older dndsR, or by a run that did not
+#'   finish) is never reused. \code{TRUE} always recomputes.
 #'
 #' @param seq_type Character; sequence type passed to \code{orthologr::dNdS()}.
 #'   Must be \code{"cds"} or \code{"protein"}. When \code{"cds"}, input files must be CDS nucleotide
@@ -102,9 +105,10 @@
 #' We provide a patched orthologr version in the Docker image.
 #'
 #' \strong{Provenance:} each result has a \code{<comparison_name>_dnds_provenance.json} file
-#' recording software versions, parameters, and MD5 hashes of the sequence inputs. If a
-#' result already exists and \code{overwrite = FALSE}, it is kept, but dndsR says so if the
-#' hashes no longer match or if the result predates this record.
+#' recording software versions, parameters, and MD5 hashes of the sequence inputs, and a
+#' \code{<comparison_name>_dnds_record.json} that identifies it for reuse and for later steps.
+#' In batch mode, the CDS must be the ones \code{extract_cds} made from this comparison file's
+#' genomes and GFFs; otherwise the run stops.
 #'
 #' Any orthologr output files about discarded sequences are written in the comparison folder.
 #'
@@ -276,20 +280,21 @@ calculate_dnds <- function(comparison_file = NULL,
         return(list(
           query_file = normalizePath(qs),
           subject_file = normalizePath(ss),
-          mode = "single"
+          mode = "single",
+          genomes = list()
         ))
       }
     }
 
     # batch mode: derive from query_fasta/subject_fasta basename + suffix
     if (!("query_fasta" %in% names(row)) || !("subject_fasta" %in% names(row))) {
-      return(list(query_file = NA_character_, subject_file = NA_character_, mode = "none"))
+      return(list(query_file = NA_character_, subject_file = NA_character_, mode = "none", genomes = list()))
     }
 
     qfa <- row[["query_fasta"]]
     sfa <- row[["subject_fasta"]]
     if (is.na(qfa) || !nzchar(qfa) || is.na(sfa) || !nzchar(sfa)) {
-      return(list(query_file = NA_character_, subject_file = NA_character_, mode = "none"))
+      return(list(query_file = NA_character_, subject_file = NA_character_, mode = "none", genomes = list()))
     }
 
     q_base <- tools::file_path_sans_ext(basename(qfa))
@@ -304,10 +309,26 @@ calculate_dnds <- function(comparison_file = NULL,
     gff <- function(key) if (key %in% names(row) && !is.na(row[[key]])) as.character(row[[key]]) else ""
     .stop_shared_outputs(data.frame(cds_path = c(q_in, s_in), fasta = c(qfa, sfa), gff = c(gff("query_gff"), gff("subject_gff"))))
 
+    # The CDS must be the ones extract_cds made from this comparison's genomes and annotations now.
+    genomes <- list()
+    # Missing CDS are reported later, naming both files; only existing ones are checked here.
+    for (side in if (file.exists(q_in) && file.exists(s_in)) c("query", "subject") else character(0)) {
+      cds <- if (side == "query") q_in else s_in
+      fa <- if (side == "query") qfa else sfa
+      gf <- gff(paste0(side, "_gff"))
+      expect <- c(fasta = .md5(fa))
+      if (nzchar(gf)) expect <- c(expect, gff = .md5(gf))
+      base <- file.path(comp_dir, tools::file_path_sans_ext(basename(fa)))
+      .check_record(cds, paste0(base, "_CDS_record.json"), rerun = "extract_cds with this comparison file", expect = expect)
+      genomes[[paste0(side, "_fasta")]] <- expect[["fasta"]]
+      if (nzchar(gf)) genomes[[paste0(side, "_gff")]] <- expect[["gff"]]
+    }
+
     list(
       query_file = normalizePath(q_in, mustWork = FALSE),
       subject_file = normalizePath(s_in, mustWork = FALSE),
-      mode = "batch"
+      mode = "batch",
+      genomes = genomes
     )
   }
 
@@ -322,26 +343,6 @@ calculate_dnds <- function(comparison_file = NULL,
     inp <- .resolve_inputs(comparison_basename, comp_dir, row)
     q_in <- inp$query_file
     s_in <- inp$subject_file
-
-    if (!isTRUE(overwrite) && file.exists(out_tsv) && file.info(out_tsv)$size > 0) {
-      why <- .provenance_mismatch(prov_json, q_in, s_in, dnds_method)
-      if (.dnds_ids_look_damaged(out_tsv, q_in, s_in)) {
-        warning(comparison_basename, ": the existing ", basename(out_tsv), " has gene IDs that are not sequence names in ",
-                "the inputs (a defect in dndsR v0.2.0 to v0.4.0, or changed inputs). Do not use it; run with --overwrite.", call. = FALSE)
-      }
-      if (is.null(why)) {
-        message("Skipping ", comparison_basename, " (exists; inputs unchanged).")
-      } else {
-        message("Keeping existing result for ", comparison_basename, ", but ", why,
-                ". It may not reflect current inputs or fixes. Use --overwrite to recalculate.")
-      }
-      mk <- .mk_validate_snp_args(row[["snp_file"]], row[["snp_side"]], comparison_basename)
-      if (!is.null(mk) && !file.exists(file.path(comp_dir, paste0(comparison_basename, "_mk.tsv")))) {
-        message("  - MK: no ", comparison_basename, "_mk.tsv yet, but dN/dS was cached, so the codon ",
-                "alignments are gone. Run with overwrite = TRUE to compute dN/dS and MK together.")
-      }
-      return(out_tsv)
-    }
 
     if (!nzchar(q_in) || !nzchar(s_in) || !file.exists(q_in) || !file.exists(s_in)) {
       stop(
@@ -438,95 +439,135 @@ calculate_dnds <- function(comparison_file = NULL,
       }
     }
 
-    message(
-      "[calculate_dnds] Running dN/dS for: ", comparison_basename,
-      " (seq_type=", seq_type, ", mode=", inp$mode, ")"
-    )
-
-    # orthologr writes files about discarded sequences to the working directory. Its codon
-    # alignments go to a fixed folder in the session's temporary directory; clear it, so that
-    # only this comparison's alignments are there for methods computed afterwards.
-    codon_dir <- file.path(tempdir(), "_alignment", "codon_aln")
-    unlink(codon_dir, recursive = TRUE)
-    previous_wd <- setwd(comp_dir)
-    on.exit(setwd(previous_wd), add = TRUE)
-    # orthologr sees temporary, parser-safe identifiers (see R/ids.R); originals are restored below. The
-    # copies keep the input file names, which orthologr uses to name its files of discarded sequences.
-    safe_dir <- tempfile("dndsr-ids-")
-    dir.create(file.path(safe_dir, "query"), recursive = TRUE)
-    dir.create(file.path(safe_dir, "subject"))
-    on.exit(unlink(safe_dir, recursive = TRUE), add = TRUE)
-    safe_names <- sub("\\.gz$", "", basename(c(q_in, s_in)))
-    # orthologr names working files by file name alone: the two must differ.
-    if (safe_names[1] == safe_names[2]) safe_names <- paste0(c("query_", "subject_"), safe_names)
-    safe <- c(query = file.path(safe_dir, "query", safe_names[1]), subject = file.path(safe_dir, "subject", safe_names[2]))
-    maps <- list(query = .write_safe_fasta(q_in, safe[["query"]], "dndsrq"),
-                 subject = .write_safe_fasta(s_in, safe[["subject"]], "dndsrs"))
-    call_args <- args
-    # Only files this run writes are restored: earlier copies of the same files are removed first (they are
-    # being replaced), and restoration also happens if the run stops.
-    run_dir <- getwd()                   # comp_dir as an absolute path: we are in it
-    written <- file.path(run_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
-    alignments <- file.path(run_dir, "orthologr_alignment_files")
-    # orthologr treats any truthy value (1, "TRUE") as yes: pass it a plain logical and act on the same one.
-    if (!is.null(args$store_locally)) args$store_locally <- call_args$store_locally <- isTRUE(as.logical(args$store_locally))
-    if (!isTRUE(args$store_locally)) alignments <- character(0)   # this run writes none: leave earlier ones
-    unlink(c(written, alignments), recursive = TRUE)
-    on.exit(.restore_fasta_ids(c(written[file.exists(written)],
-                                 unlist(lapply(alignments, list.files, recursive = TRUE, full.names = TRUE))), maps), add = TRUE)
-    call_args$query_file <- safe[["query"]]
-    call_args$subject_file <- safe[["subject"]]
-    res <- tryCatch(do.call(orthologr::dNdS, call_args),
-                    error = function(e) {
-                      msg <- conditionMessage(e)
-                      msg <- gsub(safe[["query"]], q_in, gsub(safe[["subject"]], s_in, msg, fixed = TRUE), fixed = TRUE)
-                      stop(msg, call. = FALSE)
-                    },
-                    finally = setwd(previous_wd))
-    if (!is.null(kaks)) {
-      work <- tempfile("kaks-"); dir.create(work)
-      est <- tryCatch(.kaks_estimate(list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE),
-                                     dnds_method, kaks$bin, work),
-                      finally = unlink(work, recursive = TRUE))
-      if (attr(est, "capped") > 0) {
-        warning(comparison_basename, ": KaKs_Calculator could not estimate dN or dS for ", attr(est, "capped"),
-                " ortholog pair(s) with ", dnds_method, " (it wrote its cap, 99); they are NA.", call. = FALSE)
+    # ---- what identifies this result: its CDS, genomes, effective settings and tools ----
+    record_file <- file.path(comp_dir, paste0(comparison_basename, "_dnds_record.json"))
+    flags_tsv <- file.path(comp_dir, paste0(comparison_basename, "_dnds_reliability.tsv"))
+    key_settings <- c(list(dnds_method = dnds_method),
+                      args[setdiff(names(args), c("query_file", "subject_file", "comp_cores", "quiet", "print_citation", "clean_folders"))])
+    identities <- c(.dnds_tool_identity(args, kaks), inp$genomes)
+    key <- .string_md5(jsonlite::toJSON(list(.step_versions[["calculate_dnds"]], unname(.md5(c(q_in, s_in))), key_settings, identities),
+                                        auto_unbox = TRUE, digits = NA, null = "null"))
+    if (!isTRUE(overwrite) && file.exists(out_tsv)) {
+      if (.dnds_ids_look_damaged(out_tsv, q_in, s_in)) {
+        warning(comparison_basename, ": the existing ", basename(out_tsv), " has gene IDs that are not sequence names in ",
+                "the inputs (a defect in dndsR v0.2.0 to v0.4.0, or changed inputs). Do not use it; run with --overwrite.", call. = FALSE)
       }
-      res <- .dnds_replace_values(res, est)
-      if (attr(res, "unmatched") > 0) {
-        warning(comparison_basename, ": ", attr(res, "unmatched"), " ortholog pair(s) had no codon alignment for ",
-                dnds_method, "; their dN, dS, and dN/dS are NA.", call. = FALSE)
+      why <- .dnds_reuse_problem(record_file, out_tsv, key, c(query_cds = q_in, subject_cds = s_in), key_settings, identities)
+      if (!is.null(why)) {
+        stop(comparison_basename, ": a result already exists (", out_tsv, "), but ", why, ". dndsR does not reuse a ",
+             "result it cannot match to the current inputs and settings. To recompute it, run again with overwrite = TRUE ",
+             "(--overwrite), or use a new output folder.", call. = FALSE)
       }
-      attr(res, "unmatched") <- NULL
+      message("Skipping ", comparison_basename, " (exists; its record matches the inputs, settings and tools).")
+      mk <- .mk_validate_snp_args(row[["snp_file"]], row[["snp_side"]], comparison_basename)
+      if (!is.null(mk) && !file.exists(file.path(comp_dir, paste0(comparison_basename, "_mk.tsv")))) {
+        message("  - MK: no ", comparison_basename, "_mk.tsv yet, but dN/dS was cached, so the codon ",
+                "alignments are gone. Run with overwrite = TRUE to compute dN/dS and MK together.")
+      }
+      return(out_tsv)
     }
 
-    # Per-pair reliability flags (computed while the identifiers are temporary), then the original names are
-    # restored in the results, the flags, and the codon alignments that the McDonald-Kreitman step reads.
-    aln_files <- list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE)
-    flags <- .dnds_pair_flags(res, aln_files)
-    res <- .restore_id_columns(res, maps, comparison_basename)
-    flags <- .restore_id_columns(flags, maps, comparison_basename)
-    .restore_fasta_ids(aln_files, maps)
-    .check_dnds_ids(res, q_in, s_in, comparison_basename)
+    compute <- function() {
+      message(
+        "[calculate_dnds] Running dN/dS for: ", comparison_basename,
+        " (seq_type=", seq_type, ", mode=", inp$mode, ")"
+      )
 
-    utils::write.table(
-      res,
-      file = out_tsv,
-      sep = "\t",
-      quote = FALSE,
-      row.names = FALSE
+      # orthologr writes files about discarded sequences to the working directory. Its codon
+      # alignments go to a fixed folder in the session's temporary directory; clear it, so that
+      # only this comparison's alignments are there for methods computed afterwards.
+      codon_dir <- file.path(tempdir(), "_alignment", "codon_aln")
+      unlink(codon_dir, recursive = TRUE)
+      previous_wd <- setwd(comp_dir)
+      on.exit(setwd(previous_wd), add = TRUE)
+      # orthologr sees temporary, parser-safe identifiers (see R/ids.R); originals are restored below. The
+      # copies keep the input file names, which orthologr uses to name its files of discarded sequences.
+      safe_dir <- tempfile("dndsr-ids-")
+      dir.create(file.path(safe_dir, "query"), recursive = TRUE)
+      dir.create(file.path(safe_dir, "subject"))
+      on.exit(unlink(safe_dir, recursive = TRUE), add = TRUE)
+      safe_names <- sub("\\.gz$", "", basename(c(q_in, s_in)))
+      # orthologr names working files by file name alone: the two must differ.
+      if (safe_names[1] == safe_names[2]) safe_names <- paste0(c("query_", "subject_"), safe_names)
+      safe <- c(query = file.path(safe_dir, "query", safe_names[1]), subject = file.path(safe_dir, "subject", safe_names[2]))
+      maps <- list(query = .write_safe_fasta(q_in, safe[["query"]], "dndsrq"),
+                   subject = .write_safe_fasta(s_in, safe[["subject"]], "dndsrs"))
+      call_args <- args
+      # Only files this run writes are restored: earlier copies of the same files are removed first (they are
+      # being replaced), and restoration also happens if the run stops.
+      run_dir <- getwd()                   # comp_dir as an absolute path: we are in it
+      written <- file.path(run_dir, paste0(safe_names, "_corrupted_cds_seqs.fasta"))
+      alignments <- file.path(run_dir, "orthologr_alignment_files")
+      # orthologr treats any truthy value (1, "TRUE") as yes: pass it a plain logical and act on the same one.
+      if (!is.null(args$store_locally)) args$store_locally <- call_args$store_locally <- isTRUE(as.logical(args$store_locally))
+      if (!isTRUE(args$store_locally)) alignments <- character(0)   # this run writes none: leave earlier ones
+      unlink(c(written, alignments), recursive = TRUE)
+      on.exit(.restore_fasta_ids(c(written[file.exists(written)],
+                                   unlist(lapply(alignments, list.files, recursive = TRUE, full.names = TRUE))), maps), add = TRUE)
+      call_args$query_file <- safe[["query"]]
+      call_args$subject_file <- safe[["subject"]]
+      res <- tryCatch(do.call(orthologr::dNdS, call_args),
+                      error = function(e) {
+                        msg <- conditionMessage(e)
+                        msg <- gsub(safe[["query"]], q_in, gsub(safe[["subject"]], s_in, msg, fixed = TRUE), fixed = TRUE)
+                        stop(msg, call. = FALSE)
+                      },
+                      finally = setwd(previous_wd))
+      if (!is.null(kaks)) {
+        work <- tempfile("kaks-"); dir.create(work)
+        est <- tryCatch(.kaks_estimate(list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE),
+                                       dnds_method, kaks$bin, work),
+                        finally = unlink(work, recursive = TRUE))
+        if (attr(est, "capped") > 0) {
+          warning(comparison_basename, ": KaKs_Calculator could not estimate dN or dS for ", attr(est, "capped"),
+                  " ortholog pair(s) with ", dnds_method, " (it wrote its cap, 99); they are NA.", call. = FALSE)
+        }
+        res <- .dnds_replace_values(res, est)
+        if (attr(res, "unmatched") > 0) {
+          warning(comparison_basename, ": ", attr(res, "unmatched"), " ortholog pair(s) had no codon alignment for ",
+                  dnds_method, "; their dN, dS, and dN/dS are NA.", call. = FALSE)
+        }
+        attr(res, "unmatched") <- NULL
+      }
+
+      # Per-pair reliability flags (computed while the identifiers are temporary), then the original names are
+      # restored in the results, the flags, and the codon alignments that the McDonald-Kreitman step reads.
+      aln_files <- list.files(codon_dir, pattern = "_pal2nal\\.aln$", full.names = TRUE)
+      flags <- .dnds_pair_flags(res, aln_files)
+      res <- .restore_id_columns(res, maps, comparison_basename)
+      flags <- .restore_id_columns(flags, maps, comparison_basename)
+      .restore_fasta_ids(aln_files, maps)
+      .check_dnds_ids(res, q_in, s_in, comparison_basename)
+
+      utils::write.table(
+        res,
+        file = .out(out_tsv),
+        sep = "\t",
+        quote = FALSE,
+        row.names = FALSE
+      )
+
+      jsonlite::write_json(
+        .dnds_provenance(q_in, s_in, args, dnds_method, kaks),
+        .out(prov_json), auto_unbox = TRUE, pretty = TRUE, null = "null"
+      )
+
+      .report_dnds_reliability(.dnds_reliability(res$dS, res$dNdS), comparison_basename)
+      # Per-pair reliability flags, in a separate table; the dN/dS table above is unchanged.
+      flags_tsv <- file.path(comp_dir, paste0(comparison_basename, "_dnds_reliability.tsv"))
+      utils::write.table(flags, .out(flags_tsv), sep = "\t", quote = FALSE, row.names = FALSE)
+      .record_counts(pairs = nrow(res), pairs_with_dnds = sum(!is.na(res$dNdS)))
+      .report_pair_flags(flags, comparison_basename, flags_tsv)
+      list(res = res, codon_dir = codon_dir)
+    }
+    done <- .publish_scope(
+      dir = comp_dir, record_file = record_file, step = "calculate_dnds",
+      inputs = c(query_cds = q_in, subject_cds = s_in), settings = key_settings,
+      identities = c(identities, list(key = key)), legacy = basename(c(out_tsv, prov_json, flags_tsv)),
+      expr = compute()
     )
-
-    jsonlite::write_json(
-      .dnds_provenance(q_in, s_in, args, dnds_method, kaks),
-      prov_json, auto_unbox = TRUE, pretty = TRUE, null = "null"
-    )
-
-    .report_dnds_reliability(.dnds_reliability(res$dS, res$dNdS), comparison_basename)
-    # Per-pair reliability flags, in a separate table; the dN/dS table above is unchanged.
-    flags_tsv <- file.path(comp_dir, paste0(comparison_basename, "_dnds_reliability.tsv"))
-    utils::write.table(flags, flags_tsv, sep = "\t", quote = FALSE, row.names = FALSE)
-    .report_pair_flags(flags, comparison_basename, flags_tsv)
+    res <- done$res
+    codon_dir <- done$codon_dir
 
     # ---- McDonald-Kreitman (optional; declared by snp_file/snp_side in the comparison) ----
     mk <- .mk_validate_snp_args(row[["snp_file"]], row[["snp_side"]], comparison_basename)

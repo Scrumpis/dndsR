@@ -75,7 +75,7 @@ Every orthogroup ends with one status, and the reason and its basis:
 | `policy` | Testable in principle, but excluded by a conservative rule | `multi_copy`, `too_few_taxa`, `foreground_partly_unidentifiable`, `foreground_incomplete`, `foreground_branch_zero_length` |
 | `data_quality` | The sequences fail checks | `cds_invalid`, `internal_stop`, `length_not_multiple_of_3`, `invalid_character`, `split_codon_gap`, `empty_sequence`, `terminal_stop` |
 | `input` | The inputs do not match | `gene_not_found`, `unknown_taxon`, `not_aligned`, `empty_alignment`, `gene_tree_missing`, `gene_tree_unreadable`, `gene_tree_taxa_mismatch` |
-| `software` | (failed) | `alignment_failed`, `backtranslation_mismatch`, `hyphy_error`, `hyphy_output_invalid`, `label_mismatch`, `prepared_tree_mismatch`, `prepared_alignment_missing`, `prepared_alignment_mismatch` |
+| `software` | (failed) | `alignment_failed`, `backtranslation_mismatch`, `hyphy_error`, `hyphy_output_invalid`, `label_mismatch`, `prepared_tree_mismatch`, `prepared_alignment_missing`, `prepared_alignment_mismatch`, `codeml_not_converged` |
 
 `stage` says whether it happened in `prepare` or `analysis`. `phylo_busted --prepared-dir` lists preparation's exclusions too, so one table accounts for every orthogroup.
 

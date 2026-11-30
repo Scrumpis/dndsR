@@ -69,8 +69,11 @@ per-comparison sequence FASTA in batch mode.}
 \item{output_dir}{Root directory containing per-comparison folders. Each run uses
 \code{file.path(output_dir, comparison_name)}.}
 
-\item{overwrite}{Logical; if \code{FALSE}, skip a comparison when the output TSV already exists.
-Default \code{FALSE}.}
+\item{overwrite}{Logical. With \code{FALSE} (default), an existing result is reused only
+if its record (\code{<comparison>_dnds_record.json}) shows it was made from the same CDS,
+genomes, annotations, effective settings and software; otherwise the run stops and says
+what differs. A result without a record (made by an older dndsR, or by a run that did not
+finish) is never reused. \code{TRUE} always recomputes.}
 
 \item{seq_type}{Character; sequence type passed to \code{orthologr::dNdS()}.
 Must be \code{"cds"} or \code{"protein"}. When \code{"cds"}, input files must be CDS nucleotide
@@ -147,9 +150,10 @@ were moved into \pkg{pwalign}; ensure \pkg{pwalign} is installed if your \pkg{or
 We provide a patched orthologr version in the Docker image.
 
 \strong{Provenance:} each result has a \code{<comparison_name>_dnds_provenance.json} file
-recording software versions, parameters, and MD5 hashes of the sequence inputs. If a
-result already exists and \code{overwrite = FALSE}, it is kept, but dndsR says so if the
-hashes no longer match or if the result predates this record.
+recording software versions, parameters, and MD5 hashes of the sequence inputs, and a
+\code{<comparison_name>_dnds_record.json} that identifies it for reuse and for later steps.
+In batch mode, the CDS must be the ones \code{extract_cds} made from this comparison file's
+genomes and GFFs; otherwise the run stops.
 
 Any orthologr output files about discarded sequences are written in the comparison folder.
 }

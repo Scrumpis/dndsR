@@ -15,9 +15,10 @@ A single string, equal for both orders of a pair, or \code{NA} when the row has
 no FASTA pair (the \code{seq_list_file} mode).
 }
 \description{
-Two rows name the same pair when their query and subject FASTA files are the same
-two files, in either order. Paths are normalised so a relative and an absolute
-spelling of one file compare equal. Used by \code{calculate_dnds(unique_pairs = TRUE)}
+Two rows name the same pair when their query and subject genomes, each a FASTA file
+with its GFF annotation, are the same two genome-annotation pairs, in either order:
+the same genomes annotated differently are a different comparison. Paths are
+normalised so a relative and an absolute spelling of one file compare equal. Used by \code{calculate_dnds(unique_pairs = TRUE)}
 to run each unordered pair once in a multi-species comparison file.
 }
 \keyword{internal}

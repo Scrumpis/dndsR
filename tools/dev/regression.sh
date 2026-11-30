@@ -42,8 +42,8 @@ DNDSR_NO_INSTALL=1 step calculate.log run calculate_dnds -c comparison.txt -o ou
 DNDSR_NO_INSTALL=1 step annotate.log run append_annotations -c comparison.txt -o out -t "$threads"
 echo "pipeline: $((SECONDS - s)) s with $threads threads"
 
-# Outputs compared: every file except logs and provenance, which hold times and versions.
-(cd "$work/out" && find . -type f ! -name '*.log' ! -name '*provenance.json' ! -name '*.fai' | sort | xargs sha256sum) > "$work/outputs.sha256"
+# Outputs compared: every file except logs, provenance and output records, which hold times and versions.
+(cd "$work/out" && find . -type f ! -name '*.log' ! -name '*provenance.json' ! -name '*_record.json' ! -name '*.fai' | sort | xargs sha256sum) > "$work/outputs.sha256"
 if [ -n "$update" ]; then
   mkdir -p "$fix/expected"
   cp "$work/outputs.sha256" "$fix/expected/outputs.sha256"

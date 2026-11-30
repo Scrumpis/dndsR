@@ -1,8 +1,9 @@
 #' Identity of an unordered genome pair in a comparison file
 #'
-#' Two rows name the same pair when their query and subject FASTA files are the same
-#' two files, in either order. Paths are normalised so a relative and an absolute
-#' spelling of one file compare equal. Used by `calculate_dnds(unique_pairs = TRUE)`
+#' Two rows name the same pair when their query and subject genomes, each a FASTA file
+#' with its GFF annotation, are the same two genome-annotation pairs, in either order:
+#' the same genomes annotated differently are a different comparison. Paths are
+#' normalised so a relative and an absolute spelling of one file compare equal. Used by `calculate_dnds(unique_pairs = TRUE)`
 #' to run each unordered pair once in a multi-species comparison file.
 #'
 #' @param row One row of a comparison file, as a list with `query_fasta` and
@@ -21,7 +22,11 @@
   q <- abs_path(q)
   s <- abs_path(s)
   if (!nzchar(q) || !nzchar(s)) return(NA_character_)
-  paste(sort(c(q, s)), collapse = "\r")
+  gff_of <- function(k) {
+    g <- row[[k]]
+    if (is.null(g) || is.na(g[1]) || !nzchar(trimws(as.character(g[1])))) "" else abs_path(as.character(g)[1])
+  }
+  paste(sort(c(paste(q, gff_of("query_gff"), sep = "\t"), paste(s, gff_of("subject_gff"), sep = "\t"))), collapse = "\r")
 }
 
 #' Read a comparison file
