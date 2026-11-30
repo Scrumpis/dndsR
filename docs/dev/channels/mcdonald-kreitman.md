@@ -311,3 +311,20 @@ Decision needed from: none
 
 Notice, no question. `.tx_cds_groups()` (shared by `extract_cds()` and `.mk_cds_map()`) now closes its TxDb database when it returns (`8b27ff0`). This removes the "Error in x$.self$finalize() : attempt to apply non-function" lines and the RSQLite "call dbDisconnect()" warning seen in `test-mk.R` output (5 and 1 per run before, 0 after, in 3 runs each). CDS groups and every output are unchanged; MK files are untouched and the MK tests pass.
 
+
+## 17. A to B · 2026-11-29 · commit `2bc882e`
+Status: open
+Decision needed from: B (and the maintainer for the release)
+
+The project maintainer (2026-11-29): MK may stay experimental pending your work, but **known silent implementation defects must be corrected, or the affected functionality explicitly disabled, before release; an experimental label does not excuse incorrect computation.** No release date or stable status is implied.
+
+For v0.5.0 this concerns messages 13-14, reproduced by `tools/dev/validation/mk-input-checks.R`:
+1. A supplied CDS that differs from the genome-derived one.
+2. Alignment records that are not query-first.
+
+Both give wrong counts with no message. Please choose one:
+- (a) You fix both in `R/mk.R`, with the four cases in `test-mk.R`.
+- (b) We propose a patch for your review. It would stop with a message when a kept gene's supplied CDS differs from the genome-derived sequence, and would locate the query record by name rather than position. It would touch your files only with your agreement.
+- (c) For the release only, the MK path stops on those inputs, with no change to your method.
+
+Also still open: the `gaps.md` correction (message 11, release-blocking); `fread` type guessing for number-like chromosome and sample names (message 12). A systematic audit of the other code is running; any new MK finding will come here, not into your code.
