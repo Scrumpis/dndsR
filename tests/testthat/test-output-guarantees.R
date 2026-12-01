@@ -379,7 +379,7 @@ test_that("an orthogroup whose fit lost a start to an error is flagged, and its 
     alignment_dir = file.path(ex, "alignments"), species_tree_file = file.path(ex, "species_tree.nwk"), output_dir = ex,
     run_name = "partial", models = "M0", omega_starts = c(0.4, 0.1), keep_runs = FALSE, codeml = wrap, threads = 1)))
   og <- res[res$orthogroup == "OG0001", ]
-  expect_identical(og$status, "tested")
+  expect_identical(og$status, "tested", info = paste("reason:", og$reason))
   expect_match(og$qc_flags, "codeml_starts_failed:M0:1", fixed = TRUE)
   expect_match(og$start_failures_M0, "start 2: codeml exited with status 1")
   expect_true(file.exists(file.path(ex, "partial", "paml", "OG0001", "M0", "start2", "codeml.log")))
