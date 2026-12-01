@@ -4,15 +4,19 @@
 \alias{.snapshot_inputs}
 \title{Identify and check a unit's inputs before they are read}
 \usage{
-.snapshot_inputs(inputs = character(0))
+.snapshot_inputs(inputs = character(0), dirs = character(0))
 }
 \arguments{
 \item{inputs}{Named character vector of input files (NA for an absent optional one).}
+
+\item{dirs}{Folders whose list of files must not change while the work runs.}
 }
 \description{
 Each input must exist. An input dndsR made must match its record, which is checked through
 every upstream record back to the genomes (\code{\link[=.verify_upstream]{.verify_upstream()}}). Returns what publication
-records (MD5s, input records and their steps) and the snapshot of every file checked, which
-\code{\link[=.publish_scope]{.publish_scope()}} checks again before publishing. Take it before the inputs are first read.
+records (MD5s, input records and their steps) and the snapshot that \code{\link[=.publish_scope]{.publish_scope()}} checks
+again before publishing: the MD5 of every file checked, by the path that is read (and, for a
+path that is a symbolic link, where it leads), and the listing of \code{dirs}, folders from which
+the work picks files by name. Take it before the inputs are first read.
 }
 \keyword{internal}

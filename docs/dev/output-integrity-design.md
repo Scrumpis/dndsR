@@ -108,3 +108,21 @@ A third independent review (`dndsr-runtime/codex_fix050c/review.md`, of `8966dcd
 | 8. MK | Owner's area (channel messages 18-19). |
 
 Also found: gene-level state contrasts wrote outside any unit; they are now one unit (the level itself remains disabled).
+
+## 10. Fourth review (2026-11-30)
+
+A fourth review (`dndsr-runtime/codex_fix050d/review.md`, of `14c94ac` and `4ef629e`): example tables unchanged; gaps reproduced in the new recovery code and elsewhere. Corrections, with tests (fourth-review cases in `test-output-guarantees.R`):
+
+| Review point | Correction |
+|---|---|
+| 1, 5. Recovery | Runs only from the unit's own `<record>.pending` marker (written before any move, naming the backup and a token the journal must carry); never from a folder found by its name. A finished publication (live record = journal's new record) only has its leftovers removed. Otherwise everything is decided first: a new file is removed only if it was moved in (its old file is in the backup, or it had none) and is unchanged; previous files and record go back only where nothing else stands, through confined paths; anything else stops the run and keeps the backup. |
+| 2. Snapshot path | Inputs are fingerprinted by the path read; for a link, where it leads is recorded and must not change; listings of folders the work picks files from (alignments, gene trees, prepared trees) are part of the snapshot. |
+| 3. `phylo_summarize` preload | Run files are located and checked, fingerprinted, and only then read. |
+| 4. Engine folders | `.dndsr-engine` holds the names and MD5s of every file dndsR left in the folder (sealed when an orthogroup is done); any other or changed file stops the run. |
+| 6. Adoption by format | Removed: a file without a record is never replaced. Logs, notices and InterPro provenance are listed with their MD5 in `.dndsr-files.json` and replaced only if listed unchanged. |
+| 7. Older records | Record format 3: records of earlier formats are refused, so preparations made before sources were recorded must be made again. |
+| 9. Empty genome fields | `.genome_expect()` stops on an empty or NA genome or annotation. |
+| 11. Empty lineage pairs | Header-only table, reason in the record. |
+| 12. Record parsing | Records and MD5s are read once per snapshot. |
+| 10. Kept engine evidence | Design boundary, documented: run tables are the results and are checked transitively; engine folders are caches, checked (sealed list, output MD5s) when reused. Editing a cache after a run does not change the published results. |
+| 8. MK | Owner's area (channel messages 18-19). |

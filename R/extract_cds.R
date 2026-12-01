@@ -186,7 +186,6 @@ extract_cds <- function(comparison_name = NULL,
       inputs = c(fasta = fasta_path, gff = gff_path),
       settings = list(group_by = group_by, genetic_code = as.integer(genetic_code), keep_internal_stops = isTRUE(keep_internal_stops),
                       export_proteins = isTRUE(export_proteins), cds_suffix = cds_suffix, protein_suffix = protein_suffix),
-      legacy = basename(c(res$cds_path, res$prot_path, res$qc_path)),
       expr = .extract_one_unit(fasta_path, gff_path, out_base, res)
     )
   }

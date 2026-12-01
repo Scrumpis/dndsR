@@ -344,6 +344,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   if (is.null(branches$foreground)) branches$foreground <- NA
   fits <- list()
   dir <- .engine_dir(ctx$run_dir, "paml", og)
+  on.exit(.engine_seal(dir), add = TRUE)
   .paml_write_phylip(aln, file.path(dir, "alignment.phy"))
   for (model in models) {
     tree_lines <- .paml_tree_lines(tp$tree, if (model %in% c("two_ratio", "two_ratio_null")) two$marks else NULL)

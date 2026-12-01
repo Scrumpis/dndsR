@@ -246,8 +246,8 @@ test_that("an edited cached HyPhy result is not reused", {
   json <- file.path(dir, "busted", "hyphy", "OG0001", "busted.json")
   j <- jsonlite::read_json(json); j[["test results"]][["p-value"]] <- 0.999
   jsonlite::write_json(j, json, auto_unbox = TRUE, digits = NA)
-  # The engine now fails if it is called: an edited cache must be recomputed, not reused.
-  again <- run("error")
-  expect_identical(again$status, "failed")
-  expect_false(isTRUE(again$p_value == 0.999))
+  # An edited cache is never reused: dndsR's engine folder no longer holds what it sealed there,
+  # so the run stops and changes nothing (with a failing engine, it could not have recomputed either).
+  expect_error(run("error"), "changed since")
+  expect_identical(jsonlite::read_json(json)[["test results"]][["p-value"]], 0.999)
 })

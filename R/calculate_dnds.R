@@ -572,10 +572,6 @@ calculate_dnds <- function(comparison_file = NULL,
       dir = comp_dir, record_file = record_file, step = "calculate_dnds",
       inputs = c(query_cds = q_in, subject_cds = s_in), settings = key_settings,
       identities = c(identities, list(key = key)),
-      legacy = c(basename(c(out_tsv, prov_json, flags_tsv)),
-                 paste0(sub("\\.gz$", "", basename(c(q_in, s_in))), "_corrupted_cds_seqs.fasta")),
-      # The provenance file of an older dndsR is identified by its fields (tables by their header).
-      identify = function(path) endsWith(path, "_dnds_provenance.json") && .json_has(path, c("dndsR", "orthologr", "query_md5", "subject_md5")),
       expr = compute()
     )
     res <- done$res

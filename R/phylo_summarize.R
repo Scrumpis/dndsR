@@ -83,9 +83,13 @@ phylo_summarize <- function(branch_omega_dir = NULL,
     stop("Give at least one of branch_omega_dir, absrel_dir, relax_dir.", call. = FALSE)
   }
   if (!grepl("^[A-Za-z0-9_.-]+$", run_name)) stop("run_name may contain only letters, digits, '.', '_' and '-'.", call. = FALSE)
-  runs <- list(branch_omega = .phylo_read_run(branch_omega_dir, "branch_omega"),
-               absrel = .phylo_read_run(absrel_dir, "absrel"), relax = .phylo_read_run(relax_dir, "relax"))
-  runs <- Filter(Negate(is.null), runs)
+  # The runs' files are located and checked against their records, then fingerprinted, and only
+  # then read; publication checks them all again (R/utils_records.R).
+  located <- Filter(Negate(is.null), list(branch_omega = .phylo_run_files(branch_omega_dir, "branch_omega"),
+                                          absrel = .phylo_run_files(absrel_dir, "absrel"), relax = .phylo_run_files(relax_dir, "relax")))
+  snapshot <- .snapshot_inputs(unlist(lapply(names(located), function(n) stats::setNames(located[[n]], paste(n, names(located[[n]]), sep = "_")))))
+  runs <- lapply(names(located), function(n) .phylo_read_run_files(located[[n]], n))
+  names(runs) <- names(located)
   trees <- unique(vapply(runs, function(r) r$prov$species_tree$md5, character(1)))
   if (length(trees) > 1L) stop("The runs used different species trees; summarize runs of one species tree together.", call. = FALSE)
   tree <- .phylo_read_species_tree(runs[[1]]$prov$species_tree$path)
@@ -100,7 +104,7 @@ phylo_summarize <- function(branch_omega_dir = NULL,
   # Run-level tables are one published unit with a record (R/utils_records.R): a rerun that
   # writes fewer optional tables retires the earlier ones, and a failed run leaves the previous set.
   .publish_scope(dir = run_dir, record_file = file.path(run_dir, paste0(run_name, "_record.json")), step = "phylo_summarize",
-                 inputs = unlist(lapply(names(runs), function(n) stats::setNames(runs[[n]]$files, paste(n, names(runs[[n]]$files), sep = "_")))),
+                 snapshot = snapshot,
                  settings = list(pairs = pairs, alpha = alpha, bootstrap = bootstrap, seed = seed), identities = list(input_results_md5 = lapply(runs, function(r) r$results_md5)), expr = {
     write_tsv(ids, out_file("branch_ids"))
     labelled <- tree
@@ -143,22 +147,34 @@ phylo_summarize <- function(branch_omega_dir = NULL,
   invisible(lineages)
 }
 
+#' The files of one analysis folder (provenance, results, branches), checked against the run's record
+#' @keywords internal
+.phylo_run_files <- function(dir, analysis) {
+  if (is.null(dir)) return(NULL)
+  prov_file <- list.files(dir, pattern = "_provenance\\.json$", full.names = TRUE)
+  if (length(prov_file) != 1L) stop("Expected one *_provenance.json in ", dir, call. = FALSE)
+  base <- sub("_provenance\\.json$", "", prov_file)
+  record <- paste0(base, "_record.json")
+  files <- c(provenance = prov_file, results = paste0(base, "_results.tsv"), branches = paste0(base, "_branches.tsv"))
+  for (f in files) .check_record(f, record, rerun = paste0("the ", analysis, " analysis in ", dir), step = "phylo_run")
+  files
+}
+
+#' Read one analysis folder's files: results, branches, and provenance
+#' @keywords internal
+.phylo_read_run_files <- function(files, analysis) {
+  prov <- jsonlite::read_json(files[["provenance"]])
+  if (!identical(prov$analysis, analysis)) stop(dirname(files[["provenance"]]), " holds a ", prov$analysis, " analysis, not ", analysis, ".", call. = FALSE)
+  read <- function(what) utils::read.delim(files[[what]], stringsAsFactors = FALSE, check.names = FALSE, colClasses = c(orthogroup = "character"))
+  list(dir = dirname(files[["provenance"]]), prov = prov, results = read("results"), branches = read("branches"), files = files,
+       results_md5 = unname(tools::md5sum(files[["results"]])))
+}
+
 #' Read one analysis folder: results, branches, and provenance
 #' @keywords internal
 .phylo_read_run <- function(dir, analysis) {
   if (is.null(dir)) return(NULL)
-  prov_file <- list.files(dir, pattern = "_provenance\\.json$", full.names = TRUE)
-  if (length(prov_file) != 1L) stop("Expected one *_provenance.json in ", dir, call. = FALSE)
-  prov <- jsonlite::read_json(prov_file)
-  if (!identical(prov$analysis, analysis)) stop(dir, " holds a ", prov$analysis, " analysis, not ", analysis, ".", call. = FALSE)
-  base <- sub("_provenance\\.json$", "", prov_file)
-  # Every file read must be the one the run wrote, from inputs that are unchanged since.
-  record <- paste0(base, "_record.json")
-  files <- c(provenance = prov_file, results = paste0(base, "_results.tsv"), branches = paste0(base, "_branches.tsv"))
-  for (f in files) .check_record(f, record, rerun = paste0("the ", analysis, " analysis in ", dir), step = "phylo_run")
-  read <- function(what) utils::read.delim(files[[what]], stringsAsFactors = FALSE, check.names = FALSE, colClasses = c(orthogroup = "character"))
-  list(dir = dir, prov = prov, results = read("results"), branches = read("branches"), files = files,
-       results_md5 = unname(tools::md5sum(files[["results"]])))
+  .phylo_read_run_files(.phylo_run_files(dir, analysis), analysis)
 }
 
 #' A branch name usable as a Newick label: anything but letters, digits, '.', '_' and '-' becomes '_'
@@ -272,7 +288,13 @@ phylo_summarize <- function(branch_omega_dir = NULL,
 .phylo_lineage_pairs <- function(long, keep) {
   rel <- long[long$reliable %in% TRUE & long$branch_id %in% keep, , drop = FALSE]
   ids <- sort(unique(rel$branch_id), method = "radix")
-  if (length(ids) < 2L) return(data.frame())
+  if (length(ids) < 2L) {
+    # No pair of reliable lineages: a header-only table, the reason in the record.
+    .record_counts(lineage_pairs = "fewer than two lineages with reliable estimates; no pairs")
+    cols <- c("branch_a", "branch_b", "n_shared", "pooled_omega_a", "pooled_omega_b", "median_log2_ratio", "n_a_higher",
+              "n_b_higher", "sign_test_p", "sign_test_p_adj")
+    return(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols))
+  }
   out <- list()
   for (a in seq_along(ids)) for (b in seq_along(ids)) if (a < b) {
     x <- rel[rel$branch_id == ids[a], , drop = FALSE]; y <- rel[rel$branch_id == ids[b], , drop = FALSE]

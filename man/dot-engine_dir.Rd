@@ -8,7 +8,9 @@
 }
 \description{
 Engine folders hold reusable fits, written and removed by dndsR only. The folder must be
-reached without a symbolic link, contain none, and, if it exists, carry dndsR's marker
-(\code{.dndsr-engine}); otherwise the run stops before writing or removing anything there.
+reached without a symbolic link, and, if it exists, hold exactly the files dndsR sealed in its
+marker (\code{.dndsr-engine}, names and MD5s, written by \code{\link[=.engine_seal]{.engine_seal()}} when the orthogroup was
+last processed): any file added, changed or replaced since stops the run before anything is
+written or removed there.
 }
 \keyword{internal}

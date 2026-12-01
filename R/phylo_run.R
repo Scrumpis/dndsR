@@ -105,7 +105,10 @@
     use <- c(use, gt[!dir.exists(gt)])
   }
   use <- unique(use)
-  .snapshot_inputs(c(x, if (length(use)) stats::setNames(use, paste0("file_", basename(dirname(use)), "_", basename(use)))))
+  # Folders from which files are picked by name: a file added to one while the run goes on is a change too.
+  dirs <- c(inp$alignment_dir, inp$gene_tree_dir, if (!is.null(inp$prepared)) inp$prepared$tree_dir)
+  .snapshot_inputs(c(x, if (length(use)) stats::setNames(use, paste0("file_", basename(dirname(use)), "_", basename(use)))),
+                   dirs = dirs)
 }
 
 #' @keywords internal
@@ -119,8 +122,10 @@
 #' An engine's working folder for one orthogroup, inside the run folder, checked before any write
 #'
 #' Engine folders hold reusable fits, written and removed by dndsR only. The folder must be
-#' reached without a symbolic link, contain none, and, if it exists, carry dndsR's marker
-#' (`.dndsr-engine`); otherwise the run stops before writing or removing anything there.
+#' reached without a symbolic link, and, if it exists, hold exactly the files dndsR sealed in its
+#' marker (`.dndsr-engine`, names and MD5s, written by [.engine_seal()] when the orthogroup was
+#' last processed): any file added, changed or replaced since stops the run before anything is
+#' written or removed there.
 #' @keywords internal
 .engine_dir <- function(run_dir, kind, og) {
   root <- .resolved_path(run_dir)
@@ -130,19 +135,38 @@
   }
   marker <- file.path(dir, ".dndsr-engine")
   if (dir.exists(dir)) {
-    if (!file.exists(marker) || .is_link(marker)) {
-      stop(dir, " exists but was not made by this dndsR (no .dndsr-engine marker). Nothing was changed there; move it, or ",
-           "use another run_name.", call. = FALSE)
+    sealed <- if (file.exists(marker) && !.is_link(marker)) tryCatch(jsonlite::read_json(marker)$files, error = function(e) NULL)
+    if (!is.list(sealed)) {
+      stop(dir, " exists but was not made by this version of dndsR (no readable .dndsr-engine). Nothing was changed there; move ",
+           "it, or use another run_name.", call. = FALSE)
     }
-    inside <- list.files(dir, recursive = TRUE, all.files = TRUE, include.dirs = TRUE, full.names = TRUE)
-    if (any(.is_link(inside))) {
-      stop(dir, " contains a symbolic link. Nothing was changed there; remove the link.", call. = FALSE)
+    inside <- list.files(dir, recursive = TRUE, all.files = TRUE, include.dirs = FALSE)
+    inside <- setdiff(inside, ".dndsr-engine")
+    links <- inside[.is_link(file.path(dir, inside))]
+    now <- .md5(file.path(dir, inside))
+    differ <- c(links, setdiff(inside, names(sealed)),
+                names(sealed)[vapply(names(sealed), function(f) !identical(now[match(f, inside)], sealed[[f]]), logical(1))])
+    if (length(differ)) {
+      stop(dir, " holds files dndsR did not leave there, or that changed since (", paste(utils::head(unique(differ), 3), collapse = ", "),
+           "). Nothing was changed there; move them, or use another run_name.", call. = FALSE)
     }
   } else {
     dir.create(dir, recursive = TRUE)
-    writeLines("Engine folder of dndsR: codeml or HyPhy runs, reused only when their record and outputs match.", marker)
+    .engine_seal(dir)
   }
   dir
+}
+
+#' Seal an engine folder: record every file in it, with its MD5, in its marker
+#' @keywords internal
+.engine_seal <- function(dir) {
+  if (!dir.exists(dir) || .is_link(dir)) return(invisible(FALSE))
+  inside <- setdiff(list.files(dir, recursive = TRUE, all.files = TRUE, include.dirs = FALSE), ".dndsr-engine")
+  inside <- inside[!.is_link(file.path(dir, inside))]
+  writeLines(jsonlite::toJSON(list(note = "Engine folder of dndsR: codeml or HyPhy runs, reused only when their record and outputs match.",
+                                   files = as.list(stats::setNames(.md5(file.path(dir, inside)), inside))), auto_unbox = TRUE, pretty = TRUE),
+             file.path(dir, ".dndsr-engine"))
+  invisible(TRUE)
 }
 
 #' One outcome row
@@ -313,6 +337,7 @@
   }
 
   dir <- .engine_dir(ctx$run_dir, "hyphy", og)
+  on.exit(.engine_seal(dir), add = TRUE)
   aln_path <- file.path(dir, "alignment.fas")
   tree_path <- file.path(dir, "tree.nwk")
   record_path <- file.path(dir, "record.json")

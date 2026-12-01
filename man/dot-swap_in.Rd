@@ -7,7 +7,8 @@
 .swap_in(dir, stage, record_file, old, new, record)
 }
 \description{
-A journal in the backup folder lists what is moved, so that a run killed part-way is undone by
-the next run of the same unit (\code{\link[=.recover_interrupted]{.recover_interrupted()}}).
+Before anything moves, a journal (in the backup folder) and a pending marker
+(\verb{<record>.pending}, naming that folder and a token) are written, so that a run killed part-way
+is undone by the next run of the same unit (\code{\link[=.recover_interrupted]{.recover_interrupted()}}).
 }
 \keyword{internal}
