@@ -440,6 +440,7 @@ ipr_enrichment <- function(dnds_annot_file = NULL,
     if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible(NULL))
     fn <- file.path(out_dir, sprintf("%s_interpro_provenance.json", comp_name))
     .aux_target(fn)
+    .aux_done(fn, open = TRUE)
     jsonlite::write_json(prov_list, path = fn, auto_unbox = TRUE, pretty = TRUE)
     .aux_done(fn)
     invisible(fn)

@@ -14,6 +14,7 @@
   # A log replaces only a log dndsR wrote there, unchanged since (R/utils_records.R).
   .aux_target(log_file)
 
+  .aux_done(log_file, open = TRUE)    # listed as being written, so an interrupted run's log stays dndsR's
   con <- file(log_file, open = "wt")
 
   out_n <- sink.number(type = "output")

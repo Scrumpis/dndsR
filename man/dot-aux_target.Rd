@@ -11,8 +11,9 @@
 }
 \description{
 Auxiliary files are written beside outputs but outside a unit's publication. dndsR lists each
-one it wrote, with its MD5, in the folder's \code{.dndsr-files.json} (\code{\link[=.aux_done]{.aux_done()}}). An existing
-file is replaced only if that list holds it, unchanged; a link, a folder, or any other file stops
-the run, changing nothing.
+one it writes in the folder's \code{.dndsr-files.json}: "open" while it is being written, then its
+MD5 (\code{\link[=.aux_done]{.aux_done()}}). An existing file is replaced only if that list holds it unchanged, or open
+(dndsR was writing it when its run was interrupted); a link, a folder, or any other file stops
+the run, changing nothing. The list itself must be dndsR's (only MD5s or "open" as values).
 }
 \keyword{internal}

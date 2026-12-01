@@ -2,11 +2,11 @@
 % Please edit documentation in R/utils_records.R
 \name{.aux_done}
 \alias{.aux_done}
-\title{Add an auxiliary file dndsR has just written to its folder's list (under a short lock)}
+\title{Record an auxiliary file in its folder's list: "open" when dndsR starts writing it, its MD5 when done}
 \usage{
-.aux_done(path)
+.aux_done(path, open = FALSE)
 }
 \description{
-Add an auxiliary file dndsR has just written to its folder's list (under a short lock)
+Record an auxiliary file in its folder's list: "open" when dndsR starts writing it, its MD5 when done
 }
 \keyword{internal}
