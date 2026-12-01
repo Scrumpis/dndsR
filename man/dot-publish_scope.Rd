@@ -12,9 +12,7 @@
   settings = list(),
   expr,
   identities = list(),
-  legacy = character(0),
   last = character(0),
-  identify = NULL,
   snapshot = NULL
 )
 }
@@ -35,15 +33,8 @@ one), checked by \code{\link[=.snapshot_inputs]{.snapshot_inputs()}} before the 
 \item{identities}{Named list of further identities to record (for example genome and
 annotation MD5s carried from upstream records, tool versions).}
 
-\item{legacy}{File names (relative to \code{dir}) of this step's outputs that an older dndsR wrote,
-which may be retired, without a record, only when \code{identify} accepts each one.}
-
 \item{last}{Outputs to move into place after all others (for example a manifest that
 readers use to find the rest).}
-
-\item{identify}{Optional function of a path: TRUE if that existing file is positively an
-output of this step made by an older dndsR (for outputs that are not tables; a table is
-identified by having exactly the header the step writes now).}
 
 \item{snapshot}{The result of \code{\link[=.snapshot_inputs]{.snapshot_inputs()}}, when the caller read inputs before the
 scope began: take it before the first read. Otherwise it is taken from \code{inputs} here.}
@@ -52,10 +43,10 @@ scope began: take it before the first read. Otherwise it is taken from \code{inp
 Run one unit of output work and publish its outputs atomically, with a record
 }
 \details{
-Before publishing, every file of the snapshot (inputs, upstream inputs and records)
-must still have its MD5; otherwise nothing is published. A file in the way of an output is
-replaced, or a file retired, only if it is this unit's: listed by its previous record (of the
-same step) and unchanged since, or, without a record, positively identified one by one. No
-path is written or removed through a symbolic link.
+Before publishing, everything in the snapshot (inputs by the path read, where links
+lead, upstream inputs and records, folder listings) must be unchanged; otherwise nothing is
+published. A file is replaced or retired only if it is this unit's: listed by its previous
+record (of the same step) and unchanged since. A file without a record is never replaced,
+whatever it contains. No path is written or removed through a symbolic link.
 }
 \keyword{internal}

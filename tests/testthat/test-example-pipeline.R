@@ -126,19 +126,18 @@ test_that("existing CDS outputs are never reused: extraction is always done afre
   dir.create("stale")
   writeLines(c(">spA_g01", "ACGT"), "stale/spA_CDS.fasta")
   writeLines(c(">spB_g01", "ACGT"), "stale/spB_CDS.fasta")
-  # A FASTA of the output's name, with nothing that identifies it as dndsR's: refused, unchanged;
-  # also beside a QC table that has the header dndsR writes (each file is identified on its own).
+  # Files of the outputs' names without a record (here a FASTA, and a QC table with the header
+  # dndsR writes): refused, unchanged. A schema is not provenance.
   writeLines(c("id\ttranscript\tn_isoforms\tlength_nt\tmultiple_of_3\tinternal_stop\twritten", "spA_g01\tt\t1\t4\tFALSE\tNA\tTRUE"),
              "stale/spA_CDS_qc.tsv")
   expect_error(suppressMessages(extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = ".")),
-               "cannot identify")
+               "does not list unchanged")
   expect_identical(readLines("stale/spA_CDS.fasta"), c(">spA_g01", "ACGT"))
-  # Once the user moves it, extraction runs; the QC table of the earlier dndsR is replaced.
-  file.rename("stale/spA_CDS.fasta", "stale/moved_by_user.fasta")
+  # Once the user moves them, extraction runs.
+  file.rename("stale/spA_CDS.fasta", "stale/moved_by_user.fasta"); file.rename("stale/spA_CDS_qc.tsv", "stale/moved_qc.tsv")
   suppressMessages(extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = "."))
   expect_gt(file.info("stale/spA_CDS.fasta")$size, 1000)
   expect_true(file.exists("stale/spA_CDS_record.json"))
-  expect_gt(length(readLines("stale/spA_CDS_qc.tsv")), 2L)
   # Unrelated files in the folder are left alone.
   expect_identical(readLines("stale/spB_CDS.fasta"), c(">spB_g01", "ACGT"))
   expect_identical(readLines("stale/moved_by_user.fasta"), c(">spA_g01", "ACGT"))

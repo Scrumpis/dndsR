@@ -4,17 +4,15 @@
 \alias{.aux_target}
 \title{Refuse to write an auxiliary file (log, notice, provenance) over something that is not dndsR's}
 \usage{
-.aux_target(path, ours)
-}
-\arguments{
-\item{ours}{Function of a path: TRUE if the existing file is dndsR's.}
+.aux_target(path)
 }
 \value{
 \code{path}, invisibly.
 }
 \description{
-Auxiliary files are written beside outputs but outside a unit's publication. A path that is a
-symbolic link, or an existing file that \code{ours} does not identify as an earlier one of the same
-kind, stops the run, changing nothing.
+Auxiliary files are written beside outputs but outside a unit's publication. dndsR lists each
+one it wrote, with its MD5, in the folder's \code{.dndsr-files.json} (\code{\link[=.aux_done]{.aux_done()}}). An existing
+file is replaced only if that list holds it, unchanged; a link, a folder, or any other file stops
+the run, changing nothing.
 }
 \keyword{internal}

@@ -553,7 +553,6 @@ append_annotations <- function(dnds_file = NULL,
       dir = dirname(out_path), record_file = .record_path_for(out_path), step = "append_annotations",
       inputs = c(dnds = dnds_path, query_gff = q_gff, subject_gff = s_gff),
       settings = list(custom = if (is.null(custom)) NULL else as.character(custom)), identities = identities,
-      legacy = basename(out_path),
       expr = .annotate_single(dnds_path, q_gff, s_gff, out_path, threads = threads)
     )
   }

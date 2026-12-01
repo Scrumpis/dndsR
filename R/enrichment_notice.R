@@ -30,13 +30,14 @@
 #' @keywords internal
 .write_enrichment_notice <- function(comp_dir, comp_name, command, settings) {
   path <- file.path(comp_dir, sprintf("%s_%s_notice.json", comp_name, command))
-  .aux_target(path, function(p) .json_has(p, c("command", "calibration_notice")))
+  .aux_target(path)
   jsonlite::write_json(
     list(command = command, dndsR_version = as.character(utils::packageVersion("dndsR")),
          adjusted_for_length_and_dS = FALSE, calibration_notice = .enrichment_notice(command),
          evidence = "docs/validation/enrichment-confounding.md", settings = settings),
     path, auto_unbox = TRUE, pretty = TRUE, null = "null"
   )
+  .aux_done(path)
   invisible(path)
 }
 

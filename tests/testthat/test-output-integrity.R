@@ -193,10 +193,11 @@ test_that("F10: an existing dN/dS table without a record, or with other settings
   expect_identical(utils::read.delim(out)$dNdS, 0.2)
   # A record made with other settings names the settings that differ.
   rec <- file.path(d, "o", "C", "C_dnds_record.json")
+  hand <- readLines(out); unlink(out)   # published with a record below (a file without one is never replaced)
   .publish_scope(dir = dirname(out), record_file = rec, step = "calculate_dnds",
                  inputs = c(query_cds = file.path(d, "q.fa"), subject_cds = file.path(d, "s.fa")),
                  settings = list(dnds_method = "Comeron", aligner = "diamond", eval = "1E-5"),
-                 identities = list(key = "old"), expr = writeLines(readLines(out), .out(out)))
+                 identities = list(key = "old"), expr = writeLines(hand, .out(out)))
   why <- .dnds_reuse_problem(rec, out, "new", c(query_cds = file.path(d, "q.fa"), subject_cds = file.path(d, "s.fa")),
                              list(dnds_method = "Comeron", aligner = "blast", eval = "1E-50"), list())
   expect_match(why, "different settings \\(aligner, eval\\)")
@@ -296,7 +297,7 @@ test_that("publication: files dndsR did not write are never replaced or removed"
   publish_test_unit(d, "first")
   writeLines("user's", file.path(d, "extra.tsv"))
   expect_error(.publish_scope(dir = d, record_file = file.path(d, "unit_record.json"), step = "dnds_summary",
-                              expr = writeLines("x", .out(file.path(d, "extra.tsv")))), "cannot identify")
+                              expr = writeLines("x", .out(file.path(d, "extra.tsv")))), "does not list unchanged")
   expect_identical(readLines(file.path(d, "extra.tsv")), "user's")
   expect_identical(readLines(file.path(d, "result.tsv")), "first")
   # A narrower rerun retires only the unit's own earlier outputs.

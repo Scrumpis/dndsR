@@ -4,12 +4,12 @@
 \alias{.find_record}
 \title{The record that lists \code{path} as one of its files, or NULL}
 \usage{
-.find_record(path)
+.find_record(path, seen = .new_snapshot())
 }
 \description{
 Looks in the file's folder and the two above it (records sit beside or above their files).
 A record that lists the file but is incomplete, or a malformed record in the file's own folder,
 stops the run: a file dndsR made must not pass as an external input because its record is
-damaged.
+damaged. Returns \code{list(file, record)}. Records already read for this snapshot are not read again.
 }
 \keyword{internal}

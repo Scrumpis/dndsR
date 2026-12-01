@@ -2,12 +2,16 @@
 % Please edit documentation in R/utils_records.R
 \name{.recover_interrupted}
 \alias{.recover_interrupted}
-\title{Undo a publication that was killed part-way (power loss, SIGKILL), from its journal}
+\title{Undo, or complete, a publication that was killed part-way (power loss, SIGKILL)}
 \usage{
 .recover_interrupted(dir, record_file)
 }
 \description{
-Runs with the unit's lock held. New files moved in (identified by their MD5 in the journal)
-are removed, the previous files and record moved back, and the leftover folders removed.
+Runs with the unit's lock held, and only when the unit's \verb{<record>.pending} marker exists: it
+names the backup folder, whose journal must carry the same token. If the new record was already
+in place, the publication had finished and only the leftovers go. Otherwise each new file that
+was moved in (and is unchanged) is removed and each previous file and the previous record moved
+back, only where nothing else now stands and the path stays inside the folder. Anything that
+cannot be resolved stops the run and leaves the backup in place, naming it.
 }
 \keyword{internal}

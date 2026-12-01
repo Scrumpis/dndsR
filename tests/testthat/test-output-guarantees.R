@@ -30,7 +30,7 @@ test_that("a managed pipeline refuses downstream steps after a genome, a dN/dS t
   ok <- suppressMessages(suppressWarnings(dnds_summary(comparison_file = cf, output_dir = "out", make_plots = FALSE)))
   expect_length(ok, 1L)
   rec <- jsonlite::read_json("out/example_AvB/example_AvB_dnds_annot_record.json")
-  expect_identical(rec$record_version, 2L)
+  expect_identical(rec$record_version, 3L)
   expect_false(is.null(rec$input_records$dnds))        # the annotation knows the dN/dS record it used
 
   # (a) The genome changes after extraction (one byte; the file keeps its time).
@@ -100,22 +100,22 @@ test_that("retirement does not follow a symbolic link out of the output folder",
   expect_identical(readLines(file.path(other, "result.tsv")), "unrelated")
 })
 
-test_that("a first run never replaces a file it cannot identify as an earlier dndsR output", {
+test_that("a file without a record is never replaced, whatever it contains", {
   d <- withr::local_tempdir()
   writeLines("my own notes", file.path(d, "result.tsv"))
-  expect_error(unit(d, list(result.tsv = "a\tb")), "cannot identify")
+  expect_error(unit(d, list(result.tsv = "a\tb")), "does not list unchanged")
   expect_identical(readLines(file.path(d, "result.tsv")), "my own notes")
   # A user's table with a different header is not ours either.
   writeLines(c("gene\tscore", "g1\t3"), file.path(d, "result.tsv"))
-  expect_error(unit(d, list(result.tsv = c("a\tb", "1\t2"))), "cannot identify")
-  # A table with exactly the header the step writes is its own earlier output (made before records).
-  writeLines(c("a\tb", "9\t9"), file.path(d, "result.tsv"))
-  unit(d, list(result.tsv = c("a\tb", "1\t2")))
-  expect_identical(readLines(file.path(d, "result.tsv")), c("a\tb", "1\t2"))
+  expect_error(unit(d, list(result.tsv = c("a\tb", "1\t2"))), "does not list unchanged")
+  # Not even a table with exactly the header the step writes: a schema is not provenance.
+  writeLines(c("a\tb", "USER\tDATA"), file.path(d, "result.tsv"))
+  expect_error(unit(d, list(result.tsv = c("a\tb", "1\t2"))), "does not list unchanged")
+  expect_identical(readLines(file.path(d, "result.tsv")), c("a\tb", "USER\tDATA"))
   # Not tables (for example a FASTA of the same name) are never identified by name alone.
   e <- withr::local_tempdir(); dir.create(file.path(e, "alignments"))
   writeLines(c(">spA", "ATG"), file.path(e, "alignments", "OG1.fasta"))
-  expect_error(unit(e, list("alignments/OG1.fasta" = c(">spA", "ATGAAA"))), "cannot identify")
+  expect_error(unit(e, list("alignments/OG1.fasta" = c(">spA", "ATGAAA"))), "does not list unchanged")
   expect_identical(readLines(file.path(e, "alignments", "OG1.fasta")), c(">spA", "ATG"))
 })
 
@@ -265,7 +265,7 @@ test_that("no record, log or notice is written through a symbolic link, and a us
   expect_identical(readLines(victim), "USER OUTSIDE")
   # A user's file with a log's name
   writeLines("my notes", file.path(d, "y.log"))
-  expect_error(.dndsr_with_log(file.path(d, "y.log"), "t", expr = 1), "cannot identify")
+  expect_error(.dndsr_with_log(file.path(d, "y.log"), "t", expr = 1), "did not write")
   expect_identical(readLines(file.path(d, "y.log")), "my notes")
   # An enrichment notice
   file.symlink(victim, file.path(d, "C_term_enrichment_notice.json"))
@@ -285,12 +285,12 @@ test_that("each file is identified on its own; changed or foreign files are neve
   # One table with the step's header does not make a user's other file the step's.
   writeLines(c("a\tb", "9\t9"), file.path(d, "result.tsv"))
   writeLines("my notes", file.path(d, "notes.txt"))
-  expect_error(unit(d, list(result.tsv = c("a\tb", "1\t2"), notes.txt = "dndsR notes")), "cannot identify")
+  expect_error(unit(d, list(result.tsv = c("a\tb", "1\t2"), notes.txt = "dndsR notes")), "does not list unchanged")
   expect_identical(readLines(file.path(d, "notes.txt")), "my notes")
   # A dangling link in the way is not overwritten.
   e <- withr::local_tempdir()
   file.symlink(file.path(e, "nowhere"), file.path(e, "result.tsv"))
-  expect_error(unit(e, list(result.tsv = "a\tb")), "cannot identify|symbolic link")
+  expect_error(unit(e, list(result.tsv = "a\tb")), "does not list unchanged|symbolic link")
   expect_true(nzchar(Sys.readlink(file.path(e, "result.tsv"))))
   # A recorded output that the user replaced is left in place when the unit no longer writes it.
   f <- withr::local_tempdir()
@@ -299,7 +299,7 @@ test_that("each file is identified on its own; changed or foreign files are neve
   expect_warning(unit(f, list(result.tsv = "a\tb")), "changed or replaced since")
   expect_identical(readLines(file.path(f, "extra.tsv")), "the user's replacement")
   # ... and is not overwritten when the unit writes it again.
-  expect_error(unit(f, list(result.tsv = "a\tb", extra.tsv = "c\td")), "cannot identify")
+  expect_error(unit(f, list(result.tsv = "a\tb", extra.tsv = "c\td")), "does not list unchanged")
   # A record of another step does not let this step retire its files.
   g <- withr::local_tempdir()
   unit(g, list(result.tsv = "a\tb"), step = "dnds_summary")
@@ -376,27 +376,99 @@ test_that("a folder of configured executables is identified by its contents", {
   expect_false(identical(a$other_tools, b$other_tools))
 })
 
-test_that("a run killed while publishing is undone by the next run", {
+# A publication killed at a given call: `when` is R code run before each file.rename and unlink.
+killed_publication <- function(d, files, kill_at, on = "rename") {
+  script <- file.path(tempfile("kill-"), "kill.R"); dir.create(dirname(script))
+  body <- paste(sprintf("writeLines(%s, dndsR:::.out(file.path(%s, %s)))", sapply(files, deparse), deparse(d), sapply(names(files), deparse)), collapse = "; ")
+  writeLines(c(sprintf("suppressMessages(library(dndsR, lib.loc = %s))", paste(deparse(.libPaths()), collapse = "")),
+               "n <- 0L; rn <- base::file.rename; ul <- base::unlink",
+               sprintf("f <- function(from, to) { n <<- n + 1L; if (%s && n == %d) tools::pskill(Sys.getpid(), tools::SIGKILL); rn(from, to) }",
+                       if (on == "rename") "TRUE" else "FALSE", kill_at),
+               sprintf("g <- function(x, ...) { if (%s && any(endsWith(x, '.pending'))) tools::pskill(Sys.getpid(), tools::SIGKILL); ul(x, ...) }",
+                       if (on == "commit") "TRUE" else "FALSE"),
+               "for (e in list(baseenv(), .BaseNamespaceEnv)) { unlockBinding('file.rename', e); assign('file.rename', f, envir = e); unlockBinding('unlink', e); assign('unlink', g, envir = e) }",
+               sprintf("dndsR:::.publish_scope(dir = %s, record_file = file.path(%s, 'unit_record.json'), step = 'dnds_summary', expr = { %s })",
+                       deparse(d), deparse(d), body)),
+             script)
+  system2(file.path(R.home("bin"), "Rscript"), script, stdout = FALSE, stderr = FALSE)
+  unlink(file.path(d, "unit_record.json.lock"), recursive = TRUE)   # no process is running: as the documentation says
+}
+one_complete_generation <- function(d) {
+  r <- jsonlite::read_json(file.path(d, "unit_record.json"), simplifyVector = TRUE)
+  all(file.exists(file.path(d, r$files$path))) && identical(unname(.md5(file.path(d, r$files$path))), r$files$md5)
+}
+
+test_that("a run killed at any point of publication leaves one complete generation after recovery", {
   skip_on_os("windows")
-  for (k in 2:5) {
+  for (same in c(FALSE, TRUE)) for (k in c(1:8, 99)) {
     d <- withr::local_tempdir()
-    unit(d, list(a.tsv = "old a", b.tsv = "old b"))
-    script <- file.path(d, "kill.R")
-    writeLines(c(sprintf("suppressMessages(library(dndsR, lib.loc = %s))", paste(deparse(.libPaths()), collapse = "")),
-                 "n <- 0L; real <- base::file.rename",
-                 sprintf("f <- function(from, to) { n <<- n + 1L; if (n == %d) tools::pskill(Sys.getpid(), tools::SIGKILL); real(from, to) }", k),
-                 "for (e in list(baseenv(), .BaseNamespaceEnv)) { unlockBinding('file.rename', e); assign('file.rename', f, envir = e) }",
-                 sprintf("dndsR:::.publish_scope(dir = %s, record_file = file.path(%s, 'unit_record.json'), step = 'dnds_summary',",
-                         deparse(d), deparse(d)),
-                 sprintf("  expr = { writeLines('new a', dndsR:::.out(file.path(%s, 'a.tsv'))); writeLines('new b', dndsR:::.out(file.path(%s, 'b.tsv'))) })",
-                         deparse(d), deparse(d))),
-               script)
-    system2(file.path(R.home("bin"), "Rscript"), script, stdout = FALSE, stderr = FALSE)
-    unlink(file.path(d, "unit_record.json.lock"), recursive = TRUE)   # as the documentation says
-    expect_message(unit(d, list(a.tsv = "third a")), "Recovered", label = paste("kill at rename", k))
-    expect_identical(readLines(file.path(d, "a.tsv")), "third a", label = paste("kill at rename", k))
-    expect_false(file.exists(file.path(d, "b.tsv")))   # the recovered generation's b.tsv is retired normally
-    expect_length(list.files(d, all.files = TRUE, pattern = "^\\.staging"), 0L)
+    unit(d, list(a.tsv = "A1", b.tsv = "B1"))
+    new <- if (same) list(a.tsv = "A1", b.tsv = "B1") else list(a.tsv = "A2", b.tsv = "B2")
+    killed_publication(d, new, k, on = if (k == 99) "commit" else "rename")   # 99: after the new record is in place
+    lab <- paste(if (same) "identical" else "different", "bytes, kill", k)
+    suppressMessages(.recover_interrupted(.resolved_path(d), file.path(.resolved_path(d), "unit_record.json")))
+    expect_true(one_complete_generation(d), label = lab)
+    expect_false(file.exists(file.path(d, "unit_record.json.pending")), label = lab)
+    expect_length(list.files(d, all.files = TRUE, pattern = "\\.previous$"), 0L)
+    # and the next run proceeds normally
+    unit(d, list(a.tsv = "A3"))
+    expect_identical(readLines(file.path(d, "a.tsv")), "A3", label = lab)
+    expect_false(file.exists(file.path(d, "b.tsv")), label = lab)
   }
+})
+
+test_that("recovery refuses rather than overwrite a file that now stands in the way, and ignores look-alike folders", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  unit(d, list(a.tsv = "A1", b.tsv = "B1"))
+  killed_publication(d, list(a.tsv = "A2", b.tsv = "B2"), 5)   # old a and b are in the backup
+  writeLines("USER", file.path(d, "a.tsv"))
+  expect_error(unit(d, list(a.tsv = "A3")), "cannot be undone automatically")
+  expect_identical(readLines(file.path(d, "a.tsv")), "USER")
+  backup <- list.files(d, all.files = TRUE, pattern = "\\.previous$", full.names = TRUE)
+  expect_identical(readLines(file.path(backup, "files", "a.tsv")), "A1")   # the previous file is kept
+  # A folder that only looks like a backup, with no pending marker of this unit, is never touched.
+  e <- withr::local_tempdir()
+  fake <- file.path(e, ".staging-unit_record.json-user.previous"); dir.create(fake)
+  writeLines('{"token": "x", "old": [], "new": []}', file.path(fake, ".journal")); writeLines("USER notes", file.path(fake, "notes"))
+  unit(e, list(a.tsv = "A1"))
+  expect_identical(readLines(file.path(fake, "notes")), "USER notes")
+})
+
+test_that("an input reached through a link that is retargeted during the run stops publication", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  writeLines("A", file.path(d, "A.txt")); writeLines("B", file.path(d, "B.txt"))
+  file.symlink(file.path(d, "A.txt"), file.path(d, "input.txt"))
+  out <- withr::local_tempdir()
+  expect_error(unit(out, list(r.tsv = "x"), inputs = c(input = file.path(d, "input.txt")),
+                    during = function() { unlink(file.path(d, "input.txt")); file.symlink(file.path(d, "B.txt"), file.path(d, "input.txt")) }),
+               "changed while")
+  # A file added to a folder the work picks files from is a change too.
+  snap <- .snapshot_inputs(dirs = d)
+  writeLines("new", file.path(d, "added.nwk"))
+  expect_true(length(.snapshot_changes(snap)) > 0L)
+})
+
+test_that("records of an earlier format are refused, and so are empty genome fields", {
+  d <- withr::local_tempdir()
+  unit(d, list(result.tsv = "a\tb"))
+  rec <- file.path(d, "unit_record.json"); r <- jsonlite::read_json(rec); r$record_version <- 2L
+  writeLines(jsonlite::toJSON(r, auto_unbox = TRUE, null = "null", digits = NA), rec)
+  expect_error(.check_record(file.path(d, "result.tsv"), rec, rerun = "it"), "earlier version")
+  gff <- file.path(d, "g.gff"); writeLines("##gff-version 3", gff)
+  for (v in list("", NA_character_)) {
+    expect_error(.genome_expect(data.frame(comparison_name = "C", query_fasta = v, query_gff = gff), 1), "gives no query fasta")
+  }
+})
+
+test_that("auxiliary files: dndsR's own are rewritten, changed or foreign ones are not", {
+  d <- withr::local_tempdir()
+  log <- file.path(d, "x.log")
+  .dndsr_with_log(log, "t", expr = 1)
+  .dndsr_with_log(log, "t", expr = 2)                # its own log, unchanged: rewritten
+  cat("user line\n", file = log, append = TRUE)
+  expect_error(.dndsr_with_log(log, "t", expr = 3), "did not write")
+  expect_match(readLines(log)[length(readLines(log))], "user line")
 })
 
