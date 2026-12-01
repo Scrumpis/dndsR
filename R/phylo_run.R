@@ -89,7 +89,7 @@
 #' every alignment and tree the analysis will read. Prepared alignments or trees that no longer
 #' match the preparation are left out: they become failed orthogroups (F03), not a refused run.
 #' @keywords internal
-.phylo_snapshot <- function(prepared_dir, inp, files) {
+.phylo_snapshot <- function(prepared_dir, inp, files, early = NULL) {
   x <- c(species_tree = inp$species_tree_file, foreground = if (is.null(inp$foreground_file)) NA_character_ else inp$foreground_file)
   use <- unname(unlist(files))
   if (!is.null(inp$prepared)) {
@@ -107,8 +107,23 @@
   use <- unique(use)
   # Folders from which files are picked by name: a file added to one while the run goes on is a change too.
   dirs <- c(inp$alignment_dir, inp$gene_tree_dir, if (!is.null(inp$prepared)) inp$prepared$tree_dir)
-  .snapshot_inputs(c(x, if (length(use)) stats::setNames(use, paste0("file_", basename(dirname(use)), "_", basename(use)))),
-                   dirs = dirs)
+  snap <- .snapshot_inputs(c(x, if (length(use)) stats::setNames(use, paste0("file_", basename(dirname(use)), "_", basename(use)))),
+                           dirs = dirs)
+  # The preparation was read (manifest, summary, provenance) before this snapshot: it must be the
+  # same generation as when the analysis first looked at it.
+  if (!is.null(early) && !identical(.phylo_prepared_state(prepared_dir), early)) {
+    stop("The preparation in ", prepared_dir, " changed while the analysis was starting. Nothing was published; run again.", call. = FALSE)
+  }
+  snap
+}
+
+#' Fingerprint of a preparation folder's top-level files, taken before anything in it is read
+#' @keywords internal
+.phylo_prepared_state <- function(prepared_dir) {
+  if (is.null(prepared_dir) || !dir.exists(prepared_dir)) return(NULL)
+  f <- sort(list.files(prepared_dir, full.names = TRUE, all.files = TRUE, no.. = TRUE), method = "radix")
+  f <- f[!dir.exists(f)]
+  stats::setNames(.md5(f), basename(f))
 }
 
 #' @keywords internal
@@ -119,13 +134,25 @@
   if (length(hits)) hits[1] else NA_character_
 }
 
+#' Whether a path inside an engine folder is one dndsR or its engines write there
+#' @keywords internal
+.engine_known <- function(rel) {
+  parts <- strsplit(rel, "/", fixed = TRUE)[[1]]
+  dirs_ok <- all(grepl("^(M0|free|two_ratio|two_ratio_null|start[0-9]+|start_seed[0-9]+)$", utils::head(parts, -1)))
+  leaf <- utils::tail(parts, 1)
+  dirs_ok && (leaf %in% c("alignment.phy", "alignment.fas", "tree.nwk", "record.json", "outputs.md5", "codeml.ctl", "codeml.mlc",
+                          "codeml.ok", "codeml.log", "rst", "rst1", "rub", "lnf", "2NG.t", "2NG.dN", "2NG.dS", "4fold.nuc", "rates",
+                          "hyphy.log", "errors.log", "messages.log", "args.txt") || grepl("\\.json$", leaf))
+}
+
 #' An engine's working folder for one orthogroup, inside the run folder, checked before any write
 #'
 #' Engine folders hold reusable fits, written and removed by dndsR only. The folder must be
-#' reached without a symbolic link, and, if it exists, hold exactly the files dndsR sealed in its
-#' marker (`.dndsr-engine`, names and MD5s, written by [.engine_seal()] when the orthogroup was
-#' last processed): any file added, changed or replaced since stops the run before anything is
-#' written or removed there.
+#' reached without a symbolic link and hold none (files or folders). If it exists, its marker
+#' (`.dndsr-engine`) must list exactly its files: with their MD5s when it was sealed after the
+#' orthogroup was done ([.engine_seal()]), or, if a run was interrupted while the folder was open,
+#' only files of the kinds dndsR and its engines write there. Anything else stops the run before
+#' anything is written or removed there. The folder is then marked open until sealed again.
 #' @keywords internal
 .engine_dir <- function(run_dir, kind, og) {
   root <- .resolved_path(run_dir)
@@ -135,38 +162,58 @@
   }
   marker <- file.path(dir, ".dndsr-engine")
   if (dir.exists(dir)) {
-    sealed <- if (file.exists(marker) && !.is_link(marker)) tryCatch(jsonlite::read_json(marker)$files, error = function(e) NULL)
-    if (!is.list(sealed)) {
+    m <- if (file.exists(marker) && !.is_link(marker)) tryCatch(jsonlite::read_json(marker), error = function(e) NULL)
+    if (!is.list(m) || !is.list(m$files) || !m$state %in% c("open", "sealed")) {
       stop(dir, " exists but was not made by this version of dndsR (no readable .dndsr-engine). Nothing was changed there; move ",
            "it, or use another run_name.", call. = FALSE)
     }
-    inside <- list.files(dir, recursive = TRUE, all.files = TRUE, include.dirs = FALSE)
-    inside <- setdiff(inside, ".dndsr-engine")
-    links <- inside[.is_link(file.path(dir, inside))]
-    now <- .md5(file.path(dir, inside))
-    differ <- c(links, setdiff(inside, names(sealed)),
-                names(sealed)[vapply(names(sealed), function(f) !identical(now[match(f, inside)], sealed[[f]]), logical(1))])
+    # .walk, not list.files: a recursive listing skips dangling links.
+    w <- .walk(dir); links <- w$links
+    inside <- setdiff(w$entries[!dir.exists(file.path(dir, w$entries)) | .is_link(file.path(dir, w$entries))], ".dndsr-engine")
+    differ <- if (identical(m$state, "sealed")) {
+      now <- .md5(file.path(dir, inside))
+      c(setdiff(inside, names(m$files)),
+        names(m$files)[vapply(names(m$files), function(f) !identical(now[match(f, inside)], m$files[[f]]), logical(1))])
+    } else {
+      inside[!vapply(inside, .engine_known, logical(1))]
+    }
+    differ <- unique(c(links, differ))
     if (length(differ)) {
-      stop(dir, " holds files dndsR did not leave there, or that changed since (", paste(utils::head(unique(differ), 3), collapse = ", "),
+      stop(dir, " holds files dndsR did not leave there, links, or files that changed since (", paste(utils::head(differ, 3), collapse = ", "),
            "). Nothing was changed there; move them, or use another run_name.", call. = FALSE)
     }
   } else {
     dir.create(dir, recursive = TRUE)
-    .engine_seal(dir)
   }
+  .engine_seal(dir, state = "open")
   dir
 }
 
-#' Seal an engine folder: record every file in it, with its MD5, in its marker
+#' Seal an engine folder: record every file dndsR and its engines wrote in it, with its MD5
+#'
+#' Files of other kinds (added by someone else while the engine ran) are not sealed, so the next
+#' use of the folder stops on them instead of removing them.
 #' @keywords internal
-.engine_seal <- function(dir) {
+.engine_seal <- function(dir, state = "sealed") {
   if (!dir.exists(dir) || .is_link(dir)) return(invisible(FALSE))
-  inside <- setdiff(list.files(dir, recursive = TRUE, all.files = TRUE, include.dirs = FALSE), ".dndsr-engine")
-  inside <- inside[!.is_link(file.path(dir, inside))]
+  inside <- setdiff(list.files(dir, recursive = TRUE, all.files = TRUE), ".dndsr-engine")
+  inside <- inside[!.is_link(file.path(dir, inside)) & vapply(inside, .engine_known, logical(1))]
   writeLines(jsonlite::toJSON(list(note = "Engine folder of dndsR: codeml or HyPhy runs, reused only when their record and outputs match.",
-                                   files = as.list(stats::setNames(.md5(file.path(dir, inside)), inside))), auto_unbox = TRUE, pretty = TRUE),
+                                   state = state, files = as.list(stats::setNames(.md5(file.path(dir, inside)), inside))),
+                              auto_unbox = TRUE, pretty = TRUE),
              file.path(dir, ".dndsr-engine"))
   invisible(TRUE)
+}
+
+#' Remove an engine folder dndsR no longer keeps: its own files only, then empty folders
+#' @keywords internal
+.engine_remove <- function(dir) {
+  if (!dir.exists(dir) || .is_link(dir)) return(invisible(FALSE))
+  inside <- setdiff(list.files(dir, recursive = TRUE, all.files = TRUE), ".dndsr-engine")
+  own <- inside[vapply(inside, .engine_known, logical(1))]
+  gone <- .remove_known(dir, c(own, ".dndsr-engine"))
+  if (!gone) .engine_seal(dir)
+  invisible(gone)
 }
 
 #' One outcome row
@@ -345,7 +392,7 @@
   writeLines(map$newick, tree_path)
   seeds <- c(ctx$seed, ctx$extra_seeds)
   record <- list(method = ctx$method, settings = ctx$settings, seed = ctx$seed, extra_seeds = ctx$extra_seeds,
-                 hyphy_cpu = ctx$hyphy_cpu, hyphy_version = ctx$hyphy_version,
+                 hyphy_cpu = ctx$hyphy_cpu, hyphy_version = ctx$hyphy_version, hyphy_md5 = .md5(ctx$bin),
                  alignment_md5 = unname(tools::md5sum(aln_path)), tree_md5 = unname(tools::md5sum(tree_path)))
   record_json <- as.character(jsonlite::toJSON(record, auto_unbox = TRUE, pretty = TRUE, digits = NA))
   start_dirs <- c(dir, if (length(ctx$extra_seeds)) file.path(dir, paste0("start_seed", ctx$extra_seeds)))
@@ -449,6 +496,7 @@
                        gene_tree_mode = NULL, prepared_dir = NULL, all_branches = FALSE) {
   .need_ape()
   m <- .hyphy_methods[[method]]
+  early <- .phylo_prepared_state(prepared_dir)
   inp <- .phylo_resolve_inputs(prepared_dir, alignment_dir, species_tree_file, foreground_file, gene_tree_dir, gene_tree_mode,
                                require_foreground = !all_branches)
   prepared <- inp$prepared; alignment_dir <- inp$alignment_dir; species_tree_file <- inp$species_tree_file
@@ -474,7 +522,7 @@
     message("Note: HyPhy ", version, " has not been checked with dndsR, which was validated with ", .hyphy_validated_version, ".")
   }
   files <- if (is.null(prepared)) .phylo_list_alignments(alignment_dir) else .phylo_prepared_files(prepared)
-  snapshot <- .phylo_snapshot(prepared_dir, inp, files)
+  snapshot <- .phylo_snapshot(prepared_dir, inp, files, early)
   tree <- .phylo_read_species_tree(species_tree_file)
   hyp_ref <- NULL
   if (all_branches) {

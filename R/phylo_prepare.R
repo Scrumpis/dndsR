@@ -144,7 +144,7 @@ phylo_prepare <- function(orthogroup_file,
            stats::setNames(sources$qc, paste0("cds_qc_", sources$taxon)),
            if (!is.null(genome_file)) stats::setNames(c(sources$fasta, sources$gff), c(paste0("fasta_", sources$taxon), paste0("gff_", sources$taxon))),
            if (length(gene_trees)) stats::setNames(gene_trees, paste0("gene_tree_", basename(gene_trees))))
-  snapshot <- .snapshot_inputs(src)
+  snapshot <- .snapshot_inputs(src, dirs = gene_tree_dir)
   if (!identical(unname(snapshot$md5[names(first_seen)]), unname(first_seen))) {
     stop("An input of phylo_prepare changed while it was running. Nothing was published.", call. = FALSE)
   }

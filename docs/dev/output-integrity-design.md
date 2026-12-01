@@ -126,3 +126,22 @@ A fourth review (`dndsr-runtime/codex_fix050d/review.md`, of `14c94ac` and `4ef6
 | 12. Record parsing | Records and MD5s are read once per snapshot. |
 | 10. Kept engine evidence | Design boundary, documented: run tables are the results and are checked transitively; engine folders are caches, checked (sealed list, output MD5s) when reused. Editing a cache after a run does not change the published results. |
 | 8. MK | Owner's area (channel messages 18-19). |
+
+## 11. Fifth review (2026-11-30)
+
+A fifth review (`dndsr-runtime/codex_fix050e/review.md`, of `5ca821c` and `5b0b233`): example tables unchanged; further gaps, mostly in the recovery and ownership mechanisms added by sections 9-10. Corrections, with tests (fifth-review cases in `test-output-guarantees.R`):
+
+| Review point | Correction |
+|---|---|
+| 1. Recovery trusted its backup | Backup sources must be reached without links; clean-up removes only what dndsR put in the backup and staging folders (`.remove_known()`), keeping anything else, with a warning. |
+| 2. Engine seals | Links to folders are refused too; only files of the kinds dndsR and its engines write are sealed (`.engine_known()`), so files added during a run block the next use instead of being removed; lean clean-up removes only those (`.engine_remove()`). |
+| 3. Reader during an interrupted publication | `.find_record()` refuses a file that a `<record>.pending` beside it (or whose journal) shows is being moved. |
+| 4. Persisted aliases | Records keep input paths as given (`input_paths`) and where they led (`input_targets`); later steps check both. |
+| 5. Journal install failure | Stops before anything moves, removing the marker. |
+| 6. Preparation gene trees | The preparation snapshot includes the gene-tree folder's listing. |
+| 7. Registry lock and ownership | The lock must be acquired (wait `dndsR.lock_wait`, default 30 s), never entered; the list must look like dndsR's (MD5s or "open") before anything is written. |
+| 8. Executable identity | An external protein aligner found on PATH is identified by its bytes; codeml and HyPhy caches are keyed by the engine's MD5, not only its version. |
+| 10. Preparation read before the snapshot | Analyses fingerprint the preparation's top-level files before reading them and compare after the snapshot. |
+| 11. Interrupted runs blocked themselves | Logs, notices and provenance are listed as "open" while written; engine folders as "open" while used, then sealed; listings are not recursive (files are picked from those folders by name). |
+| 12. Kept engine evidence | Unchanged: documented boundary (section 10). |
+| 9. MK | Owner's area. |

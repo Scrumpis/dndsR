@@ -102,6 +102,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   if (is.na(min_taxa) || min_taxa < 3L) stop("min_taxa must be at least 3.", call. = FALSE)
   if (!grepl("^[A-Za-z0-9_.-]+$", run_name)) stop("run_name may contain only letters, digits, '.', '_' and '-'.", call. = FALSE)
 
+  early <- .phylo_prepared_state(prepared_dir)
   inp <- .phylo_resolve_inputs(prepared_dir, alignment_dir, species_tree_file, foreground_file, gene_tree_dir, gene_tree_mode,
                                require_foreground = FALSE)
   gene_tree_mode <- match.arg(inp$gene_tree_mode, c("topology", "report"))
@@ -111,7 +112,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
     message("Note: PAML ", version, " has not been checked with dndsR, which was validated with ", .paml_validated_version, ".")
   }
   files <- if (is.null(inp$prepared)) .phylo_list_alignments(inp$alignment_dir) else .phylo_prepared_files(inp$prepared)
-  snapshot <- .phylo_snapshot(prepared_dir, inp, files)
+  snapshot <- .phylo_snapshot(prepared_dir, inp, files, early)
   tree <- .phylo_read_species_tree(inp$species_tree_file)
   hyp_fg <- if (is.null(inp$foreground_file)) NULL else .phylo_read_foreground(inp$foreground_file, tree, allow_reference = TRUE)
   if (is.null(hyp_fg)) models <- setdiff(models, c("two_ratio", "two_ratio_null"))
@@ -222,7 +223,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
                      seqfile = "../../alignment.phy", treefile = "../tree.nwk")
     # The record of inputs, version, and settings goes in the control file as a codeml
     # comment, so an unchanged rerun can reuse the output without a separate file.
-    record <- paste("* dndsR record:", ctx$version, unname(tools::md5sum(file.path(dir, "alignment.phy"))),
+    record <- paste("* dndsR record:", ctx$version, .md5(ctx$bin), unname(tools::md5sum(file.path(dir, "alignment.phy"))),
                     unname(tools::md5sum(file.path(dir, model, "tree.nwk"))))
     ctl <- c(record, ctl)
     ctl_path <- file.path(d, "codeml.ctl")
@@ -411,7 +412,7 @@ phylo_branch_omega <- function(prepared_dir = NULL,
   info$qc_flags <- paste(unique(flags), collapse = ";")
   # Runs with a failed or non-converged start are kept for diagnosis, whatever keep_runs says.
   troubled <- any(vapply(fits, function(f) !isTRUE(f$ok) || length(f$start_errors) > 0L, logical(1)))
-  if (!isTRUE(ctx$settings$keep_runs) && !troubled) unlink(dir, recursive = TRUE)
+  if (!isTRUE(ctx$settings$keep_runs) && !troubled) .engine_remove(dir)
   list(row = .phylo_outcome(base, "tested", NA_character_, NA_character_, c(info, values)), branches = branches, sequences = seq_qc)
 }
 

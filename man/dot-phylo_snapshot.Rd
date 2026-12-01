@@ -4,7 +4,7 @@
 \alias{.phylo_snapshot}
 \title{Identify and check an analysis's inputs before any is read (R/utils_records.R)}
 \usage{
-.phylo_snapshot(prepared_dir, inp, files)
+.phylo_snapshot(prepared_dir, inp, files, early = NULL)
 }
 \description{
 The hypothesis files, the preparation (manifest, through its record back to the sources), and

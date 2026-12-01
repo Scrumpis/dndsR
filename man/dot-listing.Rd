@@ -2,11 +2,11 @@
 % Please edit documentation in R/utils_records.R
 \name{.listing}
 \alias{.listing}
-\title{Identity of a folder's list of files (names, recursively)}
+\title{Identity of a folder's list of files (names; files are picked from these folders by name, not recursively)}
 \usage{
 .listing(d)
 }
 \description{
-Identity of a folder's list of files (names, recursively)
+Identity of a folder's list of files (names; files are picked from these folders by name, not recursively)
 }
 \keyword{internal}

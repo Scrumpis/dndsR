@@ -558,7 +558,7 @@ test_that("recovery refuses rather than overwrite a file that now stands in the 
   skip_on_os("windows")
   d <- withr::local_tempdir()
   unit(d, list(a.tsv = "A1", b.tsv = "B1"))
-  killed_publication(d, list(a.tsv = "A2", b.tsv = "B2"), 5)   # old a and b are in the backup
+  killed_publication(d, list(a.tsv = "A2", b.tsv = "B2"), 5)   # renames: marker, journal, record, a: the old a is in the backup
   writeLines("USER", file.path(d, "a.tsv"))
   expect_error(unit(d, list(a.tsv = "A3")), "cannot be undone automatically")
   expect_identical(readLines(file.path(d, "a.tsv")), "USER")
@@ -622,6 +622,7 @@ test_that("engine folders are used only if dndsR made them, reached without link
   expect_true(file.exists(file.path(ok, ".dndsr-engine")))
   writeLines("dndsR", file.path(ok, "codeml.ctl")); .engine_seal(ok)
   expect_identical(.engine_dir(run, "paml", "OG1"), ok)   # sealed and unchanged: usable
+  .engine_seal(ok)                                         # as a finished run seals it again
   writeLines("my notes", file.path(ok, "my-notes.txt"))
   expect_error(.engine_dir(run, "paml", "OG1"), "did not leave there")
   unlink(file.path(ok, "my-notes.txt")); writeLines("USER control", file.path(ok, "codeml.ctl"))
@@ -671,4 +672,121 @@ test_that("phylo_summarize publishes nothing if a run's tables change after it r
   p <- .phylo_lineage_pairs(data.frame(branch_id = character(0), reliable = logical(0)), character(0))
   expect_identical(nrow(p), 0L)
   expect_true(all(c("branch_a", "branch_b", "sign_test_p_adj") %in% names(p)))
+})
+
+# ---- Fifth review (2026-11-30) ------------------------------------------------------------------
+
+test_that("recovery never follows links inside its backup, and keeps files it did not put there", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); other <- withr::local_tempdir()
+  dir.create(file.path(d, "sub"))
+  unit(d, list("sub/a.tsv" = "A1", b.tsv = "B1"))
+  killed_publication(d, list("sub/a.tsv" = "A2", b.tsv = "B2"), 6)   # renames: marker, journal, record, b, sub/a: all old are in the backup
+  b <- list.files(d, all.files = TRUE, pattern = "\\.previous$", full.names = TRUE)
+  writeLines("outside", file.path(other, "a.tsv"))
+  unlink(file.path(b, "files", "sub"), recursive = TRUE); file.symlink(other, file.path(b, "files", "sub"))
+  expect_error(suppressMessages(.recover_interrupted(.resolved_path(d), file.path(.resolved_path(d), "unit_record.json"))),
+               "outside itself")
+  expect_identical(readLines(file.path(other, "a.tsv")), "outside")
+  # A genuine backup with a file added to it: recovery completes, the added file stays.
+  e <- withr::local_tempdir()
+  unit(e, list(a.tsv = "A1"))
+  killed_publication(e, list(a.tsv = "A2"), 4)
+  b <- list.files(e, all.files = TRUE, pattern = "\\.previous$", full.names = TRUE)
+  writeLines("USER notes", file.path(b, "notes"))
+  expect_warning(suppressMessages(.recover_interrupted(.resolved_path(e), file.path(.resolved_path(e), "unit_record.json"))), "Left")
+  expect_identical(readLines(file.path(b, "notes")), "USER notes")
+  expect_true(one_complete_generation(e))
+})
+
+test_that("a file whose output is being written, or was interrupted, is not read as an external input", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  unit(d, list(a.tsv = "A1"))
+  killed_publication(d, list(a.tsv = "A2"), 4)   # renames: marker, journal, record: the record is in the backup
+  expect_false(file.exists(file.path(d, "unit_record.json")))
+  out <- withr::local_tempdir()
+  expect_error(unit(out, list(r.tsv = "x"), inputs = c(t = file.path(d, "a.tsv"))), "being written")
+})
+
+test_that("a record remembers where a linked input led, and later steps check it", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  writeLines("A", file.path(d, "A.txt")); writeLines("B", file.path(d, "B.txt"))
+  file.symlink(file.path(d, "A.txt"), file.path(d, "genome.txt"))
+  dir.create(file.path(d, "up")); dir.create(file.path(d, "down"))
+  unit(file.path(d, "up"), list(t.tsv = "x\ty"), inputs = c(genome = file.path(d, "genome.txt")), step = "extract_cds")
+  unlink(file.path(d, "genome.txt")); file.symlink(file.path(d, "B.txt"), file.path(d, "genome.txt"))
+  expect_error(unit(file.path(d, "down"), list(r.tsv = "1"), inputs = c(t = file.path(d, "up", "t.tsv"))), "leads to another file|changed since")
+})
+
+test_that("a journal that cannot be written stops publication before anything moves", {
+  d <- withr::local_tempdir()
+  unit(d, list(a.tsv = "A1"))
+  real <- base::file.rename
+  testthat::local_mocked_bindings(file.rename = function(from, to) if (endsWith(to, ".journal")) FALSE else real(from, to), .package = "base")
+  expect_error(unit(d, list(a.tsv = "A2")), "Could not write the journal")
+  expect_identical(readLines(file.path(d, "a.tsv")), "A1")
+  expect_false(file.exists(file.path(d, "unit_record.json.pending")))
+  expect_true(one_complete_generation(d))
+})
+
+test_that("the list of auxiliary files is locked properly, must be dndsR's, and keeps interrupted logs dndsR's", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, ".dndsr-files.lock")); writeLines("someone's", file.path(d, ".dndsr-files.lock", "notes"))
+  withr::local_options(dndsR.lock_wait = 0.2)
+  expect_error(.dndsr_with_log(file.path(d, "x.log"), "t", expr = 1), "Could not lock")
+  expect_identical(readLines(file.path(d, ".dndsr-files.lock", "notes")), "someone's")
+  e <- withr::local_tempdir()
+  writeLines('{"settings": {"a": 1}}', file.path(e, ".dndsr-files.json"))
+  expect_error(.dndsr_with_log(file.path(e, "x.log"), "t", expr = 1), "not dndsR's list")
+  expect_false(file.exists(file.path(e, "x.log")))
+  # A log dndsR was writing when its run was killed is still dndsR's.
+  f <- withr::local_tempdir(); log <- file.path(f, "x.log")
+  .aux_done(log, open = TRUE); writeLines("[t] started=... (killed)", log)
+  expect_silent(.aux_target(log))
+})
+
+test_that("engine folders: links to folders and files added by others are refused, and kept by lean clean-up", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir(); other <- withr::local_tempdir()
+  run <- file.path(d, "run")
+  ok <- .engine_dir(run, "paml", "OG1")
+  dir.create(file.path(ok, "M0", "start1"), recursive = TRUE); writeLines("ctl", file.path(ok, "M0", "start1", "codeml.ctl"))
+  writeLines("USER", file.path(ok, "USER-notes"))   # added while the engine ran
+  .engine_seal(ok)
+  expect_error(.engine_dir(run, "paml", "OG1"), "did not leave there")
+  .engine_remove(ok)
+  expect_identical(readLines(file.path(ok, "USER-notes")), "USER")   # kept
+  expect_false(file.exists(file.path(ok, "M0", "start1", "codeml.ctl")))
+  unlink(file.path(ok, "USER-notes")); .engine_seal(ok)
+  file.symlink(other, file.path(ok, "M0"))
+  expect_error(.engine_dir(run, "paml", "OG1"), "links")
+})
+
+test_that("engines and default-PATH tools are identified by their bytes, not their version", {
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  bin <- file.path(d, "mafft"); writeLines(c("#!/bin/sh", "echo v7"), bin); Sys.chmod(bin, "0755")
+  withr::local_envvar(PATH = paste(d, Sys.getenv("PATH"), sep = .Platform$path.sep))
+  a <- .dnds_tool_identity(list(aligner = "diamond", aa_aln_tool = "mafft"))
+  writeLines(c("#!/bin/sh", "echo v7", "exit 1"), bin)
+  b <- .dnds_tool_identity(list(aligner = "diamond", aa_aln_tool = "mafft"))
+  expect_false(identical(a$other_tools, b$other_tools))
+  # A cached codeml fit is not reused with another executable reporting the same version.
+  p <- paml_dir2(d)
+  good <- fake_codeml2(d, "good", c(paste("cp", mlc_fixture(), "codeml.mlc"), "exit 0"))
+  expect_true(.paml_fit(paml_ctx2(good), p, NULL, "M0", tips8)$ok)
+  bad <- fake_codeml2(d, "bad", "exit 1")
+  expect_false(.paml_fit(paml_ctx2(bad), p, NULL, "M0", tips8)$ok)
+})
+
+test_that("folder listings are of the files picked from them, not of folders nested inside", {
+  d <- withr::local_tempdir()
+  snap <- .snapshot_inputs(dirs = d)
+  dir.create(file.path(d, "out", "run"), recursive = TRUE); writeLines("x", file.path(d, "out", "run", "y"))
+  expect_length(.snapshot_changes(snap), 1L)   # the new folder "out" itself is a new name
+  snap2 <- .snapshot_inputs(dirs = d)
+  writeLines("z", file.path(d, "out", "run", "z"))
+  expect_length(.snapshot_changes(snap2), 0L)
 })

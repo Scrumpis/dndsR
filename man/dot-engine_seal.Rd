@@ -2,11 +2,12 @@
 % Please edit documentation in R/phylo_run.R
 \name{.engine_seal}
 \alias{.engine_seal}
-\title{Seal an engine folder: record every file in it, with its MD5, in its marker}
+\title{Seal an engine folder: record every file dndsR and its engines wrote in it, with its MD5}
 \usage{
-.engine_seal(dir)
+.engine_seal(dir, state = "sealed")
 }
 \description{
-Seal an engine folder: record every file in it, with its MD5, in its marker
+Files of other kinds (added by someone else while the engine ran) are not sealed, so the next
+use of the folder stops on them instead of removing them.
 }
 \keyword{internal}

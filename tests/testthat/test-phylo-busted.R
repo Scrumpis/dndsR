@@ -31,12 +31,13 @@ test_that("the alignment example reproduces direct HyPhy runs, and the example c
   for (og in names(here)) expect_identical(json_values(file.path(ex, "busted"), res, og), here[[og]], label = og)
   expect_silent(suppressMessages(verify_phylo_example(ex)))
 
-  # A rerun with the same inputs, settings, and HyPhy reuses results, even with a HyPhy
-  # that would fail; a changed seed reruns.
+  # A rerun with the same inputs, settings, and HyPhy reuses results; another executable, even
+  # one reporting the same version, is not trusted with them, and a changed seed reruns.
+  expect_identical(run()$p_value, res$p_value)
   broken <- file.path(work, "hyphy-broken")
   writeLines(c("#!/bin/sh", sprintf('if [ "$1" = --version ]; then "%s" --version; exit 0; fi', bin), "exit 1"), broken)
   Sys.chmod(broken, "0755")
-  expect_identical(run(hyphy = broken)$p_value, res$p_value)
+  expect_warning(run(hyphy = broken), "4 orthogroup\\(s\\) failed")
   expect_warning(run(hyphy = broken, seed = 2), "4 orthogroup\\(s\\) failed")
 })
 

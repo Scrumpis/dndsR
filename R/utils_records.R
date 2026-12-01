@@ -83,6 +83,14 @@
   do.call(file.path, as.list(c(normalizePath(q), parts)))
 }
 
+#' Where an input leads, stored like its path: relative when it resolves inside the output folder
+#' (so a copied or moved folder still matches), otherwise absolute
+#' @keywords internal
+.stored_target <- function(x, dir) {
+  t <- .resolved_path(x); root <- .resolved_path(dir)
+  if (startsWith(t, paste0(root, "/"))) substring(t, nchar(root) + 2L) else t
+}
+
 #' A relative path that stays inside its folder
 #' @keywords internal
 .safe_rel <- function(x) {
@@ -146,7 +154,9 @@
 .stored_path <- function(path, dir) {
   if (is.na(path)) return(NA_character_)
   rel <- .rel_in(path, dir)
-  if (is.na(rel)) .resolved_path(path) else rel
+  # Outside the unit's folder: the path as given (made absolute), not where a link leads; where it
+  # led is recorded separately (`input_targets`) and checked by later steps.
+  if (is.na(rel)) { if (startsWith(path, "/")) path else file.path(getwd(), path) } else rel
 }
 
 #' A stored input path as a path to read
@@ -167,6 +177,17 @@
   p <- .resolved_path(path)
   d <- dirname(p)
   for (level in 1:3) {
+    # A publication being written, or interrupted, that moves this file: its record may be away.
+    for (pf in list.files(d, pattern = "_record\\.json\\.pending$", all.files = TRUE, full.names = TRUE)) {
+      pm <- tryCatch(jsonlite::read_json(pf), error = function(e) NULL)
+      j <- if (is.list(pm) && is.character(pm$backup)) tryCatch(jsonlite::read_json(file.path(d, pm$backup, ".journal"), simplifyVector = TRUE),
+                                                                error = function(e) NULL)
+      rel <- .rel_in(p, d)
+      if (is.null(j) || (!is.na(rel) && rel %in% c(unlist(j$old), unlist(j$new)))) {
+        stop(path, " is part of an output that is being written, or whose writing was interrupted (", basename(pf), "). ",
+             "Wait for it, or run the step that writes it again, then use it.", call. = FALSE)
+      }
+    }
     for (rf in list.files(d, pattern = "_record\\.json$", full.names = TRUE)) {
       r <- .cached_record(rf, seen)
       if (is.null(r)) {
@@ -215,18 +236,20 @@
 #' Refuse to write an auxiliary file (log, notice, provenance) over something that is not dndsR's
 #'
 #' Auxiliary files are written beside outputs but outside a unit's publication. dndsR lists each
-#' one it wrote, with its MD5, in the folder's `.dndsr-files.json` ([.aux_done()]). An existing
-#' file is replaced only if that list holds it, unchanged; a link, a folder, or any other file stops
-#' the run, changing nothing.
+#' one it writes in the folder's `.dndsr-files.json`: "open" while it is being written, then its
+#' MD5 ([.aux_done()]). An existing file is replaced only if that list holds it unchanged, or open
+#' (dndsR was writing it when its run was interrupted); a link, a folder, or any other file stops
+#' the run, changing nothing. The list itself must be dndsR's (only MD5s or "open" as values).
 #' @return `path`, invisibly.
 #' @keywords internal
 .aux_target <- function(path) {
   if (.is_link(path) || dir.exists(path)) {
     stop("dndsR will not write ", path, ": it is a symbolic link or a folder. Nothing was changed.", call. = FALSE)
   }
+  reg <- .aux_registry(dirname(path))
   if (file.exists(path)) {
-    reg <- .aux_registry(dirname(path))
-    if (!identical(reg[[basename(path)]], .md5(path))) {
+    entry <- reg[[basename(path)]]
+    if (!(identical(entry, "open") || identical(entry, .md5(path)))) {
       stop("dndsR would overwrite ", path, ", which it did not write (or which has changed since). Nothing was changed. ",
            "Move it, or use another output folder.", call. = FALSE)
     }
@@ -234,31 +257,35 @@
   invisible(path)
 }
 
-#' The list of auxiliary files dndsR wrote in a folder (name -> MD5)
+#' The list of auxiliary files dndsR wrote in a folder (name -> MD5 or "open")
 #' @keywords internal
 .aux_registry <- function(dir) {
   f <- file.path(dir, ".dndsr-files.json")
-  if (.is_link(f)) stop(f, " is a symbolic link. Nothing was changed.", call. = FALSE)
+  if (.is_link(f) || dir.exists(f)) stop(f, " is a symbolic link or a folder. Nothing was changed.", call. = FALSE)
   if (!file.exists(f)) return(list())
   r <- tryCatch(jsonlite::read_json(f), error = function(e) NULL)
-  if (!is.list(r)) stop(f, " is malformed. Remove it, and the files it listed, or use another output folder.", call. = FALSE)
+  ok <- is.list(r) && (!length(r) || (!is.null(names(r)) && all(vapply(r, function(v) is.character(v) && length(v) == 1L &&
+                                                                         (identical(v, "open") || grepl("^[0-9a-f]{32}$", v)), logical(1)))))
+  if (!ok) stop(f, " is not dndsR's list of the files it wrote. Nothing was changed; move it, or use another output folder.", call. = FALSE)
   r
 }
 
-#' Add an auxiliary file dndsR has just written to its folder's list (under a short lock)
+#' Record an auxiliary file in its folder's list: "open" when dndsR starts writing it, its MD5 when done
 #' @keywords internal
-.aux_done <- function(path) {
-  if (!file.exists(path) || .is_link(path)) return(invisible(FALSE))
+.aux_done <- function(path, open = FALSE) {
+  if (!open && (!file.exists(path) || .is_link(path))) return(invisible(FALSE))
   dir <- dirname(path)
   lock <- file.path(dir, ".dndsr-files.lock")
-  for (k in 1:300) { if (dir.create(lock, showWarnings = FALSE)) break; Sys.sleep(0.1) }
-  if (!dir.exists(lock)) stop("Could not lock ", lock, ": remove it if no dndsR process is running.", call. = FALSE)
+  got <- FALSE
+  wait <- getOption("dndsR.lock_wait", 30)
+  for (k in seq_len(max(1L, ceiling(wait / 0.1)))) { if (dir.create(lock, showWarnings = FALSE)) { got <- TRUE; break }; Sys.sleep(0.1) }
+  if (!got) stop("Could not lock ", lock, " (another dndsR process is updating it; if none is running, remove it).", call. = FALSE)
   on.exit(unlink(lock, recursive = TRUE), add = TRUE)
   reg <- .aux_registry(dir)
-  reg[[basename(path)]] <- .md5(path)
+  reg[[basename(path)]] <- if (open) "open" else .md5(path)
   tmp <- tempfile(".dndsr-files-", tmpdir = lock)
   writeLines(jsonlite::toJSON(reg, auto_unbox = TRUE, pretty = TRUE), tmp)
-  file.rename(tmp, file.path(dir, ".dndsr-files.json"))
+  if (!file.rename(tmp, file.path(dir, ".dndsr-files.json"))) stop("Could not update ", file.path(dir, ".dndsr-files.json"), call. = FALSE)
   invisible(TRUE)
 }
 
@@ -290,6 +317,13 @@
            "Rerun ", r$step, " and the steps after it.", call. = FALSE)
     }
     seen$files[[p]] <- now
+    tg <- r$input_targets[[k]]
+    if (!is.null(tg)) tg <- .input_path(as.character(unlist(tg)), .resolved_path(base))
+    if (!is.null(tg) && !identical(as.character(.resolved_path(p)), tg)) {
+      stop(what, " was made by ", r$step, " from ", p, ", which now leads to another file (", .resolved_path(p), "). ",
+           "Rerun ", r$step, " and the steps after it.", call. = FALSE)
+    }
+    seen$targets[[p]] <- .resolved_path(p)
     up <- r$input_records[[k]]
     if (!is.null(up) && !is.na(up)) {
       rf <- .input_path(up, base)
@@ -362,9 +396,9 @@
        files = seen$files, targets = seen$targets, listings = seen$listings)
 }
 
-#' Identity of a folder's list of files (names, recursively)
+#' Identity of a folder's list of files (names; files are picked from these folders by name, not recursively)
 #' @keywords internal
-.listing <- function(d) .string_md5(sort(list.files(d, recursive = TRUE, all.files = TRUE), method = "radix"))
+.listing <- function(d) .string_md5(sort(list.files(d, all.files = TRUE, no.. = TRUE), method = "radix"))
 
 #' What in a snapshot has changed since it was taken (paths), or character(0)
 #' @keywords internal
@@ -373,7 +407,7 @@
   now <- .md5(paths)
   changed <- paths[is.na(now) | now != unlist(snapshot$files, use.names = FALSE)]
   tg <- snapshot$targets
-  moved <- names(tg)[vapply(names(tg), function(p) !identical(.resolved_path(p), tg[[p]]), logical(1))]
+  moved <- names(tg)[vapply(names(tg), function(p) !identical(as.character(.resolved_path(p)), as.character(tg[[p]])), logical(1))]
   ls <- snapshot$listings
   relisted <- names(ls)[vapply(names(ls), function(d) !dir.exists(d) || !identical(.listing(d), ls[[d]]), logical(1))]
   unique(c(changed, moved, relisted))
@@ -519,7 +553,8 @@
     dndsR = as.character(utils::packageVersion("dndsR")), written = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
     inputs = as.list(snapshot$md5),
     input_paths = as.list(stats::setNames(vapply(snapshot$inputs, .stored_path, "", dir = dir), names(snapshot$inputs))),
-    input_records = lapply(snapshot$input_records, .stored_path, dir = dir), input_steps = snapshot$input_steps, rng = rng,
+    input_records = lapply(snapshot$input_records, .stored_path, dir = dir), input_steps = snapshot$input_steps,
+    input_targets = lapply(snapshot$inputs, .stored_target, dir = dir), rng = rng,
     identities = identities, settings = settings, counts = scope$counts,
     files = data.frame(path = new, md5 = .md5(file.path(stage, new)), stringsAsFactors = FALSE)
   )
@@ -565,7 +600,10 @@
   writeLines(jsonlite::toJSON(list(token = token, old = old, new = new, new_md5 = .md5(file.path(stage, new)),
                                    new_record_md5 = .md5(tmp)), auto_unbox = FALSE),
              file.path(backup, ".journal.tmp"))
-  file.rename(file.path(backup, ".journal.tmp"), file.path(backup, ".journal"))
+  if (!file.rename(file.path(backup, ".journal.tmp"), file.path(backup, ".journal"))) {
+    unlink(c(backup, pending), recursive = TRUE)   # nothing has moved
+    stop("Could not write the journal in ", backup, "; nothing was changed.", call. = FALSE)
+  }
   move <- function(from, to) {
     dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
     if (!file.rename(from, to)) stop("Could not move ", from, " to ", to, call. = FALSE)
@@ -588,7 +626,7 @@
     stop("Publishing outputs in ", dir, " failed (", conditionMessage(e), "); the previous outputs were restored.", call. = FALSE)
   })
   unlink(pending)
-  unlink(backup, recursive = TRUE)
+  .remove_known(backup, c(".journal", file.path("files", old)))
   # Empty folders left by retired outputs are removed.
   for (d in unique(dirname(old[dirname(old) != "."]))) {
     p <- file.path(dir, d)
@@ -597,6 +635,41 @@
     }
   }
   invisible(TRUE)
+}
+
+#' Every entry under a folder (relative paths), without following links; `links` are the entries that are links
+#' @keywords internal
+.walk <- function(root) {
+  out <- character(0); links <- character(0)
+  todo <- ""
+  while (length(todo)) {
+    rel <- todo[1]; todo <- todo[-1]
+    here <- if (nzchar(rel)) file.path(root, rel) else root
+    for (e in list.files(here, all.files = TRUE, no.. = TRUE)) {
+      r <- if (nzchar(rel)) file.path(rel, e) else e
+      out <- c(out, r)
+      q <- file.path(root, r)
+      if (.is_link(q)) links <- c(links, r) else if (dir.exists(q)) todo <- c(todo, r)
+    }
+  }
+  list(entries = out, links = links)
+}
+
+#' Remove the listed files (paths relative to `root`, confined, not links), then empty folders
+#' under `root` and `root` itself. Returns TRUE if `root` is gone, FALSE if something else remains.
+#' @keywords internal
+.remove_known <- function(root, rels) {
+  if (!dir.exists(root) || .is_link(root)) return(!.exists_any(root))
+  r <- .resolved_path(root)
+  for (f in unique(rels)) {
+    q <- file.path(r, f)
+    if (.safe_rel(f) && .confined(r, f) && !.is_link(q) && file.exists(q) && !dir.exists(q)) unlink(q)
+  }
+  dirs <- list.dirs(r, recursive = TRUE, full.names = TRUE)
+  for (dd in dirs[order(-nchar(dirs))]) {
+    if (!.is_link(dd) && !length(list.files(dd, all.files = TRUE, no.. = TRUE))) unlink(dd, recursive = TRUE)
+  }
+  !dir.exists(r)
 }
 
 #' Undo, or complete, a publication that was killed part-way (power loss, SIGKILL)
@@ -632,9 +705,13 @@
   j <- tryCatch(jsonlite::read_json(file.path(b, ".journal"), simplifyVector = TRUE), error = function(e) NULL)
   if (!is.list(j) || !identical(as.character(j$token), as.character(pm$token))) fail("its journal does not match its marker")
   cleanup <- function() {
-    unlink(b, recursive = TRUE)
-    if (.safe_rel(pm$stage) && !grepl("/", pm$stage) && startsWith(pm$stage, ".staging-")) unlink(file.path(dir, pm$stage), recursive = TRUE)
+    # Only what dndsR put in its backup and staging folders goes; anything else stays, with them.
+    kept <- !.remove_known(b, c(".journal", ".record", file.path("files", as.character(unlist(j$old)))))
+    if (.safe_rel(pm$stage) && !grepl("/", pm$stage) && startsWith(pm$stage, ".staging-")) {
+      kept <- !.remove_known(file.path(dir, pm$stage), c(as.character(unlist(j$new)), ".record.tmp", ".pending.tmp")) || kept
+    }
     unlink(pending)
+    if (kept) warning("Left ", b, " or its staging folder in place: they hold files dndsR did not put there.", call. = FALSE)
   }
   if (file.exists(record_file) && identical(.md5(record_file), as.character(j$new_record_md5))) {
     cleanup()
@@ -651,6 +728,8 @@
     (file.exists(file.path(b, "files", new[k])) || !(new[k] %in% old)) && !.is_link(q) && identical(.md5(q), new_md5[k])
   }, logical(1))]
   restore <- old[file.exists(file.path(b, "files", old))]
+  unsafe <- restore[!vapply(restore, function(f) .confined(.resolved_path(file.path(b, "files")), f) && !.is_link(file.path(b, "files", f)), logical(1))]
+  if (length(unsafe)) fail(paste0("its backup now reaches outside itself through a symbolic link: ", paste(utils::head(unsafe, 3), collapse = ", ")))
   blocked <- restore[vapply(restore, function(f) .exists_any(file.path(dir, f)) && !(f %in% remove), logical(1))]
   back_record <- file.exists(file.path(b, ".record"))
   if (back_record && .exists_any(record_file)) blocked <- c(blocked, basename(record_file))
@@ -728,6 +807,12 @@
   # Further executables orthologr may be pointed at; identified by their bytes.
   paths <- args[intersect(c("aa_aln_path", "kaks_calc_path", "ortho_path", "cdd.path"), names(args))]
   paths <- paths[!vapply(paths, is.null, logical(1))]
+  # An external protein aligner found on PATH (no folder given) is identified by its bytes too.
+  aa_tool <- if (is.null(args$aa_aln_tool)) "NW" else as.character(args$aa_aln_tool)
+  if (!identical(aa_tool, "NW") && is.null(args$aa_aln_path)) {
+    w <- unname(Sys.which(aa_tool))
+    paths$aa_aln_tool_on_path <- if (nzchar(w)) w else paste("not found:", aa_tool)
+  }
   list(orthologr = ver("orthologr"), biostrings = ver("Biostrings"), pwalign = ver("pwalign"),
        aligner = aligner, aligner_bin = if (nzchar(bin)) bin else NA_character_,
        aligner_bin_md5 = if (nzchar(bin)) .md5(bin) else NA_character_,

@@ -103,8 +103,9 @@ test_that("F04: a start is reused only after a successful exit", {
   ok <- .paml_fit(paml_ctx(fake_codeml(d, 0)), p, NULL, "M0", tips)
   expect_true(ok$ok)
   expect_true(file.exists(file.path(p, "M0", "start1", "codeml.ok")))
-  # A later failing engine is not consulted: the successful start is reused.
-  again <- .paml_fit(paml_ctx(fake_codeml(d, 1)), p, NULL, "M0", tips)
+  # The same engine is not run again: the successful start is reused. (Another executable, even one
+  # reporting the same version, is not: test-output-guarantees.R.)
+  again <- .paml_fit(paml_ctx(fake_codeml(d, 0)), p, NULL, "M0", tips)
   expect_true(again$ok)
   # A start folder left by a failed run (output present, no marker) is never reused.
   unlink(file.path(p, "M0", "start1", "codeml.ok"))

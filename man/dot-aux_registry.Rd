@@ -2,11 +2,11 @@
 % Please edit documentation in R/utils_records.R
 \name{.aux_registry}
 \alias{.aux_registry}
-\title{The list of auxiliary files dndsR wrote in a folder (name -> MD5)}
+\title{The list of auxiliary files dndsR wrote in a folder (name -> MD5 or "open")}
 \usage{
 .aux_registry(dir)
 }
 \description{
-The list of auxiliary files dndsR wrote in a folder (name -> MD5)
+The list of auxiliary files dndsR wrote in a folder (name -> MD5 or "open")
 }
 \keyword{internal}

@@ -33,6 +33,7 @@
 .write_enrichment_notice <- function(comp_dir, comp_name, command, settings) {
   path <- file.path(comp_dir, sprintf("%s_%s_notice.json", comp_name, command))
   .aux_target(path)
+  .aux_done(path, open = TRUE)
   jsonlite::write_json(
     list(command = command, dndsR_version = as.character(utils::packageVersion("dndsR")),
          adjusted_for_length_and_dS = FALSE, calibration_notice = .enrichment_notice(command),
