@@ -67,10 +67,14 @@
   substring(p, nchar(d) + 2L)
 }
 
+#' Whether paths are absolute, on any platform (`/x`, `C:/x`, `C:\\x`, `\\\\server\\x`)
+#' @keywords internal
+.is_abs_path <- function(x) grepl("^(/|\\\\|[A-Za-z]:[/\\\\])", x)
+
 #' Absolute, symlink-resolved form of a path that may not exist yet
 #' @keywords internal
 .resolved_path <- function(p) {
-  if (!startsWith(p, "/")) p <- file.path(getwd(), p)
+  if (!.is_abs_path(p)) p <- file.path(getwd(), p)
   parts <- character(0)
   q <- p
   while (!file.exists(q) && !identical(q, dirname(q))) {
@@ -78,8 +82,8 @@
     q <- dirname(q)
   }
   parts <- parts[parts != "."]
-  if (!length(parts)) return(normalizePath(q))
-  do.call(file.path, as.list(c(normalizePath(q), parts)))
+  if (!length(parts)) return(normalizePath(q, winslash = "/"))
+  do.call(file.path, as.list(c(normalizePath(q, winslash = "/"), parts)))
 }
 
 #' Where an input leads, stored like its path: relative when it resolves inside the output folder
@@ -93,7 +97,7 @@
 #' A relative path that stays inside its folder
 #' @keywords internal
 .safe_rel <- function(x) {
-  is.character(x) & !is.na(x) & nzchar(x) & !startsWith(x, "/") & !grepl("(^|/)\\.\\.(/|$)", x)
+  is.character(x) & !is.na(x) & nzchar(x) & !.is_abs_path(x) & !grepl("(^|[/\\\\])\\.\\.([/\\\\]|$)", x)
 }
 
 #' MD5 of files (NA for missing ones)
@@ -155,14 +159,14 @@
   rel <- .rel_in(path, dir)
   # Outside the unit's folder: the path as given (made absolute), not where a link leads; where it
   # led is recorded separately (`input_targets`) and checked by later steps.
-  if (is.na(rel)) { if (startsWith(path, "/")) path else file.path(getwd(), path) } else rel
+  if (is.na(rel)) { if (.is_abs_path(path)) path else file.path(getwd(), path) } else rel
 }
 
 #' A stored input path as a path to read
 #' @keywords internal
 .input_path <- function(stored, record_dir) {
   if (is.null(stored) || is.na(stored)) return(NA_character_)
-  if (startsWith(stored, "/")) stored else file.path(record_dir, stored)
+  if (.is_abs_path(stored)) stored else file.path(record_dir, stored)
 }
 
 #' The record that lists `path` as one of its files, or NULL
@@ -367,7 +371,7 @@
 .snapshot_inputs <- function(inputs = character(0), dirs = character(0)) {
   inputs <- inputs[!is.na(inputs)]
   seen <- .new_snapshot()
-  as_read <- function(x) if (startsWith(x, "/")) x else file.path(getwd(), x)
+  as_read <- function(x) if (.is_abs_path(x)) x else file.path(getwd(), x)
   md5 <- vapply(unname(inputs), function(x) .snap_md5(as_read(x), seen), "")
   missing_in <- names(inputs)[is.na(md5)]
   if (length(missing_in)) stop("Input not found: ", paste(inputs[missing_in], collapse = ", "), call. = FALSE)
