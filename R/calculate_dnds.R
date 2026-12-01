@@ -449,7 +449,7 @@ calculate_dnds <- function(comparison_file = NULL,
     # before it moved to the staging folder: resolved here, so they mean the same.
     for (n in intersect(c("aligner_path", "aa_aln_path", "kaks_calc_path", "ortho_path", "cdd.path"), names(args))) {
       v <- args[[n]]
-      if (is.character(v) && length(v) == 1L && nzchar(v) && !startsWith(path.expand(v), "/")) {
+      if (is.character(v) && length(v) == 1L && nzchar(v) && !.is_abs_path(path.expand(v))) {
         args[[n]] <- .resolved_path(file.path(comp_dir, v))
       }
     }

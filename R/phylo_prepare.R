@@ -253,7 +253,7 @@ phylo_prepare <- function(orthogroup_file,
   if (length(missing) || !nrow(t)) stop(path, " needs a header and columns: ", paste(required, collapse = ", "), call. = FALSE)
   if (anyDuplicated(t$taxon)) stop("Each taxon may appear once in ", path, call. = FALSE)
   .phylo_check_tip_names(t$taxon, path)
-  resolve <- function(p) ifelse(file.exists(p) | grepl("^/", p), p, file.path(dirname(path), p))
+  resolve <- function(p) ifelse(file.exists(p) | .is_abs_path(p), p, file.path(dirname(path), p))
   for (col in intersect(c("fasta", "gff", "cds"), names(t))) {
     t[[col]] <- resolve(t[[col]])
     gone <- !file.exists(t[[col]])
