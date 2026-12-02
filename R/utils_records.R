@@ -68,7 +68,7 @@
   substring(p, nchar(d) + 2L)
 }
 
-#' Whether paths are absolute, on any platform (`/x`, `C:/x`, `C:\\x`, `\\\\server\\x`)
+#' Whether paths are absolute, on any platform: Unix, Windows drive letter (either slash) or UNC
 #' @keywords internal
 .is_abs_path <- function(x) grepl("^(/|\\\\|[A-Za-z]:[/\\\\])", x)
 
