@@ -276,3 +276,10 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 - **Third review** answered on `dev` (see STATUS); bugs found while testing it: `Sys.readlink()` returns NA for missing paths, `runif(0)` does not seed the generator, and `paste0()` with an empty vector returns one string (it hid a phantom HyPhy start folder that blocked reuse once outputs were checksummed).
 - **Fourth review** answered (see STATUS); adoption of files without records by their format removed entirely, a deliberate tightening: outputs of earlier versions are never replaced, so reruns go into a new folder.
 - **Fifth review** answered (see STATUS). Found while testing: R's recursive `list.files()` does not list links to folders, so link checks use a walker; absolute link targets made a copied prepared folder fail, so targets inside the output folder are stored relative.
+
+## 2026-12-03: CI on dev; Windows fix backported to v0.4.1
+
+- **Done:** synced (HTTPS; local `dev` = `origin/dev` = `c524666`); read GitHub CI on `c524666` (all five workflows pass, container 345 tests, 0 skipped); backported `2dc7314` and `c524666` to `release/v0.4.1` (`5a17a9e`, `59ce6b9`, local).
+- **Verified:** release gate (Slurm 22270296): 171 tests, 0 failed, 0 skipped, regression dN/dS identical for 508 pairs; R CMD check (22270655) 1 NOTE as before.
+- **Failed, pre-existing:** release-branch `test-safeguards.sh` (stale-hook and push checks against `dev`'s shared hooks), same as job 22091373.
+- **Not verified:** Windows on the release branch (CI only, branch not on GitHub). Nothing published, tagged, merged or deleted.

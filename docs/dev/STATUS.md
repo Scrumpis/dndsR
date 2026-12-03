@@ -18,7 +18,15 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `main` | `957cfe1` | `v0.4.0` |
 | `dev` | See `git log` | `main` was merged into it at `3f86d42`, by the maintainer. **The one development branch** since the merge of `feat/lineage-selection` at `1a82531` ([BRANCHES.md](BRANCHES.md)) |
 | `feat/lineage-selection` | `0a26408` (= `origin`) | Temporary, fully merged into `dev` at `1a82531`. Retire (maintainer deletes it) once consolidated `dev` passes GitHub CI and the integration is verified |
-| `release/v0.4.1` | `0fb6bbb` (local only) | Temporary: an independent patch release from `v0.4.0`, not published, not decided. Never merges `dev`. Retire after release and the merge of `main` into `dev`. `0fb6bbb` carries the output-integrity corrections (D1-D7 as they apply to released functions, and the second-review corrections) |
+| `release/v0.4.1` | `59ce6b9` (local only) | Temporary: an independent patch release from `v0.4.0`, not published, not decided. Never merges `dev`. Retire after release and the merge of `main` into `dev`. `0fb6bbb` carries the output-integrity corrections (D1-D7 as they apply to released functions, and the second-review corrections) |
+
+## Resume here: CI green on dev; Windows fix backported to v0.4.1 (2026-12-03)
+
+- **`dev` pushed by the maintainer** (`origin/dev` = `c524666`). GitHub CI on `c524666`: all five workflows pass (R-CMD-check on every platform, Windows included, install, skill, regression, container). Container job annotation: `tests=345 expectations=1673 failed=0 errors=0 skipped=0`, so the v0.5.0 gate "container tests with 0 skipped" is met on this commit.
+- **`release/v0.4.1` had the Windows defect fixed on `dev` in `2dc7314`** (absolute paths recognised only by a leading `/` in `R/utils_records.R` and `calculate_dnds()`; on `dev` this failed 104 tests on Windows CI). Backported as `5a17a9e` (the `phylo_prepare.R` hunk dropped; file not on the branch) and `59ce6b9` (man page, from `c524666`). Local only.
+- **Verified on the release branch** (v0.4.0 image, Slurm, `dndsr-runtime/fix050/`): `gate041.sb` job 22270296: tests 171, 822 expectations, 0 failed, 0 skipped; skill and tutorial ok; fixture regression dN, dS, dN/dS identical for 508 pairs (only `AtAl_dnds_reliability.tsv` differs, which v0.4.1 does not write, as before). `rcmd041.sb` job 22270655: R CMD check `Status: 1 NOTE` (hidden `.git`, worktree build, as before). `test-safeguards.sh` fails on the release branch (9 of 92), as it already did in job 22091373 at `0fb6bbb`: the worktrees share `dev`'s installed hooks, which the release branch's copy reports as stale. Not a code defect; not changed.
+- **Not verified:** Windows behaviour on `release/v0.4.1`. Only GitHub CI tests Windows, and the branch has never been published to GitHub.
+- **Next (maintainer):** whether to publish `release/v0.4.1` to GitHub so CI runs on it (the pre-push hook allows `release/v*`); whether a sixth independent review is wanted before tagging v0.4.1; v0.5.0 steps 2-3 below (MK line in `gaps.md`, channel message 11; then the release with approval).
 
 ## Resume here: output integrity, second round (2026-11-30, later)
 
