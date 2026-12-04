@@ -1,6 +1,6 @@
 # Proposal: pinning dependencies and reproducing container builds
 
-Status: **proposal for discussion with the maintainer** (2026-11-29). Nothing here is implemented.
+Status: **implemented for v0.5.0** (maintainer decision, 2026-12-03): dated CRAN and Bioconductor snapshots, an explicit conda lock, binary checksums, and a build-time check against `tools/image-lock/`; see `docs/dev/RELEASE.md`, "Image dependencies". `dev` builds use the same locks. No renv. The text below is the proposal as written (2026-11-29).
 
 ## The problem, as observed
 

@@ -21,7 +21,7 @@ Draft until tagged. Fill in the image digest once the publish workflow has run. 
 - **Reliability flags**: `<comparison>_dnds_reliability.tsv` flags pairs with few codons, few synonymous differences, extreme dS, or dN/dS above 10. It changes no value. [Criteria](../output-files.md).
 - **Selection tests across species, experimental**: `phylo_prepare`, `phylo_busted` (HyPhy BUSTED), and for lineage-level questions `phylo_absrel`, `phylo_relax` and `phylo_branch_omega` (PAML codeml branch models), with `phylo_summarize`. The wrappers reproduce the engines run directly. A simulation study on one five-taxon tree measured BUSTED's false positives and power and recommends `--multiple-hits Double` and three starts (`--extra-seeds 2,3`), reporting `p_best_fits_adj`. That calibration does not cover other trees or real data, and alignment errors remain the main source of false positives. [Methods and limits](../phylo-methods.md).
 - **`--unique-pairs`** for multi-species comparison files: every step skips a repeated genome pair.
-- **The image contains dndsR itself**, HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1.
+- **The image contains dndsR itself**, HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1, and its dependencies are pinned: CRAN and Bioconductor 3.24 from dated snapshots, conda tools from an explicit lock, binaries by checksum, all checked at build time and listed in `/opt/dndsr-image-manifest/` ([tools/image-lock](../../tools/image-lock/README.md)). Against v0.4.0's image, Bioconductor moves from 3.23 to 3.24 (for example Biostrings 2.80.2 to 2.82.0); R stays 4.6.2.
 
 ## Disabled
 
