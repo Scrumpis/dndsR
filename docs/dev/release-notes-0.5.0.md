@@ -1,28 +1,38 @@
 # dndsR 0.5.0 release notes
 
-Draft until tagged. Fill in the image digest once the publish workflow has run.
+Draft until tagged. Fill in the image digest once the publish workflow has run. Full list of changes: [NEWS.md](../../NEWS.md).
 
-**Pairwise defaults are unchanged.** With default settings, every CDS, dN/dS table, and annotated table from whole genomes (the public *A. thaliana*-*A. lyrata* pair and two other pairs) is byte-identical to v0.4.0. What changes is listed under Fixed.
+**Upgrade if you used v0.2.0 to v0.4.0.** Silent data-integrity defects in those versions could mix up genes, genomes or names while a run reported success. They are fixed here, but upgrading does not repair files already written: [advisory](../advisories/gene-id-integrity.md). A separate v0.4.1 was planned and not released; its fixes are all in v0.5.0.
 
-## New
-
-- **Other dN/dS estimators**: `--dnds-method NG`, `LWL`, `LPB`, `MLWL`, `YN`, or `MYN`, through KaKs_Calculator 2.0.1 on the same alignments; `Comeron` stays the default. Identical to KaKs_Calculator run directly, with known differences from PAML recorded. [Evidence](../validation/estimators.md).
-- **Reliability flags**: `<comparison>_dnds_reliability.tsv` beside each dN/dS table flags pairs with few codons, few synonymous differences, extreme dS, or dN/dS above 10. It changes no value. [Criteria](../output-files.md).
-- **Selection tests across species, experimental**: `phylo_prepare` (genomes or CDS and orthogroups to codon alignments and labelled trees) and `phylo_busted` (HyPhy BUSTED on chosen branches, corrected across orthogroups). The wrapper reproduces HyPhy run directly. A simulation study on one five-taxon tree measured false positives and power, and recommends `--multiple-hits Double` and three starts (`--extra-seeds 2,3`), reporting the new `p_best_fits_adj`. That calibration does not cover other trees or real data, and alignment errors remain the main source of false positives. [Methods and limits](../phylo-methods.md).
-- **McDonald-Kreitman test, experimental**, contributed and maintained by a collaborator: add `snp_file` and `snp_side` to a comparison row. Tested on designed examples only. [Method](../mcdonald-kreitman.md).
-- **`--unique-pairs`** for multi-species comparison files: every step skips a repeated genome pair, unless the row carries its own McDonald-Kreitman inputs.
-- The published image includes HyPhy 2.5.103 and KaKs_Calculator 2.0.1.
+**Pairwise defaults are unchanged.** `Comeron` stays the default estimator, and every default is as in v0.4.0. Results differ from v0.4.0 only where a defect occurred; the whole-genome comparison with v0.4.0 is under "Verification".
 
 ## Fixed
 
-- **Gene and transcript names now always come from the GFF3 `ID`.** A GFF3 whose gene symbols were all unique was named by symbol, and `append_annotations` then left those genes unannotated (201 of 502 pairs in an *A. thaliana* subset); Ensembl-style IDs (`gene:...`) were never found. Whole RefSeq genomes keep their names; one QC column changes for transcripts without a `transcript_id`.
-- **Header rows in comparison files work** in `calculate_dnds`. Before, a header was read as a comparison.
-- **Sequence names DIAMOND cannot use** (whitespace, or an NCBI tag such as `gnl|` or `ref|`) now stop with a clear message. Before, runs failed with misleading errors or, for `gi|` names, returned an empty table.
-- `calculate_dnds` refuses `--dnds-method` values it does not support, instead of passing them on unchecked.
+- **Data integrity** (advisory): sequence names that look like numbers or dates could become `NA` or other names in dN/dS tables; query and subject genome files with the same name were replaced by one genome; contig, comparison and contrast names such as `001` were rewritten when read; annotation merged unrelated GFF features whose IDs differ only by a type prefix; a stale `.fai` index beside a genome gave wrong CDS; GO and other terms on GFF3 features without an `ID` were ignored.
+- **Output integrity**: a rerun could silently keep a CDS from an earlier genome, an annotated table from earlier dN/dS values, or an enrichment table from an earlier run. Now every step except `calculate_dnds` recomputes; `calculate_dnds` reuses a result only when its record matches its inputs, settings and software, and otherwise stops; every step checks the records of the files it reads back to the genomes; outputs are published all at once with a record, and files dndsR did not write are never written over. [Details](../output-files.md).
+- **Gene and transcript names** always come from the GFF3 `ID`. Before, a GFF3 whose gene symbols were all unique was named by symbol, and annotation then missed those genes.
+- **Header rows in comparison files** work in `calculate_dnds`. Before, a header was read as a comparison.
+- **Sequence names DIAMOND cannot use** (whitespace, or an NCBI tag such as `gnl|`) stop with a clear message, instead of misleading errors or an empty table.
+- `calculate_dnds` refuses `--dnds-method` values it does not support.
 
-## Testing
+## New
 
-A small public real-genome fixture now runs the whole pipeline in about 2 minutes in CI on every change to the code, byte for byte against a baseline; whole genomes are rerun for releases and core changes. [Testing strategy](TESTING.md).
+- **Other dN/dS estimators**: `--dnds-method NG`, `LWL`, `LPB`, `MLWL`, `YN`, or `MYN`, through KaKs_Calculator 2.0.1 on the same alignments. Identical to KaKs_Calculator run directly; known differences from PAML are recorded. [Evidence](../validation/estimators.md).
+- **Reliability flags**: `<comparison>_dnds_reliability.tsv` flags pairs with few codons, few synonymous differences, extreme dS, or dN/dS above 10. It changes no value. [Criteria](../output-files.md).
+- **Selection tests across species, experimental**: `phylo_prepare`, `phylo_busted` (HyPhy BUSTED), and for lineage-level questions `phylo_absrel`, `phylo_relax` and `phylo_branch_omega` (PAML codeml branch models), with `phylo_summarize`. The wrappers reproduce the engines run directly. A simulation study on one five-taxon tree measured BUSTED's false positives and power and recommends `--multiple-hits Double` and three starts (`--extra-seeds 2,3`), reporting `p_best_fits_adj`. That calibration does not cover other trees or real data, and alignment errors remain the main source of false positives. [Methods and limits](../phylo-methods.md).
+- **`--unique-pairs`** for multi-species comparison files: every step skips a repeated genome pair.
+- **The image contains dndsR itself**, HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1.
+
+## Disabled
+
+- **The McDonald-Kreitman test** (`snp_file` and `snp_side` columns of a comparison file) is disabled in this release: known defects can give wrong counts without a warning. A comparison file with values in those columns stops with a message before any work; without them, nothing changes. The implementation, contributed and maintained by a collaborator, stays in the package for a later release. [Status](../mcdonald-kreitman.md).
+- `dnds_state_contrast --level gene` stays disabled, as in v0.4.0.
+
+## Verification
+
+- Package tests, `R CMD check`, tutorial, safeguards and skill checks: `tools/dev/check.sh --rcmd-check --regression` on the release candidate (to be filled in with the commit and results).
+- Whole genomes against v0.4.0 (the public *A. thaliana*–*A. lyrata* pair and two unpublished pairs), every difference classed as an intended fix or not: to be filled in from the release comparison (`docs/dev/RELEASE-READINESS.md`).
+- The fixture regression runs in CI on every change to the code, byte for byte against a baseline. [Testing strategy](TESTING.md).
 
 ## Install
 

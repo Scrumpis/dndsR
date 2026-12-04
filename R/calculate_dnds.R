@@ -13,18 +13,15 @@
 #' @param comparison_file Path to a whitespace-delimited (tabs/spaces) file OR a data.frame
 #'   describing comparisons (batch mode).
 #'   Must include columns: comparison_name, query_fasta, query_gff, subject_fasta, subject_gff.
-#'   Two optional columns turn on the McDonald-Kreitman test for a comparison:
-#'   \code{snp_file} (a VCF or BED of SNP positions) and \code{snp_side}
-#'   (\code{"query"} or \code{"subject"}, whose genome shares the SNP coordinates).
-#'   When they are present, \code{<comparison>_mk.tsv} and \code{<comparison>_mk_pooled.tsv}
-#'   are written beside the dN/dS outputs. See \code{docs/mcdonald-kreitman.md}.
+#'   Two optional columns, \code{snp_file} and \code{snp_side}, are reserved for the
+#'   McDonald-Kreitman test, which is disabled in this release: a value in either stops the
+#'   run with a message, before any work. See \code{docs/mcdonald-kreitman.md}.
 #'   Additional columns are allowed and ignored in a file with a header row. In a
 #'   headerless file, columns 6 and 7 are read as \code{snp_file} and \code{snp_side},
-#'   so a headerless file should have exactly 5 columns, or 7 for MK.
+#'   so a headerless file should have exactly 5 columns.
 #'
 #'   Notes:
-#'   - query_gff/subject_gff are accepted for consistency with other dndsR steps; MK needs the
-#'     SNP side's GFF3, so keep it in place when using snp_file.
+#'   - query_gff/subject_gff are accepted for consistency with other dndsR steps.
 #'   - For a simpler FASTA-only batch wrapper (no GFF columns), use seq_list_file (see below).
 #'
 #' @param seq_list_file Path to a whitespace-delimited (tabs/spaces) file OR a data.frame

@@ -1,4 +1,4 @@
-# Advisory: silent data-integrity defects in dndsR v0.2.0 to v0.4.0 (fixed in v0.4.1)
+# Advisory: silent data-integrity defects in dndsR v0.2.0 to v0.4.0 (fixed in v0.5.0)
 
 Four defects let a run succeed while genes, genomes, or names were mixed up. Upgrading does **not** repair files already written: check, then rerun from the original genomes and GFFs.
 
@@ -65,10 +65,10 @@ collides("genome.gff3")
 - **1:** `bad_query` and `bad_subject` must be 0. Passing is necessary, **not sufficient**: a name turned into another real name (`007` into `7`) or swapped rows cannot be detected. If your names look like numbers or dates, rerun.
 - **2:** test the genome paths of every comparison you ran. A folder holding one `*_CDS.fasta` for two species, or a table that is almost all self-pairs, points the same way.
 - **3:** an empty result means no name was at risk.
-- **4:** this check looks only at gene and transcript lines, and lists a normal RefSeq parent and child (`gene-X`, `rna-X`) too; it can miss collisions through exon lines, as in potato. **No check of an old table is reliable for defect 4**, and v0.4.1 resolves most collisions without a warning. Regenerate every annotated table and ideogram with v0.4.1, in a new folder, and compare the annotation columns with the old ones.
+- **4:** this check looks only at gene and transcript lines, and lists a normal RefSeq parent and child (`gene-X`, `rna-X`) too; it can miss collisions through exon lines, as in potato. **No check of an old table is reliable for defect 4**, and v0.5.0 resolves most collisions without a warning. Regenerate every annotated table and ideogram with v0.5.0, in a new folder, and compare the annotation columns with the old ones.
 
 ## What to do
 
-- **With v0.4.1:** rerun affected comparisons from `extract_cds` with `--overwrite`, in a new output folder. Defect 2 now stops with a message: rename one genome file. Defect 4 needs no renaming: rerun `append_annotations`. Only a name that fits two different features comes out empty, with a warning.
-- **Containers:** the published images contain the dndsR of their release. Install v0.4.1 from the clone (`tools/dndsr-install`) or use a v0.4.1 image once one is published.
+- **With v0.5.0:** rerun affected comparisons from `extract_cds`, in a new output folder (v0.5.0 does not write over files it did not record). Defect 2 now stops with a message: rename one genome file. Defect 4 needs no renaming: rerun `append_annotations`. Only a name that fits two different features comes out empty, with a warning.
+- **Containers:** the published images contain the dndsR of their release, so images up to v0.4.0 carry the defects. Use the v0.5.0 image, or install v0.5.0 from the clone (`tools/dndsr-install`). A separate v0.4.1 was planned and not released (2026-12-03): its fixes are all in v0.5.0.
 - **Until then:** give every sequence a letter prefix in both CDS files (and map it back for annotation); give genome files distinct names; use contig and comparison names that start with a letter.

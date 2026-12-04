@@ -137,6 +137,7 @@ split_comparisons <- function(comparison_file,
   # --- main ------------------------------------------------------------------
 
   df <- .read_comparisons(comparison_file)
+  .mk_release_gate(df)
   out_rows <- list()
 
   for (i in seq_len(nrow(df))) {

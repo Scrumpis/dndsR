@@ -42,10 +42,10 @@ Option and command names accept `-` or `_` as separators. Unknown options are er
 
 ## Comparison file
 
-Whitespace-delimited with one comparison per row: `comparison_name query_fasta query_gff subject_fasta subject_gff`, with optional development-code columns `snp_file` and `snp_side` (`query` or `subject`), which turn on the McDonald-Kreitman test; in a file without a header they are columns 6 and 7. Paths containing spaces must be double-quoted.
+Whitespace-delimited with one comparison per row: `comparison_name query_fasta query_gff subject_fasta subject_gff`, with optional columns `snp_file` and `snp_side` reserved for the McDonald-Kreitman test, which is disabled in v0.5.0: any value in them stops the run with a message (in a file without a header, columns 6 and 7 are read as these). Paths containing spaces must be double-quoted.
 
 ```
 sp1_v_sp2 ./path_to/sp1.fasta ./path_to/sp1.gff ./path_to/sp2.fasta ./path_to/sp2.gff
 ```
 
-The default `calculate_dnds` output path, from the code, is `<output_dir>/<comparison_name>/<comparison_name>_dnds.tsv`. With `snp_file`, also `<comparison_name>_mk.tsv` and `<comparison_name>_mk_pooled.tsv` there.
+The default `calculate_dnds` output path, from the code, is `<output_dir>/<comparison_name>/<comparison_name>_dnds.tsv`.

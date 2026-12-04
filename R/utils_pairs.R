@@ -130,7 +130,38 @@
   }
 
   attr(df, "headerless_mk") <- inferred_headerless
+  .mk_release_gate(df, headerless = inferred_headerless)
   df
+}
+
+#' Whether a comparison table asks for the McDonald-Kreitman test (a non-empty snp_file or snp_side)
+#' @keywords internal
+.mk_requested <- function(df) {
+  cols <- intersect(c("snp_file", "snp_side"), names(df))
+  any(vapply(cols, function(col) {
+    v <- as.character(df[[col]])
+    # The same empty values as .mk_validate_snp_args() in R/mk.R
+    any(!is.na(v) & nzchar(trimws(v)) & !toupper(trimws(v)) %in% c("NA", "NA_CHARACTER_", "NULL", "NONE"))
+  }, logical(1)))
+}
+
+#' Stop when a comparison table asks for the McDonald-Kreitman test, which is disabled in this release
+#'
+#' Maintainer decision of 2026-12-03 (`docs/dev/DECISIONS.md`): known defects in the MK
+#' computation can give wrong counts silently, so v0.5.0 refuses it with a message instead of
+#' running it. The implementation (`R/mk.R`) is kept unchanged for its continued development; the
+#' development-only option `dndsR.mk_development = TRUE` lifts this check (used by the MK tests).
+#' Empty `snp_file`/`snp_side` columns are accepted.
+#' @keywords internal
+.mk_release_gate <- function(df, headerless = FALSE) {
+  if (!.mk_requested(df) || isTRUE(getOption("dndsR.mk_development"))) return(invisible(df))
+  stop("The McDonald-Kreitman test (the snp_file and snp_side columns of a comparison file) is ",
+       "disabled in dndsR ", as.character(utils::packageVersion("dndsR")), ": known defects can give ",
+       "wrong polymorphism or divergence counts without a warning, and they are being corrected for a ",
+       "later release. Remove the snp_file and snp_side values (or the columns) to run the rest of the ",
+       "pipeline. ",
+       if (headerless) "This comparison file has no header, so its columns 6 and 7 were read as snp_file and snp_side. " else "",
+       "Details: docs/mcdonald-kreitman.md.", call. = FALSE)
 }
 
 #' Path made absolute, for comparing two spellings of one file
