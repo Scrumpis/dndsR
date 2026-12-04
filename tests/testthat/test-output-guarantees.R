@@ -535,6 +535,15 @@ one_complete_generation <- function(d) {
   all(file.exists(file.path(d, r$files$path))) && identical(unname(.md5(file.path(d, r$files$path))), r$files$md5)
 }
 
+test_that("a successful rerun leaves no backup folder behind", {
+  # Before this test, the previous record stayed in a hidden `.staging-*.previous` folder after
+  # every successful rerun, one more folder per run (found in the targeted review of 2026-12-03).
+  d <- withr::local_tempdir()
+  for (txt in c("A1", "A2", "A3")) unit(d, list(a.tsv = txt))
+  expect_identical(readLines(file.path(d, "a.tsv")), "A3")
+  expect_identical(sort(list.files(d, all.files = TRUE, no.. = TRUE)), c("a.tsv", "unit_record.json"))
+})
+
 test_that("a run killed at any point of publication leaves one complete generation after recovery", {
   skip_on_os("windows")
   for (same in c(FALSE, TRUE)) for (k in c(1:8, 99)) {

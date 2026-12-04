@@ -630,7 +630,7 @@
     stop("Publishing outputs in ", dir, " failed (", conditionMessage(e), "); the previous outputs were restored.", call. = FALSE)
   })
   unlink(pending)
-  .remove_known(backup, c(".journal", file.path("files", old)))
+  .remove_known(backup, c(".journal", ".record", file.path("files", old)))
   # Empty folders left by retired outputs are removed.
   for (d in unique(dirname(old[dirname(old) != "."]))) {
     p <- file.path(dir, d)
