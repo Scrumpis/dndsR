@@ -282,3 +282,9 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 - **Done:** Windows fix backported (`5a17a9e`, `59ce6b9`); safeguard-test defects fixed (`e824da5`, `918dab6`); scope against v0.4.0 confirmed; targeted review since the fifth review found one defect (backup folder left after every successful rerun), fixed with a before-failing test (`feb4649`, `2b808cf`).
 - **Verified:** release gate 172 tests 0 failed 0 skipped, regression dN/dS identical for 508 pairs, R CMD check 1 NOTE, safeguards 102 of 102, agent test 7 of 7; dev gate 346 tests 0 failed, R CMD check ok, regression byte-identical.
 - **Not verified:** GitHub CI on the release branch (needs the maintainer's push). Nothing pushed, tagged, merged or published.
+
+## 2026-12-03: v0.4.1 discontinued as a release; v0.5.0 assessment; scientific review
+
+- **Decision recorded** (maintainer): no separate v0.4.1; `release/v0.4.1` (`2b808cf`) archived as a contingency branch; `dev` authoritative. DECISIONS, STATUS, BRANCHES and readiness section 7 updated; nothing deleted.
+- **Before the decision, same day:** both branches pushed by the maintainer; the release pull request was never opened (no GitHub CLI login here). A trial merge of the release into `dev` (throwaway clone, deleted) showed `dev` already holds every release fix: resolved tree = `dev` plus NEWS 0.4.1 section and release notes.
+- **Assessed, no code changed:** what remains for v0.5.0, the MK question, and the scientific state (Chenopodium manuscript, dndsR publication evidence); report given to the maintainer in session. No experiment launched.

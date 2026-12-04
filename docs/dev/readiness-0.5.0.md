@@ -129,6 +129,8 @@ The independent review of the corrective design (`dndsr-runtime/codex_design050/
 
 ## 7. v0.4.1 (corrective release for existing users)
 
+> **Superseded 2026-12-03 (maintainer, `DECISIONS.md`):** v0.4.1 will not be published separately. `release/v0.4.1` (`2b808cf`) is kept, unmerged, as an archived contingency branch; its corrections ship in v0.5.0 from `dev`. The text below is the record of the plan at the time.
+
 **Not ready.** The 2026-11-29 verdict ("ready to publish once authorized") is withdrawn: ten of the twelve audit findings (F01, F05-F12) are present in v0.4.0 and in the candidate `02866c3`. The maintainer wants v0.4.1 to be a comprehensive, thoroughly verified corrective release for the stable functionality, not a patch that knowingly retains material integrity problems (2026-11-30).
 
 Done on `release/v0.4.1`: F01 and F05, with tests that fail before. Remaining, in order:

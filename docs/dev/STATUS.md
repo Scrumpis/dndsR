@@ -18,7 +18,14 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `main` | `957cfe1` | `v0.4.0` |
 | `dev` | See `git log` | `main` was merged into it at `3f86d42`, by the maintainer. **The one development branch** since the merge of `feat/lineage-selection` at `1a82531` ([BRANCHES.md](BRANCHES.md)) |
 | `feat/lineage-selection` | `0a26408` (= `origin`) | Temporary, fully merged into `dev` at `1a82531`. Retire (maintainer deletes it) once consolidated `dev` passes GitHub CI and the integration is verified |
-| `release/v0.4.1` | `2b808cf` (local only until pushed) | Temporary: an independent patch release from `v0.4.0`, not published, not decided. Never merges `dev`. Retire after release and the merge of `main` into `dev`. `0fb6bbb` carries the output-integrity corrections (D1-D7 as they apply to released functions, and the second-review corrections) |
+| `release/v0.4.1` | `2b808cf` (= `origin`) | **Archived contingency branch** (maintainer, 2026-12-03): not published, not merged into `main` or `dev`, not retired. Its fixes ship in v0.5.0 from `dev` |
+
+## Resume here: v0.4.1 discontinued; v0.5.0 next; science first (2026-12-03, later)
+
+- **Decision (maintainer, `DECISIONS.md` 2026-12-03):** no separate v0.4.1. `release/v0.4.1` at `2b808cf` (pushed) is an archived contingency branch, kept and not deleted; its publication workflow is discontinued (`dndsr-runtime/v041/PUBLISH.md` marked so). `dev` stays authoritative. All audits, evidence and fixes are preserved; every release fix is on `dev`.
+- **`origin/dev` = `69d5ab1`**, all five workflows passing (maintainer-confirmed).
+- **What v0.5.0 still needs** (blockers vs optional): in the session report of this date and in [readiness-0.5.0.md](readiness-0.5.0.md) section 8; summary: (1) user documents that name v0.4.1 as the fixing release (advisory, NEWS wording) must name v0.5.0; (2) release notes 0.5.0 are stale (written 2026-11-20; no output integrity, no lineage commands, no advisory); (3) the MK release condition (`readiness-0.5.0.md` section 4: owner fixes or disables the silent-wrong-count paths; `gaps.md` correction); (4) the tier-3 real-genome comparison of the final candidate against v0.4.0; (5) the image-pinning decision before the v0.5.0 image is built. Not blocking: study E, enrichment correction, state-contrast and `split_comparisons` known issues (documented), `ipr_enrichment` help wording (small).
+- **Maintainer redirect:** attention returns to the scientific work (Chenopodium manuscript, a possible dndsR paper). No experiment is launched until the scientific objectives are agreed.
 
 ## Resume here: v0.4.1 ready to push and release (2026-12-03)
 

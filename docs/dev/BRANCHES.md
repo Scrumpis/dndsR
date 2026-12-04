@@ -27,6 +27,8 @@ Rules:
 5. **Retire it** once integrated and once `dev`'s CI passes with it: the maintainer deletes it on GitHub and locally. A change that exists only on a temporary branch is never deleted; check with `git log dev..<branch>` first.
 6. **A patch release** contains only the fix and its release metadata. The same fix is made on `dev` too, by a separate commit or cherry-pick, so `dev` never depends on the patch branch. Release metadata (version, NEWS heading, the release's verification rows) stays on the release branch until the release is merged into `main` and back into `dev`.
 
+**Exception, by maintainer decision (2026-12-03):** `release/v0.4.1` (`2b808cf`) is retained as an archived contingency branch, not published, not merged and not retired; its fixes ship in v0.5.0 from `dev`. Do not delete it, and do not develop on it without a new decision.
+
 ## Safeguards (unchanged in strength)
 
 - The local hooks (`tools/dev/githooks/`) block commits on `main`, any update of local `main`, moving or deleting tags, merging `main` into `dev`, rebasing pushed `dev` commits, and pushes other than fast-forwards of `dev`, `feat/*`, `fix/*`, or `release/v*`. Creating, force-pushing, or deleting other remote branches is blocked. `tools/dev/test-safeguards.sh` tests each case.
