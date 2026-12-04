@@ -21,14 +21,15 @@ if git merge-base --is-ancestor main dev; then
   git push -q origin main
 fi
 
-# Copy the current (possibly uncommitted) safeguards into the clone.
-mkdir -p tools .claude
+# The fixture's files are the checkout's tracked files as they are now (uncommitted edits
+# included), not dev's: the push hook validates the skill against DESCRIPTION, R/cli_*.R and every
+# document the skill links, so on a feature or release branch any file left from dev (a newer
+# DESCRIPTION, tutorials for commands the branch lacks) would make every allowed push fail.
+git rm -rqf .
+(cd "$root" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf -
+# Then untracked new safeguard and skill files, if any.
 cp -a "$root/tools/dev" tools/
-cp -a "$root/skills" "$root/.agents" .; cp -a "$root/.claude/skills" .claude/; cp "$root/.gitignore" .
-# The push hook validates the skill against R/cli_*.R, so copy R/ too: on a feature branch,
-# the skill names commands that dev's R/ does not have yet.
-rm -rf R; cp -a "$root/R" .
-mkdir -p docs; cp -a "$root/docs/." docs/ # the skill links documents outside docs/tutorials too
+cp -a "$root/skills" .
 git add -A; git commit -qm "test fixture"
 git push -q origin dev
 cp tools/dev/githooks/* tools/dev/check-public-safe.sh .git/hooks/
@@ -126,7 +127,9 @@ allowed "follow the maintainer's merge" git pull -q --ff-only origin dev
 [ -s .audit/git-events.tsv ] && ok "commit and push events logged" || no "git events not logged"
 
 # The hooks that are really installed in this repository must match their sources.
-real=$(git -C "$root" rev-parse --absolute-git-dir)/hooks
+# Hooks live in the common git directory, which every worktree shares; --absolute-git-dir would
+# name a worktree's private folder (.git/worktrees/<name>), which has no hooks.
+real=$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)/hooks
 for f in "$root"/tools/dev/githooks/* "$root"/tools/dev/check-public-safe.sh; do
   cmp -s "$f" "$real/$(basename "$f")" && ok "installed: $(basename "$f")" || no "stale or missing hook, run tools/dev/setup.sh: $(basename "$f")"
 done
