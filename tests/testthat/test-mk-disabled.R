@@ -11,7 +11,8 @@ test_that("a comparison file with MK values stops calculate_dnds and split_compa
   with_mk <- cf(d, c("comparison_name query_fasta query_gff subject_fasta subject_gff snp_file snp_side",
                      paste(row5, "snps.vcf query")))
   expect_error(.read_comparison_table(with_mk), "McDonald-Kreitman test .* is disabled in dndsR", class = "error")
-  expect_error(calculate_dnds(comparison_file = with_mk, output_dir = d), "disabled in dndsR")
+  # aligner = "blast" passes the DIAMOND check, which runs first, where DIAMOND is absent (R CMD check)
+  expect_error(calculate_dnds(comparison_file = with_mk, output_dir = d, aligner = "blast"), "disabled in dndsR")
   expect_error(split_comparisons(comparison_file = with_mk), "disabled in dndsR")
   # a data.frame given in R is checked the same way
   df <- data.frame(comparison_name = "c1", query_fasta = "q.fa", query_gff = "q.gff", subject_fasta = "s.fa",

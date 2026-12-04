@@ -2,6 +2,13 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-03/04: v0.5.0 candidate (MK disabled, image pinned, tier 3); science designs
+
+- **Done:** MK disabled for users with an informative error (`3e637cf`); release documents updated for v0.5.0; image dependencies pinned with a build-time lock check (`ff31298`); approved tier-3 comparison against v0.4.0 in two images; enrichment-bias paper design (`b28e34d`); Chenopodium story assessment (private repo only).
+- **Found:** R's libcurl in the r2u image sends the user agent `libcurl/7.81.0`, so Posit Package Manager served sources and `nloptr` failed without CMake: fixed by using curl with R's user agent. `test-mk-disabled.R` assumed DIAMOND on PATH, which R CMD check does not provide: fixed. Phase D development summaries show `covariate_enrichment` uncontrolled when the call also depends on annotation density (N1r), and the GOglm adaptation at about 100% even under exchangeable labels (a defect in our adaptation): recorded in the design, not in user docs.
+- **Verified:** fast gate after the MK change, 343 tests, 0 failed; tier 3 byte-identical except the intended QC naming; pinned image: locks reproduced, container checks 55/55, `check.sh --rcmd-check --regression` tests 350, 0 failed, 0 skipped, regression byte-identical, and after the test fix `check.sh --rcmd-check` all ok (R CMD check included).
+- **Not done:** no push, tag or release; a deliberately wrong lock was not tested; no Chenopodium or enrichment experiment launched.
+
 ## 2026-11-30: silent-failure audit; first corrections; output-integrity design
 
 - **Done:** read the independent audit (twelve findings); established affected versions by direct test (F01, F05-F12 in v0.3.0 to dev); fixed F01-F05 on `dev` with tests, and F01 and F05 on `release/v0.4.1`; wrote the output-integrity design, had it reviewed independently, revised it; updated the readiness assessment (v0.4.1 withdrawn from "ready"); MK channel message 18.
