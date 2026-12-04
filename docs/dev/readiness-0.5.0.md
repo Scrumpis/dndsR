@@ -151,7 +151,7 @@ Done on `release/v0.4.1`: F01 and F05, with tests that fail before. Remaining, i
 - **Experimental or descriptive (C):**
   - `phylo_prepare`, `phylo_busted` and BUSTED-E;
   - `dnds_summary` and `dnds_contrast` for inference;
-  - out of the v0.5.0 scope unless the maintainer changes it: `phylo_absrel`, `phylo_branch_omega`, `phylo_relax`, `phylo_summarize`, `p_bh_all_branches`;
+  - `phylo_absrel`, `phylo_branch_omega`, `phylo_relax`, `phylo_summarize` and `p_bh_all_branches`: in v0.5.0, experimental (maintainer, 2026-12-04; each meets its correctness gate, see DECISIONS);
   - McDonald-Kreitman, separately and collaborator-owned.
 - **Genuine blockers:**
   1. MK silent defects fixed or disabled, and the `gaps.md` correction (owner).

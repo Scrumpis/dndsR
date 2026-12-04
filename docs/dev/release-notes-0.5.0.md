@@ -30,7 +30,8 @@ Draft until tagged. Fill in the image digest once the publish workflow has run. 
 
 ## Verification
 
-- Package tests, `R CMD check`, tutorial, safeguards and skill checks: `tools/dev/check.sh --rcmd-check --regression` on the release candidate (to be filled in with the commit and results).
+- Package tests, `R CMD check`, tutorial, safeguards and skill checks, in the pinned image: `tools/dev/check.sh --rcmd-check --regression` gave 350 tests, 0 failed, 0 skipped, and the fixture regression byte-identical; after a test fix (`9aa838c`), `check.sh --rcmd-check` passed in full. The image's 55 container checks pass. GitHub CI on the pushed candidate: to be filled in.
+- The dependency lock is enforced: builds with a deliberately altered R or conda lock fail.
 - Whole genomes against v0.4.0 (the public *A. thaliana*–*A. lyrata* pair and two unpublished pairs), with the candidate code in v0.4.0's image and in the new pinned image: every CDS, dN/dS table and annotated table is byte-identical to v0.4.0. The only difference is the intended one: a QC table names 84 chloroplast transcripts by their GFF ID. [Details](RELEASE-READINESS.md).
 - The fixture regression runs in CI on every change to the code, byte for byte against a baseline. [Testing strategy](TESTING.md).
 
