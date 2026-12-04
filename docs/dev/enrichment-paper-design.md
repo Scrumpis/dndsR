@@ -1,5 +1,7 @@
 # Methods paper: bias in functional enrichment of pairwise dN/dS calls (design for approval)
 
+**Update 2026-12-04:** the approved pilot has run; results, refined hypotheses, the full design and its budget: [enrichment-paper-pilot.md](enrichment-paper-pilot.md). The GOglm defect of section 3.4 is diagnosed and repaired there.
+
 Status: **proposal for the maintainer's approval (2026-12-03). Nothing here has been run for the paper.** Written at the maintainer's request: "a methods-forward paper on the statistical biases of pairwise dN/dS-based functional enrichment and their correction, with dndsR as the implementation", with "a targeted literature and novelty assessment", the recovery of "the existing enrichment experiments, their limitations, the exact definition of the reported 70% false-enrichment frequency, calibration results, power, and failed conditions", the dS-conditioning question, comparators, a narrative, a figure outline, and a minimum experimental design. "Do not launch the new manuscript experiments yet." It replaces [methods-paper-concept.md](methods-paper-concept.md) (an interpretation-agent benchmark) as the publication target, and it supersedes the unlaunched phase C of [enrichment-correction-study.md](enrichment-correction-study.md) if approved (section 6).
 
 Public-safe: public genomes and simulations only.

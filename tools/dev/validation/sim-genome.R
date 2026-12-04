@@ -13,6 +13,9 @@
 # DNDSR_SIM_DIV (default 1) multiplies every gene's true dS: divergence x0.5 or x2 (added 2026-11-23).
 # Existing scenarios draw the same random numbers as before these additions.
 # A chosen term's true status is in the output's comment line, so that enrichment can be scored.
+# DNDSR_SIM_COUNTS=1 adds each simulated pair's Nei-Gojobori (1986) counts: codons_compared, syn_sites,
+# syn_diff, nonsyn_diff (nonsynonymous sites are 3 x codons_compared - syn_sites), for count-based tests
+# (added 2026-12-04, enrichment-paper-pilot.md; deterministic, so every scenario draws the same numbers).
 # Limits: no indels, no recombination, one omega per gene, stationary codon usage.
 a <- commandArgs(TRUE)
 annot <- a[1]; cds <- a[2]; scenario <- a[3]; seed <- as.integer(a[4]); out <- a[5]
@@ -84,6 +87,7 @@ model <- function(k) {
 }
 wd <- tempfile("sim"); dir.create(wd); setwd(wd)
 est <- matrix(NA_real_, ng, 2L); ds_ng <- rep(NA_real_, ng)
+counts_out <- Sys.getenv("DNDSR_SIM_COUNTS") == "1"; cnt <- matrix(NA_real_, ng, 4L)
 for (g in seq_len(ng)) {
   m <- model(bin[g])
   t <- pmax(true_ds[g], 0.002) / m$ds_per_t
@@ -93,6 +97,8 @@ for (g in seq_len(ng)) {
   writeLines(c(">q", paste(sense[x], collapse = ""), ">s", paste(sense[y], collapse = "")), "p.fa")
   r <- tryCatch(orthologr::substitutionrate("p.fa", est.method = "Comeron", quiet = TRUE), error = function(e) NULL)
   if (!is.null(r)) est[g, ] <- c(r$dN, r$dS)
+  if (counts_out) { kc <- dndsR:::.ng86_counts(paste(sense[x], collapse = ""), paste(sense[y], collapse = ""))
+    cnt[g, ] <- c(kc$codons, kc$syn_sites, kc$syn_differences, kc$nonsyn_differences) }
   if (ng86) {
     k <- dndsR:::.ng86_counts(paste(sense[x], collapse = ""), paste(sense[y], collapse = ""))
     ps <- k$syn_differences / k$syn_sites
@@ -103,6 +109,7 @@ res <- data.frame(query_id = d$query_id, true_omega = signif(grid[bin], 4), true
                   n_codons = n_aa, dN = est[, 1], dS = est[, 2], spiked = seq_len(ng) %in% spiked_genes)
 res$dNdS <- ifelse(res$dS > 0, res$dN / res$dS, NA_real_)
 if (ng86) res$dS_cov <- ds_ng
+if (counts_out) { res$codons_compared <- cnt[, 1]; res$syn_sites <- signif(cnt[, 2], 7); res$syn_diff <- signif(cnt[, 3], 7); res$nonsyn_diff <- signif(cnt[, 4], 7) }
 con <- gzfile(out, "w")
 writeLines(paste0("# scenario=", scenario_label, " seed=", seed, " kappa=", kappa, " spiked_terms=", if (scenario == "tlds") "" else paste(spiked, collapse = ","),
                   if (div != 1 || length(halved)) paste0(" div=", div, " halved_terms=", if (length(halved)) paste(spiked, collapse = ",") else "") else ""), con)

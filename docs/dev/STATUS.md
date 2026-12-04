@@ -20,6 +20,13 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `feat/lineage-selection` | `0a26408` (= `origin`) | Temporary, fully merged into `dev` at `1a82531`. Retire (maintainer deletes it) once consolidated `dev` passes GitHub CI and the integration is verified |
 | `release/v0.4.1` | `2b808cf` (= `origin`) | **Archived contingency branch** (maintainer, 2026-12-03): not published, not merged into `main` or `dev`, not retired. Its fixes ship in v0.5.0 from `dev` |
 
+## Resume here: v0.5.0 to publication; enrichment pilot; Chenopodium assessment (2026-12-04, later)
+
+Maintainer, 2026-12-04: proceed to publication without expanding scope; lineage commands in where their correctness gates are met (DECISIONS 2026-12-04: all four are, so all four ship experimental); a bounded negative lock test (done: both altered locks fail the build, RELEASE-READINESS); enrichment pilot of about 10 core-hours approved, not the full campaign; Chenopodium: assessment and the solo-LTR proposal, no analyses.
+
+- **Release, next:** maintainer pushes `dev`; CI on the pushed head (all five workflows; `container` now builds with the lock check); then the PR `dev` to `main` and publication by [PUBLISH.md](PUBLISH.md) and [RELEASE.md](RELEASE.md), each authorization step the maintainer's. Fill the release notes' CI line and the image digest.
+- **Enrichment pilot:** GOglm repaired as published (term membership as response, quasibinomial Wald) and equal to the authors' `goglm()` (GOglm 0.4.2) on 1,490 terms; the old version's failure was a normal approximation of a sparse score. Pilot plan, scripts and results: [enrichment-paper-pilot.md](enrichment-paper-pilot.md).
+
 ## Resume here: v0.5.0 release candidate on `dev`; science plans for approval (2026-12-04)
 
 Maintainer's instructions of 2026-12-03: disable MK for v0.5.0; pin the image; run the approved tier-3 comparison against v0.4.0; update release documents; freeze features and complete the release, with no sixth audit. For Chenopodium: v5 direction. For the dndsR paper: an enrichment-bias methods paper, design only.
