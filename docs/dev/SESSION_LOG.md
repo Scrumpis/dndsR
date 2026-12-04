@@ -2,6 +2,12 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-04: lineage scope, lock negative test, enrichment pilot
+
+- **Done:** lineage commands assessed against their correctness gates (all four met; recorded, `d599209`); bounded negative lock test (both altered locks fail the build); enrichment pilot (12.0 core-hours, `5c4d1ae`); Chenopodium solo-LTR proposal (private repo only).
+- **Found:** GOglm, re-implemented exactly as published (equal to the authors' `goglm()`), is still anticonservative here with a binary or a continuous statistic; the old adaptation's failure was a normal approximation of a sparse score. In the pilot, a count test conditional on total substitutions kept its level in both nulls and its power when selection coincides with low dS, where every call-based adjustment lost power (12 runs per cell; indicative).
+- **Not done:** no push; CI and the release PR wait for the maintainer's push; no full enrichment campaign; no Chenopodium analysis.
+
 ## 2026-12-03/04: v0.5.0 candidate (MK disabled, image pinned, tier 3); science designs
 
 - **Done:** MK disabled for users with an informative error (`3e637cf`); release documents updated for v0.5.0; image dependencies pinned with a build-time lock check (`ff31298`); approved tier-3 comparison against v0.4.0 in two images; enrichment-bias paper design (`b28e34d`); Chenopodium story assessment (private repo only).
