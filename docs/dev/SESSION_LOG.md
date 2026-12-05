@@ -2,6 +2,19 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-04 (latest): CI on the candidate, release PR prepared, enrichment checks and final design
+
+- **Done:**
+  - Read the maintainer's rulings into DECISIONS: all four lineage commands ship, no new gates, the release is independent of the science, and the enrichment scope (`21fb6dc`).
+  - Enrichment preparatory checks: GOglm diagnostic and count-test calibration, 8.3 core-hours of the approved 10, plus an independent numpy refit of `cb_len`. The final confirmatory design is written for approval.
+- **Found:**
+  - GOglm's false discoveries come from its Wald test (published Wald 31 of 32 null genomes; likelihood-ratio test of the same model 0 of 32).
+  - `cb_len` stays near nominal at 40 runs (development data only). The approved redesign `soft_cond` is calibrated but weak, and is final.
+  - Conditioning on total substitutions is classical (Zhang, Kumar & Nei 1997), so it is not a new method.
+- **Verified:** CI on `0ac87fb`: R-CMD-check, regression, skill and install passed. **`container` failed**, with one error in `test-threads.R` (the error text is in the login-only log).
+- **CI diagnosis** (maintainer request): first read as memory exhaustion, from a 16 GB run that was killed for running out of memory. That reading was wrong: on the HPC node the tools saw 40 CPUs. With the container made to see 4 CPUs like the runner, and the whole job's cgroup sampled every second, the peak is 8.5–9.1 GiB under every setting. Pinned against unpinned image: +0.3–0.4 GiB. All runs give 350 tests, 0 failed, 0 errors, 0 skipped, including 4 workers under 16 GB. The cause is unexplained; no CI change was committed. Records: RELEASE-READINESS.
+- **Not done:** no push, merge, PR, tag or publication. The `main`-into-`dev` merge that `protect_main` needs awaits authorization. The confirmatory enrichment campaign is not launched.
+
 ## 2026-12-04: lineage scope, lock negative test, enrichment pilot
 
 - **Done:** lineage commands assessed against their correctness gates (all four met; recorded, `d599209`); bounded negative lock test (both altered locks fail the build); enrichment pilot (12.0 core-hours, `5c4d1ae`); Chenopodium solo-LTR proposal (private repo only).

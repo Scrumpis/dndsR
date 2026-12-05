@@ -20,6 +20,20 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `feat/lineage-selection` | `0a26408` (= `origin`) | Temporary, fully merged into `dev` at `1a82531`. Retire (maintainer deletes it) once consolidated `dev` passes GitHub CI and the integration is verified |
 | `release/v0.4.1` | `2b808cf` (= `origin`) | **Archived contingency branch** (maintainer, 2026-12-03): not published, not merged into `main` or `dev`, not retired. Its fixes ship in v0.5.0 from `dev` |
 
+## Resume here: v0.5.0 PR and publication; enrichment design for approval (2026-12-04, latest)
+
+Maintainer, 2026-12-04, latest (DECISIONS): ship all four lineage commands; no new release gates or scope; after the push, verify CI, then the PR `dev` to `main` and publication, asking authorization where required; the release does not wait for the science. Enrichment: checks approved and run; confirmatory campaign waits for the frozen design.
+
+- **Release, next.**
+  - CI on `0ac87fb` (the pushed head): R-CMD-check, regression, skill and install passed. **`container` failed**: one error in `test-threads.R`, "one worker and several give identical files" (350 tests, 0 failed, 1 error, 0 skipped).
+  - **Diagnosis** ([RELEASE-READINESS](RELEASE-READINESS.md), CI at `0ac87fb`): memory exhaustion was tested and rejected. Emulating the runner's 4 CPUs, the whole suite peaks at about 9 GiB under 16 GB, and it passes with 4 workers (the CI setting) as well as with 2. Pinning adds 4–5%. The `DNDSR_TEST_CPUS=2` change was not committed, because it does not address a demonstrated cause.
+  - **Next:** the maintainer reruns the `container` workflow on `0ac87fb` (it needs a login). If it fails again, a CI-only change that annotates test errors publicly would let the cause be read; it needs approval. The release waits for a green `container`.
+  - `main` has one commit `dev` lacks: `957cfe1`, the v0.4.0 merge, with no content difference. `protect_main` requires branches to be up to date, so `main` must be merged into `dev` first. That is a main-to-dev merge, which needs the maintainer's authorization.
+  - Rulesets read on 2026-12-04: `protect_main` (0 approvals; required checks R-CMD-check, validate, conda, build-and-test), `protect_tags` and `protect_dev` are active.
+  - Then: open the PR, merge, tag `v0.5.0`, approve `publish.yaml`, open the digest follow-up PR, publish the GitHub release, and get the Zenodo DOI ([RELEASE.md](RELEASE.md) "Publish, once authorized"). Each step is the maintainer's to authorize.
+- **Enrichment paper.** Preparatory checks done (8.3 core-hours), with the final design for approval: [enrichment-paper-final-design.md](enrichment-paper-final-design.md) (`21fb6dc`). Not launched. Nothing in `R/`.
+- **Chenopodium:** private; no dndsR change.
+
 ## Resume here: v0.5.0 to publication; enrichment pilot; Chenopodium assessment (2026-12-04, later)
 
 Maintainer, 2026-12-04: proceed to publication without expanding scope; lineage commands in where their correctness gates are met (DECISIONS 2026-12-04: all four are, so all four ship experimental); a bounded negative lock test (done: both altered locks fail the build, RELEASE-READINESS); enrichment pilot of about 10 core-hours approved, not the full campaign; Chenopodium: assessment and the solo-LTR proposal, no analyses.
