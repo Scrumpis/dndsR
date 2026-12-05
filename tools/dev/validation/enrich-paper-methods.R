@@ -1,7 +1,17 @@
 # Enrichment methods paper, pilot (docs/dev/enrichment-paper-pilot.md): every candidate method on one
 # genome simulated by sim-genome.R with DNDSR_SIM_COUNTS=1. Pilot code: for feasibility and cost, not for
 # calibration claims.
-#   Rscript enrich-paper-methods.R <dnds_annot.tsv> <go_ancestors.tsv> <labels.tsv.gz> <out.tsv>
+#   Rscript enrich-paper-methods.R <dnds_annot.tsv> <go_ancestors.tsv> <labels.tsv.gz> <out.tsv> [query CDS FASTA]
+# Development changes after the pilot (2026-12-04, enrichment-paper-checks.md; the pilot ran at 5c4d1ae):
+#   - score tests: a term covering more than half the universe is scored by its complement (the same
+#     statistic up to sign when the model has an intercept), avoiding the cancellation that left large GO
+#     terms without a variance; a variance that is still not positive leaves the term untested (NA).
+#   - cb_kap: as cb_len, with sites from the gene's own codons weighted by transition/transversion ratio
+#     EP_KAPPA (default 2, the simulator's) instead of Nei-Gojobori's unweighted sites (needs the CDS FASTA).
+#   - soft_cond (the one redesign of the uncertainty-aware arm): q = posterior P(omega > 1) per gene as in
+#     soft, but its null mean and variance are computed exactly from the conditional count model
+#     (beta-binomial for Nd given Nd + Sd, rounded), so the score is conditioned on each gene's information.
+#   - EP_SKIP_GOGLM=1 leaves GOglm out (checks that do not need it).
 # Families: GO BP, MF, CC (ancestors propagated, one BH family across the three, as go_enrichment) and
 # InterPro; terms with at least 10 genes in the family's universe (genes with a term of the family).
 # Methods, by class (design section 4):
@@ -25,7 +35,8 @@
 # Output: one row per family, method and term with BH p_adj <= 0.05, plus a "(family)" row per family and
 # method (n_tested, status, seconds); a full table of raw p-values beside it (full_<seed>.tsv.gz).
 suppressMessages({ library(splines); library(Matrix) })
-a <- commandArgs(TRUE); annot <- a[1]; ancestors <- a[2]; labels <- a[3]; out <- a[4]
+a <- commandArgs(TRUE); annot <- a[1]; ancestors <- a[2]; labels <- a[3]; out <- a[4]; cds_file <- if (length(a) >= 5) a[5] else ""
+skip_goglm <- Sys.getenv("EP_SKIP_GOGLM") == "1"; kappa <- as.numeric(Sys.getenv("EP_KAPPA", "2"))
 
 d <- read.table(annot, sep = "\t", header = TRUE, quote = "", comment.char = "", stringsAsFactors = FALSE)
 d <- d[!duplicated(d$query_id), c("query_id", "q_len", "q_go", "q_ipr")]
@@ -34,8 +45,21 @@ if (is.null(s$nonsyn_diff)) stop("labels lack counts: simulate with DNDSR_SIM_CO
 d <- cbind(d[match(s$query_id, d$query_id), c("q_len", "q_go", "q_ipr")], s)
 d <- d[!is.na(d$q_len), ]
 d$S <- d$syn_sites; d$N <- 3 * d$codons_compared - d$syn_sites; d$Sd <- d$syn_diff; d$Nd <- d$nonsyn_diff; d$D <- d$Sd + d$Nd
+if (nzchar(cds_file)) {   # kappa-weighted synonymous and nonsynonymous sites of each gene's own codons (the simulated ancestor)
+  bases <- c("T", "C", "A", "G"); cod <- as.vector(outer(outer(bases, bases, paste0), bases, paste0)); cod <- cod[order(match(substr(cod, 1, 1), bases), match(substr(cod, 2, 2), bases), match(substr(cod, 3, 3), bases))]
+  gc <- setNames(strsplit("FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", "")[[1]], cod)
+  ts <- function(x, y) paste(sort(c(x, y)), collapse = "") %in% c("AG", "CT")
+  syn_frac <- vapply(cod, function(c0) { if (gc[[c0]] == "*") return(NA_real_); w <- 0; sy <- 0
+    for (k in 1:3) for (b in setdiff(bases, substr(c0, k, k))) { c1 <- c0; substr(c1, k, k) <- b; if (gc[[c1]] == "*") next
+      wt <- if (ts(substr(c0, k, k), b)) kappa else 1; w <- w + wt; if (gc[[c1]] == gc[[c0]]) sy <- sy + wt }
+    3 * sy / w }, 0)
+  fa <- Biostrings::readDNAStringSet(cds_file); names(fa) <- sub(" .*", "", names(fa)); sq <- toupper(as.character(fa[intersect(s$query_id, names(fa))]))
+  sk <- vapply(sq, function(x) { cs <- substring(x, seq(1, nchar(x) - 2L, 3L), seq(3L, nchar(x), 3L)); v <- syn_frac[cs]; v <- v[!is.na(v)]; c(sum(v), 3 * length(v) - sum(v)) }, numeric(2))
+  d$S_k <- sk[1, match(d$query_id, colnames(sk))]; d$N_k <- sk[2, match(d$query_id, colnames(sk))]
+}
 keep <- is.finite(d$dNdS) & d$dNdS < 10 & is.finite(d$dS) & d$dS > 0 & d$q_len > 0 & is.finite(d$D) & d$N > 0 & d$S > 0
 d <- d[keep, ]
+if (nzchar(cds_file)) d <- d[is.finite(d$N_k) & d$S_k > 0 & d$N_k > 0, ]
 
 split_terms <- function(x) lapply(strsplit(ifelse(is.na(x), "", x), "[;,|]"), function(t) unique(t[nzchar(t) & t != "NA"]))
 anc <- read.table(ancestors, sep = "\t", header = TRUE, stringsAsFactors = FALSE)
@@ -73,14 +97,17 @@ goglm_p <- function(X, y) {
 }
 # Efficient score per term: U = M'(a r), nuisance model linearized (dmu: d mu / d eta, s: a^2 Var(r)).
 score_terms <- function(M, X, r, dmu, s, a = rep(1, length(r))) {
+  big <- Matrix::colSums(M) > nrow(M) / 2; sgn <- ifelse(big, -1, 1)
+  if (any(big)) M[, big] <- 1 - M[, big]                               # complement: same statistic, opposite sign (X has an intercept)
   B <- crossprod(X, X * (a * dmu)); H <- X %*% solve(B)
   G <- as.matrix(crossprod(X * (a * dmu), M))                         # p x terms
-  U <- drop(as.matrix(crossprod(M, a * r)))
+  U <- sgn * drop(as.matrix(crossprod(M, a * r)))
   v <- drop(as.matrix(crossprod(M, s))) - 2 * rowSums(as.matrix(crossprod(M, H * s)) * t(G)) + colSums(G * (crossprod(H, H * s) %*% G))
-  ifelse(v > 0, stats::pnorm(U / sqrt(v), lower.tail = FALSE), NA_real_)
+  ok <- is.finite(v) & v > 1e-10 * drop(as.matrix(crossprod(M, s)))
+  out <- rep(NA_real_, length(U)); out[ok] <- stats::pnorm(U[ok] / sqrt(v[ok]), lower.tail = FALSE); out
 }
 
-methods <- c("fisher", "pb_floor", "cmh_10x10", "matched", "goglm_len", "goglm_ds", "cb_len", "cb_lenD", "nb_sd", "soft", "oracle_call")
+methods <- c("fisher", "pb_floor", "cmh_10x10", "matched", if (!skip_goglm) c("goglm_len", "goglm_ds"), "cb_len", if (nzchar(cds_file)) "cb_kap", "cb_lenD", "nb_sd", "soft", "soft_cond", "oracle_call")
 test_family <- function(terms) {
   has <- lengths(terms) > 0L; g <- d[has, ]; terms <- terms[has]
   y <- g$dNdS > 1; yt <- g$true_omega > 1; ln <- log(g$q_len); lds <- log(g$dS); N <- nrow(g); K <- sum(y)
@@ -96,18 +123,34 @@ test_family <- function(terms) {
     vapply(seq_along(members), function(j) pb_tail(pf[members[[j]]], k_obs[[j]]), 0) })
   timed("cmh_10x10", { bins <- interaction(ntile(ln, 10), ntile(lds, 10), drop = TRUE); vapply(members, function(i) stratified(y, i, bins), 0) })
   timed("matched", { bins <- interaction(ntile(ln, 5), ntile(lds, 5), ntile(richness[has], 3), drop = TRUE); vapply(members, function(i) stratified(y, i, bins), 0) })
-  timed("goglm_len", { X <- cbind(1, as.numeric(y), ln); vapply(members, function(i) goglm_p(X, as.numeric(seq_len(N) %in% i)), 0) })
-  timed("goglm_ds", { X <- cbind(1, as.numeric(y), ln, lds); vapply(members, function(i) goglm_p(X, as.numeric(seq_len(N) %in% i)), 0) })
+  if (!skip_goglm) timed("goglm_len", { X <- cbind(1, as.numeric(y), ln); vapply(members, function(i) goglm_p(X, as.numeric(seq_len(N) %in% i)), 0) })
+  if (!skip_goglm) timed("goglm_ds", { X <- cbind(1, as.numeric(y), ln, lds); vapply(members, function(i) goglm_p(X, as.numeric(seq_len(N) %in% i)), 0) })
   inf <- g$D > 0                                                        # genes without substitutions carry no information here
-  cb <- function(extra) {
+  cb_fit <- function(extra, sites = "ng86") {
     X <- if (extra) stats::model.matrix(~ ns(ln, 3) + ns(log(g$D + 1), 3)) else stats::model.matrix(~ ns(ln, 3))
-    off <- log(g$N / g$S); prop <- ifelse(inf, g$Nd / pmax(g$D, 1e-9), 0)
+    off <- if (sites == "kappa") log(g$N_k / g$S_k) else log(g$N / g$S); prop <- ifelse(inf, g$Nd / pmax(g$D, 1e-9), 0)
     fit <- suppressWarnings(stats::glm.fit(X[inf, ], prop[inf], weights = g$D[inf], offset = off[inf], family = stats::quasibinomial()))
     pr <- stats::plogis(drop(X %*% fit$coefficients) + off); bv <- g$D * pr * (1 - pr)
     e <- ((g$Nd - g$D * pr)^2 / pmax(bv, 1e-12) - 1)[inf & g$D > 1]; rho <- max(0, sum(e) / sum((g$D - 1)[inf & g$D > 1]))
-    score_terms(M, X, g$Nd - g$D * pr, dmu = bv, s = bv * (1 + (g$D - 1) * rho))
+    list(X = X, pr = pr, bv = bv, rho = rho)
   }
+  cb <- function(extra, sites = "ng86") { f <- cb_fit(extra, sites)
+    score_terms(M, f$X, g$Nd - g$D * f$pr, dmu = f$bv, s = f$bv * (1 + (g$D - 1) * f$rho)) }
   timed("cb_len", cb(FALSE)); timed("cb_lenD", cb(TRUE))
+  if (nzchar(cds_file)) timed("cb_kap", cb(FALSE, "kappa"))
+  timed("soft_cond", {
+    # q(x, D) = P(p > p0 | x of D nonsynonymous, Jeffreys prior); its null moments under the fitted beta-binomial
+    f <- cb_fit(FALSE); p0 <- g$N / (g$N + g$S); Dr <- round(g$D); xr <- pmin(round(g$Nd), Dr)
+    q <- 1 - stats::pbeta(p0, xr + 0.5, Dr - xr + 0.5)
+    m0 <- v0 <- numeric(N)
+    for (i in which(Dr > 0)) { x <- 0:Dr[i]; qq <- 1 - stats::pbeta(p0[i], x + 0.5, Dr[i] - x + 0.5)
+      rho <- f$rho; pr <- f$pr[i]
+      w <- if (rho > 0 && Dr[i] > 1) { a1 <- pr * (1 - rho) / rho; b1 <- (1 - pr) * (1 - rho) / rho; exp(lchoose(Dr[i], x) + lbeta(x + a1, Dr[i] - x + b1) - lbeta(a1, b1)) } else stats::dbinom(x, Dr[i], pr)
+      w <- w / sum(w); m0[i] <- sum(w * qq); v0[i] <- sum(w * qq^2) - m0[i]^2 }
+    # null moments are exact given the fitted model, so no projection: U = sum (q - m0), Var = sum v0
+    U <- drop(as.matrix(crossprod(M, q - m0))); V <- drop(as.matrix(crossprod(M, pmax(v0, 0))))
+    ifelse(V > 0, stats::pnorm(U / sqrt(V), lower.tail = FALSE), NA_real_)
+  })
   timed("nb_sd", {
     X <- stats::model.matrix(~ ns(log(g$Sd + 0.5), 3) + ns(ln, 3)); off <- log(g$N)
     fit <- suppressWarnings(MASS::glm.nb(g$Nd ~ X - 1 + offset(off))); mu <- stats::fitted(fit); th <- fit$theta

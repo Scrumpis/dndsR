@@ -1,5 +1,7 @@
 # Enrichment methods paper: feasibility and costing pilot (results), refined hypotheses and full design for approval
 
+> **Superseded for the design (2026-12-04, later):** the preparatory checks, final hypotheses, mathematical rationale and confirmatory design are in [enrichment-paper-final-design.md](enrichment-paper-final-design.md). This file keeps the pilot record.
+
 Status: **pilot run once (approved 2026-12-04, "approximately 10 core-hours"); 12.0 core-hours used.** The full campaign is not launched. These are pilot numbers: 12 runs per cell on one pair, read for feasibility, direction and cost, never as calibration or power estimates. Design and literature: [enrichment-paper-design.md](enrichment-paper-design.md).
 
 Maintainer, 2026-12-04: treat every method as a competing hypothesis (`covariate_enrichment` is not assumed best); separate the sources of false enrichment (estimator, threshold, length, dS, annotation structure); study the identifiability limits of binary calls; ask whether count-based and uncertainty-aware tests recover information lost to thresholding; repair and independently validate GOglm before interpreting it; report failures; run a systematic novelty assessment; include external taxonomic validation and a biologically meaningful real-data demonstration.
