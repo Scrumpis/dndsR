@@ -363,26 +363,42 @@ test_that("an analysis refuses a preparation whose provenance or copied species 
 })
 
 test_that("an orthogroup whose fit lost a start to an error is flagged, and its run folder kept", {
+  # A stand-in for codeml makes this deterministic. With the real codeml the start that should
+  # succeed did not converge in about 6% of runs (6 of 100, 2026-12-05): codeml cannot be seeded
+  # (PAML 4.10.10 codeml.c calls SetSeed(-1, 0), which reads /dev/urandom) and randomizes its starting
+  # kappa, omega and branch lengths. Here the start from omega = 0.1 exits 1, and the other writes
+  # codeml 4.10.10's converged output for this orthogroup's M0 (fixtures/codeml/model0.mlc). Real
+  # codeml, including starts that stop at the iteration limit, is covered by
+  # test-phylo-lineage-engines.R ("phylo_branch_omega reproduces codeml run directly").
   skip_on_os("windows")
   skip_if_not_installed("ape")
-  real <- tryCatch(.codeml_path(), error = function(e) NULL)
-  skip_if(is.null(real), "codeml not found")
   d <- withr::local_tempdir()
   suppressMessages(phylo_example(file.path(d, "ex"), type = "alignments"))
   ex <- file.path(d, "ex")
-  # The start from omega = 0.1 fails; the others run the real codeml.
-  wrap <- file.path(d, "codeml-wrap")
-  writeLines(c("#!/bin/sh", "if grep -q '^omega = 0.1$' codeml.ctl; then echo 'injected failure' > codeml.log; exit 1; fi",
-               paste("exec", shQuote(real), "\"$@\"")), wrap)
-  Sys.chmod(wrap, "0755")
+  aln <- file.path(d, "aln"); dir.create(aln)   # OG0001 only: the fixture is its output
+  expect_true(file.copy(list.files(file.path(ex, "alignments"), pattern = "^OG0001\\.", full.names = TRUE), aln))
+  stand_in <- fake_codeml2(d, "codeml", c(
+    'if [ "$1" != codeml.ctl ]; then echo "CODONML (in paml version 4.10.10, stand-in)"; exit 0; fi',   # version query
+    "if grep -q '^omega = 0.1$' codeml.ctl; then echo 'injected failure' > codeml.log; exit 1; fi",
+    paste("cp", mlc_fixture(), "codeml.mlc"), "exit 0"))
   res <- suppressWarnings(suppressMessages(phylo_branch_omega(
-    alignment_dir = file.path(ex, "alignments"), species_tree_file = file.path(ex, "species_tree.nwk"), output_dir = ex,
-    run_name = "partial", models = "M0", omega_starts = c(0.4, 0.1), keep_runs = FALSE, codeml = wrap, threads = 1)))
+    alignment_dir = aln, species_tree_file = file.path(ex, "species_tree.nwk"), output_dir = ex,
+    run_name = "partial", models = "M0", omega_starts = c(0.4, 0.1), keep_runs = FALSE, codeml = stand_in, threads = 1)))
   og <- res[res$orthogroup == "OG0001", ]
+  expect_identical(nrow(og), 1L)
   expect_identical(og$status, "tested", info = paste("reason:", og$reason))
+  expect_equal(og$lnl_m0, -2595.409595)   # the fit of the start that succeeded
+  expect_equal(og$omega_m0, 0.69368)
   expect_match(og$qc_flags, "codeml_starts_failed:M0:1", fixed = TRUE)
+  expect_no_match(og$qc_flags, "not_converged", fixed = TRUE)
   expect_match(og$start_failures_M0, "start 2: codeml exited with status 1")
-  expect_true(file.exists(file.path(ex, "partial", "paml", "OG0001", "M0", "start2", "codeml.log")))
+  expect_no_match(og$start_failures_M0, "start 1", fixed = TRUE)
+  run <- file.path(ex, "partial", "paml", "OG0001", "M0")
+  expect_true(file.exists(file.path(run, "start2", "codeml.log")))   # kept although keep_runs = FALSE
+  expect_identical(readLines(file.path(run, "start2", "codeml.log")), "injected failure")
+  expect_true(file.exists(file.path(run, "start1", "codeml.ok")))
+  expect_false(file.exists(file.path(run, "start2", "codeml.ok")))
+  expect_false(file.exists(file.path(run, "start2", "codeml.mlc")))
 })
 
 # ---- Third review (2026-11-30): every path written, every file replaced, every dependency read ----

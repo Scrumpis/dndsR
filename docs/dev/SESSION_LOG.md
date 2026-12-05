@@ -2,6 +2,21 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-05 (later): codeml test made deterministic; macOS race found by CI and fixed
+
+- **Done:**
+  - Read CI for `21d5a9b`. macOS R-CMD-check failed in the new continuous-writer test: a third window of the race, a record replaced between the existence check and the read. Fixed with `.read_whole()`, which reads a record through one open file, and a second read before calling a record malformed. There is a deterministic test, which fails on `21d5a9b`.
+  - Made the intermittent codeml test deterministic (maintainer approval). The PAML 4.10.10 source shows codeml cannot be seeded, so the test uses a stand-in codeml with the stored converged output. Real codeml coverage stays in the engine test.
+  - Recorded everything in RELEASE-READINESS, DECISIONS, design section 12 and NEWS.
+- **Validation:**
+  - The codeml test passed 100 of 100; five failure-handling mutants were each caught 3 of 3.
+  - The stress test passed 30 of 30.
+  - The full suite under the 4-CPU, 16 GB emulation gave 355/0/0/0; `check.sh` gave 355/0/0/0.
+- **Open:**
+  - "Seeded from the clock" in the docs and in a provenance string: the source reads `/dev/urandom` first. Left for the maintainer, since the provenance string is an output.
+  - The container's Apptainer stage at `21d5a9b` was still running when this was written.
+- **Not done:** no merge to `main`, no tag, no publishing, no new analyses. The measurements in `dndsr-runtime/tmp-threads/` and `tmp-codemlfix/` are kept until the release is final.
+
 ## 2026-12-05: root cause of the container CI error, concurrency fix
 
 - **Done:**
