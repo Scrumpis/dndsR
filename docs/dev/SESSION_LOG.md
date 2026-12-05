@@ -2,6 +2,20 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-05: root cause of the container CI error, concurrency fix
+
+- **Done:**
+  - Confirmed the maintainer-supplied hypothesis about the `0ac87fb` container error by a deterministic reproduction. A publication of another unit, killed between its pending marker and its journal, makes the original code refuse a valid input with the CI message.
+  - Fixed it, and a second window of the same kind (a sibling's record moved away mid-check), in `R/utils_records.R`, with four new test cases. Records: RELEASE-READINESS, design section 12, NEWS.
+  - Audited the parallel commands: the four enrichment commands were affected; the others were not.
+  - The authorized merge of `main` into `dev` was refused by the project's own safeguards; it was not worked around. The maintainer will update the PR branch on GitHub.
+- **Validation:**
+  - `check.sh` passed in full (354/0/0/0).
+  - `test-threads.R` passed 8 of 8 times under the 4-CPU emulation.
+  - The whole suite under the 4-CPU, 16 GB emulation had 3 failed expectations, all in one codeml test.
+- **Found:** that codeml test is flaky. It fails in about 6% of runs (6 of 100, and on the original code), because its one real start sometimes does not converge (codeml seeds from the clock). It is not fixed; a test change needs approval.
+- **Not done:** pins, CI configuration and the thread test are unchanged. No tag, and no enrichment or Chenopodium work. The memory measurements are kept in `dndsr-runtime/tmp-threads/` until the release is final.
+
 ## 2026-12-04 (latest): CI on the candidate, release PR prepared, enrichment checks and final design
 
 - **Done:**

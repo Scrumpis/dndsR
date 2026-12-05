@@ -180,34 +180,87 @@
 .find_record <- function(path, seen = .new_snapshot()) {
   p <- .resolved_path(path)
   d <- dirname(p)
+  being_written <- function(pf) {
+    stop(path, " is part of an output that is being written, or whose writing was interrupted (", basename(pf), "). ",
+         "Wait for it, or run the step that writes it again, then use it.", call. = FALSE)
+  }
   for (level in 1:3) {
-    # A publication being written, or interrupted, that moves this file: its record may be away.
-    for (pf in list.files(d, pattern = "_record\\.json\\.pending$", all.files = TRUE, full.names = TRUE)) {
-      pm <- tryCatch(jsonlite::read_json(pf), error = function(e) NULL)
-      j <- if (is.list(pm) && is.character(pm$backup)) tryCatch(jsonlite::read_json(file.path(d, pm$backup, ".journal"), simplifyVector = TRUE),
-                                                                error = function(e) NULL)
-      rel <- .rel_in(p, d)
-      if (is.null(j) || (!is.na(rel) && rel %in% c(unlist(j$old), unlist(j$new)))) {
-        stop(path, " is part of an output that is being written, or whose writing was interrupted (", basename(pf), "). ",
-             "Wait for it, or run the step that writes it again, then use it.", call. = FALSE)
+    # A record listed but gone when read was moved away by a publication that began meanwhile (another
+    # unit of this folder, publishing at the same time): the folder is checked again, markers first.
+    for (attempt in 1:20) {
+      vanished <- NULL
+      # A publication being written, or interrupted, that moves this file: its record may be away.
+      for (pf in list.files(d, pattern = "_record\\.json\\.pending$", all.files = TRUE, full.names = TRUE)) {
+        touched <- .pending_touches(pf, d)
+        if (isFALSE(touched)) next   # finished while this check ran
+        rel <- .rel_in(p, d)
+        if (is.null(touched) || (!is.na(rel) && rel %in% touched)) being_written(pf)
       }
+      for (rf in list.files(d, pattern = "_record\\.json$", full.names = TRUE)) {
+        r <- .cached_record(rf, seen)
+        if (is.null(r)) {
+          if (!.exists_any(rf)) { seen$parsed[[rf]] <- NULL; vanished <- rf; break }
+          if (level == 1L) stop("The output record ", rf, " beside ", path, " is malformed, so dndsR cannot tell whether it ",
+                                "describes this file. Rerun the step that made it, or remove the record.", call. = FALSE)
+          next
+        }
+        rel <- .rel_in(p, dirname(rf))
+        if (is.na(rel) || !rel %in% r$files$path) next
+        if (!identical(r$status, "complete")) {
+          stop(path, " is listed by ", rf, ", which comes from an incomplete run. Rerun ", r$step, ".", call. = FALSE)
+        }
+        return(list(file = rf, record = r))
+      }
+      if (is.null(vanished)) break
     }
-    for (rf in list.files(d, pattern = "_record\\.json$", full.names = TRUE)) {
-      r <- .cached_record(rf, seen)
-      if (is.null(r)) {
-        if (level == 1L) stop("The output record ", rf, " beside ", path, " is malformed, so dndsR cannot tell whether it ",
-                              "describes this file. Rerun the step that made it, or remove the record.", call. = FALSE)
-        next
-      }
-      rel <- .rel_in(p, dirname(rf))
-      if (is.na(rel) || !rel %in% r$files$path) next
-      if (!identical(r$status, "complete")) {
-        stop(path, " is listed by ", rf, ", which comes from an incomplete run. Rerun ", r$step, ".", call. = FALSE)
-      }
-      return(list(file = rf, record = r))
-    }
+    if (!is.null(vanished)) being_written(paste0(vanished, ".pending"))
     if (identical(dirname(d), d)) break
     d <- dirname(d)
+  }
+  NULL
+}
+
+#' The files a pending publication can move, for checks by other units in the same folder
+#'
+#' `pf` is a `<record>.pending` marker in `d` ([.swap_in()]). Returns the paths (relative to `d`)
+#' that the publication moves or may move; `FALSE` if the marker is gone (the publication finished
+#' while this ran); `NULL` if that cannot be told, which callers treat as touching everything.
+#'
+#' With a journal, the journal's lists. Without one, nothing is moving: every move, by the
+#' publication, its rollback or a later recovery ([.recover_interrupted()]), happens while the journal
+#' exists, and recovery from a marker without a journal moves nothing. Such a publication can touch only what its staging folder holds and what
+#' its previous record lists. The order of reads makes that sound while the publication goes on: the
+#' marker (unique to one publication, through its token) is read, then the staging folder and the
+#' record, then the journal is confirmed still absent and the marker still the same; reads that span
+#' two publications (the unit published again meanwhile) are made again. Before 0.5.0, a
+#' marker without a journal was read as touching every file, which refused valid inputs while
+#' another unit of the same folder was publishing (parallel query and subject jobs; CI at 0ac87fb).
+#' @keywords internal
+.pending_touches <- function(pf, d) {
+  quiet_json <- function(f, ...) suppressWarnings(tryCatch(jsonlite::read_json(f, ...), error = function(e) NULL))
+  read_marker <- function() if (.is_link(pf)) NULL else quiet_json(pf)
+  # A marker can be replaced by the next publication of the same unit while this runs: then the
+  # reads are of different publications, and they are made again, on the new marker.
+  for (attempt in 1:20) {
+    pm <- read_marker()
+    if (is.null(pm)) { if (!.exists_any(pf)) return(FALSE) else return(NULL) }
+    if (!is.list(pm) || !is.character(pm$backup) || !is.character(pm$stage) || !is.character(pm$token)) return(NULL)
+    for (x in list(pm$backup, pm$stage)) if (length(x) != 1L || !.safe_rel(x) || grepl("[/\\\\]", x)) return(NULL)
+    same <- function() identical(read_marker(), pm)
+    journal_file <- file.path(d, pm$backup, ".journal")
+    if (.exists_any(journal_file)) {
+      j <- quiet_json(journal_file, simplifyVector = TRUE)
+      if (is.list(j) && identical(j$token, pm$token)) return(as.character(c(unlist(j$old), unlist(j$new))))
+      if (same()) return(NULL) else next
+    }
+    stage <- file.path(d, pm$stage)
+    if (!dir.exists(stage) || .is_link(stage)) { if (same()) return(NULL) else next }
+    staged <- list.files(stage, recursive = TRUE, all.files = TRUE)
+    rf <- sub("\\.pending$", "", pf)
+    prev <- if (.exists_any(rf)) suppressWarnings(tryCatch(.read_record(rf), error = function(e) NULL)) else list(files = data.frame(path = character(0)))
+    if (.exists_any(journal_file) || !same()) next
+    if (is.null(prev)) return(NULL)
+    return(unique(c(staged, as.character(prev$files$path))))
   }
   NULL
 }
@@ -215,7 +268,7 @@
 #' A record read once per snapshot (NULL if malformed)
 #' @keywords internal
 .cached_record <- function(rf, seen) {
-  if (is.null(seen$parsed[[rf]])) seen$parsed[[rf]] <- list(r = tryCatch(.read_record(rf), error = function(e) NULL))
+  if (is.null(seen$parsed[[rf]])) seen$parsed[[rf]] <- list(r = suppressWarnings(tryCatch(.read_record(rf), error = function(e) NULL)))
   seen$parsed[[rf]]$r
 }
 

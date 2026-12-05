@@ -581,6 +581,122 @@ test_that("recovery refuses rather than overwrite a file that now stands in the 
   expect_identical(readLines(file.path(fake, "notes")), "USER notes")
 })
 
+# Another unit publishing in the same folder (parallel query and subject jobs) must not refuse a valid
+# input it does not touch. CI at 0ac87fb failed this way in test-threads.R: term_enrichment's subject
+# job was refused the annotated table while the query job's marker existed but its journal did not
+# yet (RELEASE-READINESS, CI at 0ac87fb). Killing a publication at a given rename freezes that window.
+test_that("a publication of another unit in the same folder does not refuse an input it does not touch", {
+  skip_on_os("windows")
+  for (k in 1:6) {   # renames: 1 marker, 2 journal (frozen before it: nothing moved), 3 B's new file, 4 B's record, ...
+    d <- withr::local_tempdir()
+    unit(d, list(table.tsv = "a\tb"), step = "append_annotations", record = "table_record.json")
+    killed_publication(d, list(other.tsv = "x"), k)
+    # 1: killed before its marker; 2-4: marker left (2: no journal yet); 5-6: it completed.
+    expect_identical(file.exists(file.path(d, "unit_record.json.pending")), k %in% 2:4, label = paste("kill", k))
+    e <- withr::local_tempdir()
+    expect_identical(unit(e, list(r.tsv = "y"), inputs = c(table = file.path(d, "table.tsv"))), "done", label = paste("kill", k))
+    # The interrupted publication is still recovered by its own unit's next run.
+    unit(d, list(other.tsv = "x2"))
+    expect_identical(readLines(file.path(d, "other.tsv")), "x2", label = paste("kill", k))
+    expect_false(file.exists(file.path(d, "unit_record.json.pending")), label = paste("kill", k))
+  }
+})
+
+test_that("a record moved away by a publication that begins during the check does not refuse the input", {
+  # The other unit's record is listed, then moved into its backup before it is read: its publication
+  # began meanwhile. The folder is checked again, and that publication judged by its marker.
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  unit(d, list(table.tsv = "a\tb"), step = "append_annotations", record = "z_table_record.json")
+  unit(d, list(other.tsv = "x1"))   # unit_record.json, listed before z_table_record.json
+  real <- .cached_record
+  fired <- FALSE
+  local_mocked_bindings(.cached_record = function(rf, seen) {
+    if (!fired && basename(rf) == "unit_record.json") {
+      fired <<- TRUE
+      killed_publication(d, list(other.tsv = "x2"), 4)   # renames: marker, journal, record away; killed there
+    }
+    real(rf, seen)
+  })
+  snap <- .snapshot_inputs(c(table = file.path(d, "table.tsv")))
+  expect_true(fired)
+  expect_true(file.exists(file.path(d, "unit_record.json.pending")))
+  expect_identical(basename(snap$input_records$table), "z_table_record.json")
+})
+
+test_that("an input that a pending or interrupted publication moves, or may move, is still refused", {
+  skip_on_os("windows")
+  e <- withr::local_tempdir()
+  # Before its journal: the unit stages a file of the input's name (it would replace it).
+  d <- withr::local_tempdir()
+  unit(d, list(table.tsv = "a\tb"))
+  killed_publication(d, list(table.tsv = "new"), 2)
+  expect_error(unit(e, list(r.tsv = "y"), inputs = c(table = file.path(d, "table.tsv"))), "being written, or whose writing was interrupted")
+  # Before its journal: the input is listed by the unit's previous record (it may retire it).
+  d <- withr::local_tempdir()
+  unit(d, list(table.tsv = "a\tb"))
+  killed_publication(d, list(other.tsv = "x"), 2)
+  expect_error(unit(e, list(r.tsv = "y"), inputs = c(table = file.path(d, "table.tsv"))), "being written, or whose writing was interrupted")
+  # After its journal, part-way through the moves.
+  d <- withr::local_tempdir()
+  unit(d, list(table.tsv = "a\tb", b.tsv = "B1"))
+  killed_publication(d, list(table.tsv = "A2", b.tsv = "B2"), 4)
+  expect_error(unit(e, list(r.tsv = "y"), inputs = c(table = file.path(d, "b.tsv"))), "being written, or whose writing was interrupted")
+  # A marker that cannot be read, or whose staging folder is gone without a journal, refuses everything.
+  d <- withr::local_tempdir()
+  unit(d, list(table.tsv = "a\tb"), record = "table_record.json")
+  writeLines("not json", file.path(d, "other_record.json.pending"))
+  expect_error(unit(e, list(r.tsv = "y"), inputs = c(table = file.path(d, "table.tsv"))), "being written, or whose writing was interrupted")
+  writeLines('{"token": "t", "backup": ".staging-x.previous", "stage": ".staging-x"}', file.path(d, "other_record.json.pending"))
+  expect_error(unit(e, list(r.tsv = "y"), inputs = c(table = file.path(d, "table.tsv"))), "being written, or whose writing was interrupted")
+  writeLines('{"token": "t", "backup": "../elsewhere", "stage": ".staging-x"}', file.path(d, "other_record.json.pending"))
+  expect_null(.pending_touches(file.path(d, "other_record.json.pending"), d))
+  # A marker that is gone by the time it is read: its publication finished.
+  expect_false(.pending_touches(file.path(d, "finished_record.json.pending"), d))
+})
+
+test_that("inputs are accepted while another unit of the same folder publishes over and over", {
+  # Not deterministic (the deterministic cases are above): a second process publishes another unit
+  # in the input's folder continuously while this one checks the input, for three seconds.
+  skip_on_os("windows")
+  skip_on_cran()
+  d <- withr::local_tempdir()
+  unit(d, list(table.tsv = "a\tb"), step = "append_annotations", record = "table_record.json")
+  ctl <- withr::local_tempdir()
+  stop_file <- file.path(ctl, "stop"); done_file <- file.path(ctl, "done"); script <- file.path(ctl, "writer.R")
+  writeLines(c(sprintf("suppressMessages(library(dndsR, lib.loc = %s))", paste(deparse(.libPaths()), collapse = "")),
+               sprintf("i <- 0L; while (!file.exists(%s) && i < 5000L) { i <- i + 1L", deparse(stop_file)),
+               sprintf("  dndsR:::.publish_scope(dir = %s, record_file = file.path(%s, 'other_record.json'), step = 'dnds_summary',",
+                       deparse(d), deparse(d)),
+               sprintf("    expr = { writeLines(as.character(i), dndsR:::.out(file.path(%s, 'other.tsv'))); 'done' }) }", deparse(d)),
+               sprintf("file.create(%s)", deparse(done_file))),
+             script)
+  system2(file.path(R.home("bin"), "Rscript"), script, stdout = FALSE, stderr = FALSE, wait = FALSE)
+  withr::defer({ file.create(stop_file); t <- Sys.time(); while (!file.exists(done_file) && Sys.time() - t < 30) Sys.sleep(0.1) })
+  t <- Sys.time()
+  while (!file.exists(file.path(d, "other.tsv")) && Sys.time() - t < 60) Sys.sleep(0.05)
+  count <- function() {   # the writer's count; the file may be briefly away while it publishes
+    for (k in 1:200) {
+      x <- suppressWarnings(tryCatch(as.integer(readLines(file.path(d, "other.tsv"))), error = function(e) NA_integer_))
+      if (length(x) == 1L && !is.na(x)) return(x)
+      Sys.sleep(0.01)
+    }
+    NA_integer_
+  }
+  first <- count()
+  checks <- 0L; refused <- character(0)
+  t <- Sys.time()
+  while (Sys.time() - t < 3) {
+    checks <- checks + 1L
+    r <- tryCatch(.snapshot_inputs(c(table = file.path(d, "table.tsv"))), error = function(err) conditionMessage(err))
+    if (is.character(r)) refused <- c(refused, r)
+  }
+  last <- count()
+  expect_true(isTRUE(last > first + 10L), label = "the other unit published many times during the checks")
+  expect_identical(refused, character(0))
+  expect_true(checks > 10L)
+})
+
 test_that("an input reached through a link that is retargeted during the run stops publication", {
   skip_on_os("windows")
   d <- withr::local_tempdir()
