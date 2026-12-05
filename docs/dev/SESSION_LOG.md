@@ -2,6 +2,12 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-05 (release validation): CI green at `45b1f93`; release notes finalized
+
+- **Done:** read GitHub CI for `45b1f93`. Every workflow passed: R-CMD-check on five platforms (macOS included), container (13 steps; package tests 355/0/0/0, `skipped=0`), regression, install, skill. Filled in the release notes' CI line, RELEASE-READINESS and STATUS. Docs only.
+- **Found:** no open pull request from `dev` to `main`, and `dev` does not yet contain `main`'s merge commit `957cfe1` (its tree is already in `dev`). The git guard refused a read-only ancestry query that named `main`; the GitHub API gave the same facts instead.
+- **Not done:** no merge, tag or publishing. CI must be read again on the release-notes commit and on the PR's final head.
+
 ## 2026-12-05 (latest): codeml seeding wording corrected
 
 - **Done:** with the maintainer's authorization (DECISIONS), corrected how codeml's randomness is described in `docs/phylo-methods.md`, NEWS, two test comments, and the `reproducibility` text in `phylo_branch_omega`'s provenance. It now says what PAML 4.10.10 does: `SetSeed(-1, 0)` takes the seed from `/dev/urandom`, from the clock only if that cannot be opened, with no option to set it and no record of it; starting branch lengths, kappa and omega are random. Earlier entries here that said "the clock" now carry a dated correction.
