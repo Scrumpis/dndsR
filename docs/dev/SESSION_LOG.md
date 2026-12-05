@@ -2,6 +2,15 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-05 (latest): codeml seeding wording corrected
+
+- **Done:** with the maintainer's authorization (DECISIONS), corrected how codeml's randomness is described in `docs/phylo-methods.md`, NEWS, two test comments, and the `reproducibility` text in `phylo_branch_omega`'s provenance. It now says what PAML 4.10.10 does: `SetSeed(-1, 0)` takes the seed from `/dev/urandom`, from the clock only if that cannot be opened, with no option to set it and no record of it; starting branch lengths, kappa and omega are random. Earlier entries here that said "the clock" now carry a dated correction.
+- **Validation** (Slurm jobs 22377084, 22377085; pinned image):
+  - `phylo_branch_omega` on the alignment example, with `7ed46b4` and with the change: the provenance has an identical structure, and only `reproducibility` (and the run paths) differ. Every numeric column is identical (largest difference 0), with the same statuses and NA pattern. In the new run, one OG0002 M0 start stopped at codeml's iteration limit and was flagged with `start_failures_M0`, as documented; the reported fit was the same.
+  - The engine and output-guarantees tests: 54 tests, 427 expectations, 0 failed.
+  - `tools/dev/check.sh`: all components ok; tests 355/0/0/0.
+- **Not done:** no other code change, no merge to `main`, no tag, no publishing.
+
 ## 2026-12-05 (later): codeml test made deterministic; macOS race found by CI and fixed
 
 - **Done:**
@@ -13,7 +22,7 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
   - The stress test passed 30 of 30.
   - The full suite under the 4-CPU, 16 GB emulation gave 355/0/0/0; `check.sh` gave 355/0/0/0.
 - **Open:**
-  - "Seeded from the clock" in the docs and in a provenance string: the source reads `/dev/urandom` first. Left for the maintainer, since the provenance string is an output.
+  - "Seeded from the clock" in the docs and in a provenance string: the source reads `/dev/urandom` first. Left for the maintainer, since the provenance string is an output. (Resolved later on 2026-12-05: wording corrected with the maintainer's authorization; see the entry above.)
   - The container's Apptainer stage at `21d5a9b` was still running when this was written.
 - **Not done:** no merge to `main`, no tag, no publishing, no new analyses. The measurements in `dndsr-runtime/tmp-threads/` and `tmp-codemlfix/` are kept until the release is final.
 
@@ -28,7 +37,7 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
   - `check.sh` passed in full (354/0/0/0).
   - `test-threads.R` passed 8 of 8 times under the 4-CPU emulation.
   - The whole suite under the 4-CPU, 16 GB emulation had 3 failed expectations, all in one codeml test.
-- **Found:** that codeml test is flaky. It fails in about 6% of runs (6 of 100, and on the original code), because its one real start sometimes does not converge (codeml seeds from the clock). It is not fixed; a test change needs approval.
+- **Found:** that codeml test is flaky. It fails in about 6% of runs (6 of 100, and on the original code), because its one real start sometimes does not converge (codeml cannot be seeded; correction, 2026-12-05: its seed comes from `/dev/urandom`, the clock only as a fallback). It is not fixed; a test change needs approval.
 - **Not done:** pins, CI configuration and the thread test are unchanged. No tag, and no enrichment or Chenopodium work. The memory measurements are kept in `dndsr-runtime/tmp-threads/` until the release is final.
 
 ## 2026-12-04 (latest): CI on the candidate, release PR prepared, enrichment checks and final design
@@ -326,7 +335,7 @@ Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
 - **Done:** answered the second independent review of the D1-D7 implementation (13 points) on `dev`; backported the corrections that apply to released functions to `release/v0.4.1` (`0fb6bbb`, local).
 - **Verified:** `dev`: full test suite in the v0.4.0 image, 0 failed; new tests fail on `480ce6c` (20 of 22); fixture regression byte-identical; R CMD check reran after the two test corrections below. Release: 148 tests, 0 failed; R CMD check 1 NOTE; regression dN/dS identical.
-- **Found:** codeml is not deterministic between runs (clock-seeded initial branch lengths); the engine test assumed every start converges, and a BUSTED test expected the old message for an edited prepared foreground. Both tests corrected; provenance text corrected.
+- **Found:** codeml is not deterministic between runs (randomly initialized starting values; correction, 2026-12-05: seeded from `/dev/urandom`, the clock only as a fallback, not from the clock); the engine test assumed every start converges, and a BUSTED test expected the old message for an edited prepared foreground. Both tests corrected; provenance text corrected.
 - **Not done here:** Codex review of this round and the definitive Chenopodium reproduction were started, not finished, at the time of this entry. Nothing pushed, tagged, merged or published.
 - **Third review** answered on `dev` (see STATUS); bugs found while testing it: `Sys.readlink()` returns NA for missing paths, `runif(0)` does not seed the generator, and `paste0()` with an empty vector returns one string (it hid a phantom HyPhy start folder that blocked reuse once outputs were checksummed).
 - **Fourth review** answered (see STATUS); adoption of files without records by their format removed entirely, a deliberate tightening: outputs of earlier versions are never replaced, so reruns go into a new folder.

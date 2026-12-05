@@ -365,7 +365,8 @@ test_that("an analysis refuses a preparation whose provenance or copied species 
 test_that("an orthogroup whose fit lost a start to an error is flagged, and its run folder kept", {
   # A stand-in for codeml makes this deterministic. With the real codeml the start that should
   # succeed did not converge in about 6% of runs (6 of 100, 2026-12-05): codeml cannot be seeded
-  # (PAML 4.10.10 codeml.c calls SetSeed(-1, 0), which reads /dev/urandom) and randomizes its starting
+  # (PAML 4.10.10 codeml.c calls SetSeed(-1, 0), which reads /dev/urandom, or the clock if that cannot
+  # be opened; codeml has no seed option) and randomizes its starting
   # kappa, omega and branch lengths. Here the start from omega = 0.1 exits 1, and the other writes
   # codeml 4.10.10's converged output for this orthogroup's M0 (fixtures/codeml/model0.mlc). Real
   # codeml, including starts that stop at the iteration limit, is covered by

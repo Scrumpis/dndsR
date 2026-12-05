@@ -66,7 +66,8 @@ test_that("phylo_branch_omega reproduces codeml run directly", {
   }
   # Files kept: codeml's control file, main output and success marker per model and start,
   # one alignment and one tree per model per orthogroup; none of codeml's auxiliary files.
-  # codeml randomizes its initial branch lengths (seeded from the clock), so a start occasionally
+  # codeml randomizes its starting values from a seed it takes from /dev/urandom (the clock if that
+  # cannot be opened), with no option to set it, so a start occasionally
   # stops at its iteration limit ("check convergence"): such a start has no success marker, keeps
   # its diagnostics, and is named in the orthogroup's flags and start_failures_<model>.
   kept <- list.files(file.path(ex, "branch_omega", "paml", "OG0001"), recursive = TRUE)
