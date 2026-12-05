@@ -624,6 +624,36 @@ test_that("a record moved away by a publication that begins during the check doe
   expect_identical(basename(snap$input_records$table), "z_table_record.json")
 })
 
+test_that("a record replaced while it is read does not refuse the input; a malformed one still does", {
+  # Found by CI on macOS at 21d5a9b: under a continuous writer, the other unit's record was moved
+  # away and its successor moved in between dndsR's existence check and its read, and the record was
+  # reported as malformed. Here it is moved away during the first read and back before the next.
+  skip_on_os("windows")
+  d <- withr::local_tempdir()
+  unit(d, list(table.tsv = "a\tb"), step = "append_annotations", record = "z_table_record.json")
+  unit(d, list(other.tsv = "x1"))   # unit_record.json, listed before z_table_record.json
+  real <- .cached_record
+  fired <- FALSE
+  local_mocked_bindings(.cached_record = function(rf, seen) {
+    if (!fired && basename(rf) == "unit_record.json") {
+      fired <<- TRUE
+      away <- paste0(rf, ".away"); file.rename(rf, away)
+      r <- real(rf, seen)   # absent at this moment
+      file.rename(away, rf)
+      return(r)
+    }
+    real(rf, seen)
+  })
+  snap <- .snapshot_inputs(c(table = file.path(d, "table.tsv")))
+  expect_true(fired)
+  expect_identical(basename(snap$input_records$table), "z_table_record.json")
+  # A record that is malformed, not moving, still stops the run.
+  writeLines("{ not json", file.path(d, "unit_record.json"))
+  expect_error(.snapshot_inputs(c(table = file.path(d, "table.tsv"))), "unit_record.json beside .* is malformed")
+  expect_null(.read_record(file.path(d, "absent_record.json")))
+  expect_error(.read_record(file.path(d, "unit_record.json")), "is malformed")
+})
+
 test_that("an input that a pending or interrupted publication moves, or may move, is still refused", {
   skip_on_os("windows")
   e <- withr::local_tempdir()

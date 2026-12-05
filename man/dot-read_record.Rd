@@ -7,6 +7,7 @@
 .read_record(record_file)
 }
 \description{
-Read and validate a record; NULL if absent. Stops, changing nothing, if it is malformed.
+The record is read through one open file, so a record that another publication replaces at the
+same moment (records are moved in whole) is read whole or found absent, never taken for malformed.
 }
 \keyword{internal}

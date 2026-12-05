@@ -112,10 +112,14 @@
 }
 
 #' Read and validate a record; NULL if absent. Stops, changing nothing, if it is malformed.
+#'
+#' The record is read through one open file, so a record that another publication replaces at the
+#' same moment (records are moved in whole) is read whole or found absent, never taken for malformed.
 #' @keywords internal
 .read_record <- function(record_file) {
-  if (!file.exists(record_file)) return(NULL)
-  r <- tryCatch(jsonlite::read_json(record_file, simplifyVector = TRUE), error = function(e) NULL)
+  txt <- .read_whole(record_file)
+  if (is.null(txt)) return(NULL)
+  r <- tryCatch(jsonlite::parse_json(txt, simplifyVector = TRUE), error = function(e) NULL)
   bad <- is.null(r) || !is.list(r) || !is.character(r$step) || length(r$step) != 1L ||
     is.null(r$files) || !is.data.frame(r$files) || !all(c("path", "md5") %in% names(r$files)) ||
     !all(.safe_rel(r$files$path))
@@ -128,6 +132,28 @@
          "Nothing was changed. Remove the record and the outputs it described, or use a new output folder.", call. = FALSE)
   }
   r
+}
+
+#' A file's whole text, read through one open file; NULL if it cannot be opened (absent)
+#'
+#' Before 0.5.0, records were read by name after a check that they existed, so a record moved away
+#' between the two was reported as malformed.
+#' @keywords internal
+.read_whole <- function(path) {
+  if (dir.exists(path)) return("")   # not a record: read as malformed
+  con <- tryCatch(suppressWarnings(file(path, open = "rb")), error = function(e) NULL)
+  if (is.null(con)) return(NULL)
+  on.exit(close(con))
+  chunks <- list()
+  repeat {
+    b <- tryCatch(readBin(con, "raw", 1048576L), error = function(e) raw(0))
+    if (!length(b)) break
+    chunks[[length(chunks) + 1L]] <- b
+  }
+  if (!length(chunks)) return("")
+  x <- rawToChar(do.call(c, chunks))
+  Encoding(x) <- "UTF-8"
+  x
 }
 
 #' Format of records; checks by later steps require this one
@@ -185,8 +211,8 @@
          "Wait for it, or run the step that writes it again, then use it.", call. = FALSE)
   }
   for (level in 1:3) {
-    # A record listed but gone when read was moved away by a publication that began meanwhile (another
-    # unit of this folder, publishing at the same time): the folder is checked again, markers first.
+    # A record listed but gone, or replaced, when read was moved by a publication that began meanwhile
+    # (another unit of this folder, publishing at the same time): the folder is checked again, markers first.
     for (attempt in 1:20) {
       vanished <- NULL
       # A publication being written, or interrupted, that moves this file: its record may be away.
@@ -199,7 +225,10 @@
       for (rf in list.files(d, pattern = "_record\\.json$", full.names = TRUE)) {
         r <- .cached_record(rf, seen)
         if (is.null(r)) {
-          if (!.exists_any(rf)) { seen$parsed[[rf]] <- NULL; vanished <- rf; break }
+          # Absent when read, or malformed. Read once more, afresh: a record absent or readable now was
+          # being replaced by a publication that began meanwhile; one unreadable again is malformed.
+          seen$parsed[[rf]] <- NULL
+          if (!inherits(tryCatch(.read_record(rf), error = function(e) e), "error")) { vanished <- rf; break }
           if (level == 1L) stop("The output record ", rf, " beside ", path, " is malformed, so dndsR cannot tell whether it ",
                                 "describes this file. Rerun the step that made it, or remove the record.", call. = FALSE)
           next
