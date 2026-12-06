@@ -2,6 +2,11 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-06 (release): tag verified; hook exception recorded; publish awaiting approval
+
+- **Verified:** `v0.5.0` is an annotated tag on `4f64003` (`main`), tree `3bf92cb2`, identical to `9bd1ba0`. `publish.yaml`'s own checks, repeated on the tagged files: DESCRIPTION 0.5.0, skill `software-version` 0.5.0, NEWS heading, tag on `main`, `scrumpis/dndsr:v0.5.0` absent on Docker Hub (404). Run 47613779021 waits for approval in `dockerhub-release`.
+- **Recorded:** the maintainer's one-time hook bypass for the tag push (DECISIONS). The pre-push hook refused the push as designed; the agent's gate-2 instructions had given a command-line push of the tag first instead of the GitHub route. No safeguard changed.
+
 ## 2026-12-06: CI on pushes to `main`; README badges and validation section
 
 - **Done** (maintainer's instruction, DECISIONS 2026-12-06): `container`, `regression`, `install` and `skill` now also run on pushes to `main` (R-CMD-check already did); dev, temporary-branch, pull-request and manual triggers and every path filter unchanged. README: `main` badges for the five workflows, DOI badge kept, and a short "Software validation" section linking TESTING and the validation evidence. TESTING, BRANCHES and CLAUDE.md describe the new triggers.
