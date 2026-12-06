@@ -38,7 +38,7 @@ It is started by hand: Actions > publish > Run workflow, on `main`, with the ver
 
 1. Waits for your approval in the environment, for a dry run too.
 2. Refuses unless the versions in `DESCRIPTION`, the skill, `NEWS.md` and `CITATION.cff` match the one given, no Git tag of that version exists yet, and Docker Hub has no image of that version; a real run must also be on `main`.
-3. Builds with no cache, labels the image with its version and commit, checks that `/opt/dndsR` holds exactly the build inputs in `.dockerignore`, runs the full container checks, and compares its dependency manifest with the current release image's.
+3. Builds with no cache, labels the image with its version and commit, checks that `/opt/dndsR` holds exactly the build inputs in `.dockerignore`, runs the full container checks, and compares its dependency manifest with the current release image's. A real run stops here, before pushing, if anything differs beyond dndsR's version and Ubuntu packages, unless the run's `dependency_changes_reviewed` box is ticked for an intended, reviewed change; a dry run only warns.
 4. Unless it is a dry run, pushes only that version tag, after checking again that it does not exist. It never touches `latest` or an older tag.
 5. Records the digest and source commit, and uploads them with the dependency manifest (artifact `image-vX.Y.Z`).
 

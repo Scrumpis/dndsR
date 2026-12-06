@@ -25,6 +25,11 @@ on:
         required: true
         type: boolean
         default: true
+      dependency_changes_reviewed:
+        description: "Dependencies were changed on purpose and the difference reviewed (RELEASE.md); otherwise any difference from the current release image beyond dndsR's version and Ubuntu packages stops a real publish"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +38,7 @@ env:
   IMAGE: scrumpis/dndsr
   VERSION: ${{ inputs.version }}
   DRY_RUN: ${{ inputs.dry_run }}
+  DEPS_REVIEWED: ${{ inputs.dependency_changes_reviewed }}
 
 jobs:
   publish:
@@ -82,18 +88,32 @@ jobs:
           docker run --rm -u "$(id -u):$(id -g)" -e HOME=/work -v "$PWD/work:/work" -w /work \
             -v "$PWD/tools/dev/container-checks.sh:/checks.sh:ro" "$IMAGE:v$VERSION" bash /checks.sh "$VERSION"
 
+      # Between builds of the same lock, only dndsR's version and unpinned Ubuntu packages may
+      # differ. Anything else stops a real publish, before the push, unless the run says the change
+      # was made on purpose and reviewed; a dry run reports it for review.
       - name: Compare dependencies with the current release image
         run: |
+          set -o pipefail
           current=$(grep -oE "$IMAGE@sha256:[0-9a-f]{64}" README.md | head -1)
+          [ -n "$current" ] || { echo "::error::README.md names no release image to compare with"; exit 1; }
           mkdir -p manifest-current manifest-new
           docker run --rm "$current" tar -C /opt/dndsr-image-manifest -cf - . | tar -x -C manifest-current
           docker run --rm "$IMAGE:v$VERSION" tar -C /opt/dndsr-image-manifest -cf - . | tar -x -C manifest-new
-          {
-            echo "### Dependencies against $current"
-            echo '```'
-            tools/dev/compare-image-manifests.sh manifest-current manifest-new || echo "(differences above need a look before publishing)"
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          rc=0
+          tools/dev/compare-image-manifests.sh manifest-current manifest-new > manifest-diff.txt || rc=$?
+          { echo "### Dependencies against $current"; echo '```'; cat manifest-diff.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          case $rc in
+            0) ;;
+            1) if [ "$DRY_RUN" = true ]; then
+                 echo "::warning title=Dependencies::differ from $current beyond dndsR's version and Ubuntu packages; a real publish will stop unless dependency_changes_reviewed is set"
+               elif [ "$DEPS_REVIEWED" = true ]; then
+                 echo "::notice title=Dependencies::differ from $current; publishing because dependency_changes_reviewed is set"
+               else
+                 echo "::error title=Dependencies::differ from $current beyond dndsR's version and Ubuntu packages; not publishing (see the summary; set dependency_changes_reviewed only for a reviewed, intended change)"
+                 exit 1
+               fi ;;
+            *) echo "::error::the dependency comparison could not run (exit $rc)"; exit 1 ;;
+          esac
 
       - name: Push the versioned tag only
         if: ${{ !inputs.dry_run }}
