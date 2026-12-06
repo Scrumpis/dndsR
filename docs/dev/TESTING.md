@@ -17,6 +17,18 @@ Three tiers. Each change runs the cheapest tier that can detect what it could br
 - A change meant to alter results (an approved fix, a new default): tiers 1 and 2, with the tier 2 baseline updated and the before and after values recorded (`.claude/rules/scientific-integrity.md`), and tier 3 before the release that carries it.
 - A new image or dependency versions: tier 2 in that image, which CI's `container.yaml` runs as an informative step on every image build, and tier 3 before release.
 
+## Release validation
+
+Before the digest pull request of a release ([RELEASE.md](RELEASE.md), "Publish, once authorized"), with the published image pulled by its digest, and each route started from a clean `HOME` with no dndsR, conda environment or previous configuration:
+
+- **Clone and install** as `README.md` says (the tag's clone command replaced by a local clone of the candidate commit): `tools/dev/test-tutorial.sh` with Singularity and with Apptainer.
+- **Every shell block of the tutorials** that runs without private data (`getting-started.md`, `phylogenetic-selection.md`, `lineage-selection.md`), with no tool path options: the image must provide every tool. **R blocks**: `tools/dev/test-r-tutorial.R` on `using-r.md` and `phylogenetic-selection.md`, in the image, with the image's own dndsR.
+- **The image alone**, without the installer: `singularity exec` of `dndsr example`, `extract_cds`, `calculate_dnds` and `verify_example`, and the phylogenetic example.
+- **The skill as packaged**: the tarball `release.yaml` would make (`git archive --prefix=dndsr/ HEAD:skills/dndsr`), unpacked alone, passes `tools/dev/validate-skill.R` against the candidate tree and names only the published digest.
+- **The release check** (`tools/dev/release-check.sh`) passes against the published image, and its dependency manifest is compared with the previous release image's (`tools/dev/compare-image-manifests.sh`); differences other than dndsR's version and Ubuntu packages are explained before tagging.
+
+`tools/dev/test-release-check.sh` (in `check.sh`) tests the release checks themselves, offline, on a synthetic repository. The checks run in CI too: `skill.yaml` enforces `release-check.sh` on pull requests into `main` and on `main` once the version's image exists (on other branches it only reports), and `container.yaml` and `publish.yaml` check that the image holds exactly the build inputs.
+
 ## Reading tier 2
 
 `regression: PASS` means every output except logs and provenance is byte-identical to the baseline. On `FAIL`, the script prints the files that differ and, for the dN/dS table, pairs lost or new and the largest change per column; the work folder is kept for inspection.

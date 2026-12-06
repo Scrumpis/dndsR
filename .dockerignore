@@ -1,72 +1,19 @@
-# VCS / project
-.git
-.github
-.gitignore
-.Rproj.user
-.Rhistory
-.RData
-*.Rproj
-
-# Large data / outputs
-data/
-datasets/
-results/
-output/
-outputs/
-logs/
-tmp/
-cache/
-*.log
-*.tmp
-
-# Bio data
-*.fastq
-*.fastq.gz
-*.fq
-*.fq.gz
-*.bam
-*.bai
-*.sam
-*.cram
-*.crai
-*.vcf
-*.vcf.gz
-*.bcf
-*.fna
-*.fa
-*.fa.gz
-*.fasta
-*.fasta.gz
-*.gff
-*.gff3
-*.gtf
-*.bed
-*.bed.gz
-*.bw
-*.bigWig
-*.npz
-*.npy
-*.h5
-*.hdf5
-*.sra
-*.tar
-*.tar.gz
-*.zip
-
-# Build artifacts
-*.tar.gz
-dist/
-build/
-*.o
-*.so
-*.a
-node_modules/
-venv/
-.env
-
-# Local agent audit record
-.audit
-.audit.moved.*
-
-# The bundled example is part of the package
-!inst/extdata/example/**
+# The image's build inputs: everything not listed below is left out of the build context.
+#
+# The image needs only what installs the package (DESCRIPTION, NAMESPACE, NEWS.md, R/, man/,
+# inst/), its licenses, and the dependency lock. Documents, tutorials, the skill and the README
+# stay out, so that a commit that changes only them (such as naming a published image's digest)
+# leaves the image's inputs unchanged. tools/dev/image-inputs.sh reads this list, and the release
+# checks compare these paths between the image's source commit and the release tag
+# (docs/dev/RELEASE.md). Keep this file to "*" and "!path" lines only: image-inputs.sh refuses
+# anything else.
+*
+!DESCRIPTION
+!NAMESPACE
+!NEWS.md
+!LICENSE
+!LICENSE.md
+!R
+!man
+!inst
+!tools/image-lock

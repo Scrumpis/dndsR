@@ -9,7 +9,7 @@ name: container
 on:
   push:
     branches: [main, dev, 'feat/**', 'fix/**', 'release/**']
-    paths: ["tools/Dockerfile", "tools/dndsr-install", "tools/dev/regression.sh", "tools/dev/fixtures/**", "tools/dev/container-checks.sh", "tools/dev/run-package-tests.R", "tests/**", "R/**", "DESCRIPTION", "NAMESPACE", "inst/**", ".dockerignore", ".github/workflows/container.yaml"]
+    paths: ["tools/Dockerfile", "tools/dndsr-install", "tools/dev/regression.sh", "tools/dev/fixtures/**", "tools/dev/container-checks.sh", "tools/dev/image-inputs.sh", "tools/dev/compare-image-manifests.sh", "tools/dev/run-package-tests.R", "tests/**", "R/**", "DESCRIPTION", "NAMESPACE", "NEWS.md", "LICENSE", "LICENSE.md", "man/**", "inst/**", "tools/image-lock/**", ".dockerignore", ".github/workflows/container.yaml"]
   # Pull requests into dev too: a feature branch must pass in the image it will ship in.
   pull_request:
     branches: [main, dev]
@@ -26,6 +26,26 @@ jobs:
 
       - name: Build
         run: docker build --pull --no-cache -f tools/Dockerfile -t dndsr:test .
+
+      - name: The image holds exactly the build inputs
+        run: |
+          docker run --rm dndsr:test find /opt/dndsR -type f -printf '%P\n' | sort > in-image.txt
+          tools/dev/image-inputs.sh --files HEAD | sort > inputs.txt
+          diff inputs.txt in-image.txt || { echo "::error::/opt/dndsR differs from the build inputs in .dockerignore"; exit 1; }
+
+      # Informative: dependencies against the release image the documents name. Between builds of
+      # the same lock, only dndsR's version and unpinned Ubuntu packages should differ.
+      - name: Compare dependencies with the current release image (informative)
+        continue-on-error: true
+        run: |
+          current=$(grep -oE "scrumpis/dndsr@sha256:[0-9a-f]{64}" README.md | head -1)
+          mkdir -p manifest-current manifest-new
+          docker run --rm "$current" tar -C /opt/dndsr-image-manifest -cf - . | tar -x -C manifest-current
+          docker run --rm dndsr:test tar -C /opt/dndsr-image-manifest -cf - . | tar -x -C manifest-new
+          tools/dev/compare-image-manifests.sh manifest-current manifest-new > manifest-diff.txt; rc=$?
+          { echo "### Dependencies against $current"; echo '```'; cat manifest-diff.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -v ': same$' manifest-diff.txt | grep -v '^    ' | while IFS= read -r line; do echo "::notice title=Image dependencies::$line"; done
+          exit $rc
 
       - name: Test the image with Docker
         run: |
