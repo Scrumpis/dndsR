@@ -24,12 +24,12 @@
 
 ## Quick start
 
-On Linux with Singularity or Apptainer (replace `singularity` with `apptainer` if needed). This takes a few minutes and a 1.3 GB download. The commands install into your home directory. Until the v0.5.0 image is published and its digest added here, the digest below is the v0.4.0 image: it runs every pairwise command, but has neither HyPhy (for `phylo_busted`) nor KaKs_Calculator (for `--dnds-method` other than Comeron).
+On Linux with Singularity or Apptainer (replace `singularity` with `apptainer` if needed). This takes a few minutes and a 1.3 GB download. The commands install into your home directory.
 
 ```
 git clone --branch v0.5.0 https://github.com/Scrumpis/dndsR
 cd dndsR
-singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da
+singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
 tools/dndsr-install install --engine singularity --sif dndsr.sif
 export PATH="$HOME/.local/bin:$PATH"
 
