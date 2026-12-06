@@ -1,6 +1,10 @@
 # dndsR
 <!-- badges: start -->
-[![R-CMD-check](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml)
+[![R-CMD-check](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml?query=branch%3Amain)
+[![container](https://github.com/Scrumpis/dndsR/actions/workflows/container.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/container.yaml?query=branch%3Amain)
+[![regression](https://github.com/Scrumpis/dndsR/actions/workflows/regression.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/regression.yaml?query=branch%3Amain)
+[![install](https://github.com/Scrumpis/dndsR/actions/workflows/install.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/install.yaml?query=branch%3Amain)
+[![skill](https://github.com/Scrumpis/dndsR/actions/workflows/skill.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/skill.yaml?query=branch%3Amain)
 [![DOI](https://zenodo.org/badge/927389986.svg)](https://doi.org/10.5281/zenodo.23879469)
 <!-- badges: end -->
 
@@ -37,6 +41,18 @@ dndsr verify_example
 ```
 
 The last command checks your results against independently established values and should end with `All 14 example checks passed.`
+
+## Software validation
+
+Every change is tested in CI before it is merged into `main`, and again on `main` after the merge (badges above; [testing strategy](docs/dev/TESTING.md)):
+
+- **R-CMD-check**: `R CMD check` on Linux (R release, devel and the previous release), macOS and Windows.
+- **container**: builds the release image from a clean checkout and, with every external program installed, runs the whole test suite (a skipped test fails the run), both R tutorials, and the documented installer, under Docker and Apptainer.
+- **regression**: the full pipeline on 542 + 549 public *Arabidopsis* genes, compared byte for byte with a committed baseline.
+- **install**: a clean conda install following [INSTALL.md](INSTALL.md), then the bundled example.
+- **skill**: checks that the AI-agent skill and the tutorials agree with the code.
+
+Expected values in the tests come from outside dndsR: hand calculation, and PAML, KaKs_Calculator and HyPhy run directly. Whole-genome comparisons with the previous release are rerun before a release that changes core code or dependencies. Evidence and its limits: [validation](docs/validation/README.md).
 
 ## Documentation
 

@@ -2,6 +2,12 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-06: CI on pushes to `main`; README badges and validation section
+
+- **Done** (maintainer's instruction, DECISIONS 2026-12-06): `container`, `regression`, `install` and `skill` now also run on pushes to `main` (R-CMD-check already did); dev, temporary-branch, pull-request and manual triggers and every path filter unchanged. README: `main` badges for the five workflows, DOI badge kept, and a short "Software validation" section linking TESTING and the validation evidence. TESTING, BRANCHES and CLAUDE.md describe the new triggers.
+- **History found:** no recorded reason for leaving `main` out; the four workflows were created with `dev`-only push triggers, relying on pull-request checks.
+- **Release state:** PR #11 merged as `4f64003`, tree identical to `9bd1ba0`. Not tagged; nothing published.
+
 ## 2026-12-05 (release validation): CI green at `45b1f93`; release notes finalized
 
 - **Done:** read GitHub CI for `45b1f93`. Every workflow passed: R-CMD-check on five platforms (macOS included), container (13 steps; package tests 355/0/0/0, `skipped=0`), regression, install, skill. Filled in the release notes' CI line, RELEASE-READINESS and STATUS. Docs only.

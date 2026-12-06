@@ -4,10 +4,12 @@
 name: regression
 
 # Runs on dev, on temporary branches (feat/*, fix/*, release/v*; docs/dev/BRANCHES.md), on pull
-# requests into dev or main, and by hand (workflow_dispatch), so a branch is tested before it is merged.
+# requests into dev or main, and by hand (workflow_dispatch), so a branch is tested before it is merged;
+# and on pushes to main, so the released code is tested again after the merge and main's badges show it
+# (docs/dev/TESTING.md). Path filters apply on every branch alike.
 on:
   push:
-    branches: [dev, 'feat/**', 'fix/**', 'release/**']
+    branches: [main, dev, 'feat/**', 'fix/**', 'release/**']
     paths: ["R/**", "DESCRIPTION", "NAMESPACE", "tools/Dockerfile", "tools/dev/regression.sh", "tools/dev/in-container.sh", "tools/dev/fixtures/**", ".github/workflows/regression.yaml"]
   pull_request:
     paths: ["R/**", "DESCRIPTION", "NAMESPACE", "tools/Dockerfile", "tools/dev/regression.sh", "tools/dev/in-container.sh", "tools/dev/fixtures/**", ".github/workflows/regression.yaml"]
