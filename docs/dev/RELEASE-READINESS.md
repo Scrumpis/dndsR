@@ -1,5 +1,28 @@
 # Release readiness
 
+## v0.5.1 candidate: `dev` at `7f4f671` and its records commit
+
+**Assessed 2026-12-06. Ready for the release pull request; not merged, published or tagged.** v0.5.1 replaces 0.5.0 as the first release of the 0.5 series (maintainer, option 1, `DECISIONS.md`): the analysis code of 0.5.0 (`R/`, `inst/`, `man/`, `NAMESPACE` identical to `4f64003`), version 0.5.1, corrected user documents, and the release procedure of `RELEASE.md` ("Publish, once authorized"). Release notes: [release-notes-0.5.1.md](release-notes-0.5.1.md); its digest and final-CI placeholders are filled by the digest pull request, and `release-check.sh` refuses them until then.
+
+### Checklist
+
+| Step | State |
+|---|---|
+| Version 0.5.1 in `DESCRIPTION`, skill, `CITATION.cff`; NEWS; release notes; clone commands `v0.5.1` | Done (`7f4f671`) |
+| The nine documentation corrections; disabled and experimental notices kept; concept DOI in the skill | Done (`7f4f671`) |
+| Image inputs an allow-list; installing from them gives the same package (331 objects, 250 help pages identical; no installed `README.md`; build times aside) | Done (`e97274a`); Slurm 22436504, 22436705 |
+| `publish.yaml` before the tag; `release.yaml` on the tag; `release-check.sh`; tests | Done (`e97274a`); `test-release-check.sh` 20 of 20; on the v0.5.0 tag it reports exactly the stale digest and wording found in the audit |
+| `check.sh --rcmd-check --regression`, in the published v0.5.0 image (the release's dependencies) | Pass, Slurm 22437137: 355 tests, 0 failed, 0 errors, 0 skipped; fixture regression byte-identical |
+| Every distribution route from a clean `HOME` (TESTING.md, "Release validation") | Pass, Slurm 22437136, 22437714, 22437138: tutorial with Singularity and Apptainer; both phylogenetic tutorials with tools from the image; the image alone; R tutorials; source archive without Git; conda, including the phylogenetic and lineage examples; the packaged skill |
+| GitHub CI on the release candidate | After the maintainer pushes `dev` |
+| `dockerhub-release` environment allows deployments from `main` | Maintainer, GitHub settings (`GITHUB-SETUP.md`) |
+| Release PR; dry run; publish; digest PR with the image's results; release check on `main`; tag; release; version DOI | Maintainer gates, in order (`RELEASE.md`) |
+| Dependency manifest of the v0.5.1 image against v0.5.0's | In the dry run and the publish run; explained before the digest PR |
+
+### Distribution audit, for every release
+
+Done from a clean environment, as a user who knows nothing of how the release was made: clone the tag and follow `README.md`; download the source archive; pull the image and use it alone; follow `INSTALL.md`'s conda route; unpack the skill tarball; read `tools/dndsr-install --help`. Each must reach the release's full functionality with the release's own image, and no document may describe the release process, an interim image, or a feature as unavailable when it is available. Genuine limitations, experimental labels and disabled-feature notices stay.
+
 ## v0.5.0 candidate: `dev` at `010ab1e` and its records commit
 
 **Assessed 2026-11-20. Ready to merge once the two items under "Blocking" are done; the maintainer approved the scope, the push of `dev`, the clone references, and the agent test.** Not merged, tagged, or published. Release notes draft: [release-notes-0.5.0.md](release-notes-0.5.0.md).

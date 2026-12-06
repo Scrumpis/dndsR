@@ -4,7 +4,7 @@
 |---|---|---|
 | Singularity or Apptainer | Linux and HPC clusters; no root needed | Yes, on Linux amd64: Singularity CE 4.1.2 and Apptainer 1.5.4 on an HPC cluster, and Apptainer 1.5.4 in continuous integration |
 | Docker | Linux, macOS, and Windows with Docker | The image, with Docker on Linux amd64 in continuous integration. The installer's Docker mode, and Docker on macOS or Windows, are not tested |
-| Conda or micromamba | R use on Linux, including HPC, with prebuilt packages | Yes, from scratch on Linux in continuous integration (the pairwise example) |
+| Conda or micromamba | R use on Linux, including HPC, with prebuilt packages | Yes, from scratch on Linux: the pairwise example in continuous integration, and the pairwise, phylogenetic and lineage examples on an HPC cluster |
 | Native R from CRAN and Bioconductor | When you manage your own R and system libraries | Failed on the tested HPC module; `R CMD check` passes on Ubuntu, macOS and Windows; see below |
 
 The release image contains dndsR and every tool it uses: DIAMOND, MAFFT, HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1. `tools/dndsr-install` runs it with dndsR installed from your clone into a home-directory R library, so keep the clone in place.

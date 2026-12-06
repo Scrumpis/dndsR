@@ -12,7 +12,7 @@ Install dndsR as in [getting started](getting-started.md). The release image inc
 dndsr --help
 ```
 
-The command list includes `phylo_prepare` and `phylo_busted`. The conda environment in [INSTALL.md](../../INSTALL.md) includes MAFFT and HyPhy too, though this tutorial has not been run with it. With another installation, put HyPhy 2.5.103 and MAFFT on the `PATH`, or give their paths with `--hyphy` and `--mafft`; another HyPhy version can give other results.
+The command list includes `phylo_prepare` and `phylo_busted`. The conda environment in [INSTALL.md](../../INSTALL.md) includes MAFFT and HyPhy too, and runs this example on Linux. With another installation, put HyPhy 2.5.103 and MAFFT on the `PATH`, or give their paths with `--hyphy` and `--mafft`; another HyPhy version can give other results.
 
 ## 2. Run the example: genomes to results
 
