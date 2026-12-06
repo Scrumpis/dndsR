@@ -14,10 +14,10 @@
 | `publish.yaml` before the tag; `release.yaml` on the tag; `release-check.sh`; tests | Done (`e97274a`); `test-release-check.sh` 20 of 20; on the v0.5.0 tag it reports exactly the stale digest and wording found in the audit |
 | `check.sh --rcmd-check --regression`, in the published v0.5.0 image (the release's dependencies) | Pass, Slurm 22437137: 355 tests, 0 failed, 0 errors, 0 skipped; fixture regression byte-identical |
 | Every distribution route from a clean `HOME` (TESTING.md, "Release validation") | Pass, Slurm 22437136, 22437714, 22437138: tutorial with Singularity and Apptainer; both phylogenetic tutorials with tools from the image; the image alone; R tutorials; source archive without Git; conda, including the phylogenetic and lineage examples; the packaged skill |
-| GitHub CI on the release candidate | After the maintainer pushes `dev` |
+| GitHub CI on the release candidate | Pass on `9844a6c`: all five workflows (R-CMD-check on Ubuntu devel, release and oldrel-1, macOS and Windows; install, conda; regression fixture; container build-and-test, 355 tests, 0 failed; skill validate). `9a30e28` (publish stops on unexpected dependency differences, from an independent review) changes only `publish.yaml` and release documents; its CI runs on push |
 | `dockerhub-release` environment allows deployments from `main` | Maintainer, GitHub settings (`GITHUB-SETUP.md`) |
 | Release PR; dry run; publish; digest PR with the image's results; release check on `main`; tag; release; version DOI | Maintainer gates, in order (`RELEASE.md`) |
-| Dependency manifest of the v0.5.1 image against v0.5.0's | In the dry run and the publish run; explained before the digest PR |
+| Dependency manifest of the v0.5.1 image against v0.5.0's | CI's build of `9844a6c` (same inputs): only dndsR's version differs, no other difference. The dry run repeats it on the build that is published; a real publish stops on any unexpected difference |
 
 ### Distribution audit, for every release
 
