@@ -32,6 +32,10 @@ echo "== Tools and dependencies"
 pass "dndsr is on PATH" command -v dndsr
 pass "DIAMOND runs" diamond version
 pass "OrthoFinder runs" orthofinder -h
+pass "HyPhy 2.5.103 runs" sh -c 'hyphy --version | grep -q "2.5.103"'
+pass "KaKs_Calculator 2.0 runs" sh -c 'KaKs_Calculator -h | grep -q "Version: 2.0"'
+pass "PAML codeml 4.10.10 is present" sh -c 'command -v codeml && Rscript -e "stopifnot(dndsR:::.codeml_version(Sys.which(\"codeml\")) == \"4.10.10\")"'
+pass "ape loads" Rscript -e 'stopifnot(requireNamespace("ape", quietly = TRUE))'
 pass "required R packages load" Rscript -e 'for (p in c("dndsR","orthologr","Biostrings","GenomicFeatures","txdbmaker","pwalign","topGO","GO.db","IHW","qvalue","RIdeogram","lme4","testthat")) stopifnot(requireNamespace(p, quietly = TRUE))'
 if [ -n "$expected_version" ]; then
   pass "dndsR version is $expected_version" Rscript -e "stopifnot(as.character(packageVersion('dndsR')) == '$expected_version')"
@@ -61,10 +65,65 @@ pass "dnds_contrast" dndsr dnds_contrast -c two_comparisons.txt --contrast-file 
 pass "contrast output" test -s contrast/AvB_vs_AvC_global_q_vs_q_dnds_contrast.tsv
 cd .. || exit 1
 
+echo "== Another dN/dS method, through KaKs_Calculator"
+pass "copy the example for YN" dndsr example -o yn
+cd yn || exit 1
+pass "extract_cds" dndsr extract_cds -c comparison_file.txt
+pass "calculate_dnds --dnds-method YN" dndsr calculate_dnds -c comparison_file.txt -t 2 --dnds-method YN
+pass "YN table: 32 pairs, values from KaKs_Calculator, method recorded" Rscript -e '
+  d <- utils::read.delim("example_AvB/example_AvB_dnds.tsv")
+  p <- jsonlite::read_json("example_AvB/example_AvB_dnds_provenance.json")
+  stopifnot(nrow(d) == 32L, sum(is.finite(d$dS)) >= 30L, identical(p$dnds_method, "YN"))'
+cd .. || exit 1
+
+echo "== Documented phylogenetic workflow (experimental)"
+pass "MAFFT runs" sh -c 'mafft --version 2>&1 | grep -q v7'
+pass "copy the phylogenetic example" dndsr phylo_example -o phylo
+cd phylo || exit 1
+pass "phylo_prepare from genomes" dndsr phylo_prepare --genome-file genomes.tsv --orthogroup-file orthogroup_table.tsv --species-tree-file species_tree.nwk --foreground-file foreground.tsv -t 4
+pass "phylo_busted from the prepared folder" dndsr phylo_busted --prepared-dir prepared -t 4
+pass "verify_phylo_example: 11 checks" sh -c 'dndsr verify_phylo_example 2>&1 | grep -q "All 11 phylogenetic example checks passed"'
+# The settings the calibration recommends (docs/phylo-methods.md): double hits, three starts.
+pass "phylo_busted, recommended settings" dndsr phylo_busted --prepared-dir prepared --run-name recommended -t 4 --multiple-hits Double --extra-seeds 2,3
+# Lineage-level analyses on the same prepared folder (docs/tutorials/lineage-selection.md).
+pass "phylo_branch_omega" dndsr phylo_branch_omega --prepared-dir prepared -t 4
+pass "phylo_absrel" dndsr phylo_absrel --prepared-dir prepared -t 4
+pass "phylo_relax" dndsr phylo_relax --prepared-dir prepared -t 4 --models Minimal
+pass "phylo_summarize" dndsr phylo_summarize --branch-omega-dir branch_omega --absrel-dir absrel --relax-dir relax
+pass "lineage outputs: 8 tested by each method, lineages and ids written" Rscript -e '
+  n <- function(f) sum(utils::read.delim(f)$status == "tested")
+  stopifnot(n("branch_omega/branch_omega_results.tsv") == 8L, n("absrel/absrel_results.tsv") == 8L, n("relax/relax_results.tsv") == 8L)
+  l <- utils::read.delim("summary/summary_lineages.tsv"); stopifnot(nrow(l) == 10L, any(is.finite(l$pooled_omega)))
+  stopifnot(file.exists("summary/summary_species_tree_ids.nwk"), nrow(utils::read.delim("summary/summary_branch_ids.tsv")) == 10L)'
+# The R block of docs/tutorials/lineage-selection.md section 4; keep the two the same.
+pass "lineage tutorial R block: join traits, fit nlme::gls with ape::corBrownian" Rscript -e '
+  lin <- read.delim("summary/summary_lineages.tsv")
+  traits <- read.delim("lineage_traits.tsv")
+  species <- merge(lin[lin$terminal, ], traits, by.x = "branch_id", by.y = "taxon")
+  species <- species[is.finite(species$pooled_omega), ]
+  tree <- ape::read.tree("summary/summary_species_tree_ids.nwk")
+  tree <- ape::drop.tip(tree, setdiff(tree$tip.label, species$branch_id))
+  tree$edge.length <- rep(1, nrow(tree$edge))
+  fit <- nlme::gls(log(pooled_omega) ~ ltr_fraction, data = species,
+                   correlation = ape::corBrownian(phy = tree, form = ~branch_id))
+  stopifnot(nrow(species) == 5L, is.finite(coef(fit)[["ltr_fraction"]]))'
+pass "p_best_fits_adj is BH over p_best_fits for the 8 tested" Rscript -e '
+  r <- utils::read.delim("recommended/recommended_results.tsv"); t <- r$status == "tested"
+  stopifnot(sum(t) == 8L, all(r$n_starts[t] == 3L), !anyNA(r$p_best_fits_adj[t]), all(is.na(r$p_best_fits_adj[!t])),
+            isTRUE(all.equal(r$p_best_fits_adj[t], stats::p.adjust(r$p_best_fits[t], "BH"))))'
+cd .. || exit 1
+pass "copy the alignment example" dndsr phylo_example --type alignments -o phylo_aln
+cd phylo_aln || exit 1
+pass "phylo_busted on alignments" dndsr phylo_busted --alignment-dir alignments --species-tree-file species_tree.nwk --foreground-file foreground.tsv -t 4
+pass "verify_phylo_example (alignments): 9 checks" sh -c 'dndsr verify_phylo_example 2>&1 | grep -q "All 9 phylogenetic example checks passed"'
+cd .. || exit 1
+
 echo "== Failure behavior"
 fail_expected "unknown command fails" dndsr nonsense
 fail_expected "unknown option fails" dndsr extract_cds -c x --overwite
 fail_expected "missing input fails" dndsr calculate_dnds -c does-not-exist.txt
+fail_expected "phylo_busted without a foreground file fails" dndsr phylo_busted --alignment-dir phylo_aln/alignments --species-tree-file phylo_aln/species_tree.nwk --foreground-file missing.tsv
+fail_expected "phylo_prepare without a genome or CDS table fails" dndsr phylo_prepare --orthogroup-file phylo/orthogroup_table.tsv --species-tree-file phylo/species_tree.nwk --foreground-file phylo/foreground.tsv
 fail_expected "gene-level state contrast fails" dndsr dnds_state_contrast --level gene --dnds-annot-files cli/example_AvB/example_AvB_dnds_annot.tsv
 
 echo "== Documented R workflow"

@@ -20,8 +20,7 @@
 #'   columns (lowercased) when present.
 #' @param threads Integer threads to use for per-ID annotation. If \code{NULL}/\code{NA},
 #'   uses \code{options(dndsR.threads)} or \code{DNDSR_THREADS}; defaults to 1.
-#' @param overwrite Logical; in batch mode, skip a comparison if output exists unless
-#'   \code{TRUE}. Default \code{FALSE}.
+#' @param overwrite Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}. In batch mode, the dN/dS table must be the one \code{calculate_dnds} wrote from this comparison file's genomes and GFFs (its record is checked); otherwise the run stops, naming the step to rerun.
 #'
 #' @details
 #' In batch mode, each comparison is expected at:
@@ -32,6 +31,10 @@
 #' Verbose messages can be enabled with \code{options(dndsR.verbose = TRUE)} (or
 #' \code{options(dndsR.cli.verbose = TRUE)}).
 #'
+#' @param unique_pairs Logical. In batch mode, skip the comparisons that
+#'   `calculate_dnds(unique_pairs = TRUE)` skips: a later row naming the same two
+#'   genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
+#'   same value to every step of one analysis. Default `FALSE`, which uses every row.
 #' @return In single mode: a data.frame (unless \code{output_file} is provided, in which
 #'   case the output path is returned). In batch mode: (invisibly) a character vector
 #'   of output paths.
@@ -45,7 +48,8 @@ append_annotations <- function(dnds_file = NULL,
                                output_dir = getwd(),
                                custom = NULL,
                                threads = NULL,
-                               overwrite = FALSE) {
+                               overwrite = FALSE,
+                               unique_pairs = FALSE) {
 
   ## ---------- lightweight verbose helper ----------
   vmsg <- function(...) {
@@ -81,7 +85,7 @@ append_annotations <- function(dnds_file = NULL,
 
   ## ---------- readers ----------
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }
@@ -205,8 +209,12 @@ append_annotations <- function(dnds_file = NULL,
       value
     }
     ids <- first_value("ID")
+    # Features with no ID at all, before normalization (an ID such as "gene-" normalizes to "",
+    # but the feature has an ID and keeps the behavior it had).
+    anonymous <- is.na(ids) | !nzchar(ids)
+    lookup <- .gff_lookup(ids, first_value("Parent"), as.character(gff_df$type))
     # extract_cds names sequences as Bioconductor does, without prefixes such as gene-.
-    ids <- .normalize_gff_id(ids)
+    ids <- .gff_node(ids, lookup$separate)
     parents <- first_value("Parent")
     matches_term <- grepl(any_rx, attributes, perl = TRUE, ignore.case = TRUE)
     text <- .term_text(attributes)
@@ -220,7 +228,7 @@ append_annotations <- function(dnds_file = NULL,
 
       # children edges
       if (!is.na(par) && nzchar(par)) {
-        for (p in .normalize_gff_id(strsplit(par, ",", fixed = TRUE)[[1]])) {
+        for (p in .gff_node(strsplit(par, ",", fixed = TRUE)[[1]], lookup$separate)) {
           if (identical(p, id)) next
           cur <- if (exists(p, envir = children, inherits = FALSE)) get(p, envir = children) else character(0)
           assign(p, unique(c(cur, id)), envir = children)
@@ -262,7 +270,24 @@ append_annotations <- function(dnds_file = NULL,
       }
     }
 
-    list(children = children, own_terms = own_terms, own_attrs = own_attrs, own_coords = own_coords)
+    # A feature without an ID (allowed in GFF3, common for CDS and exons) still belongs to its
+    # parents: its terms and term-bearing attributes go to each of them, as a child's would.
+    # Coordinates come only from features with IDs, as before.
+    # Only parents that are features with IDs receive terms: a Parent naming no feature is ignored.
+    for (i in which(anonymous & !is.na(parents) & nzchar(parents) & may_have_terms)) {
+      new_terms <- .extract_terms_from_text(text[i], patterns, normalizers)
+      for (p in unique(.gff_node(strsplit(parents[i], ",", fixed = TRUE)[[1]], lookup$separate))) {
+        if (is.na(p) || !nzchar(p) || !exists(p, envir = own_coords, inherits = FALSE)) next
+        old <- if (exists(p, envir = own_terms, inherits = FALSE)) get(p, envir = own_terms) else no_terms
+        assign(p, .union_term_lists(old, new_terms), envir = own_terms)
+        if (matches_term[i]) {
+          cur <- if (exists(p, envir = own_attrs, inherits = FALSE)) get(p, envir = own_attrs) else character(0)
+          assign(p, unique(c(cur, attributes[i])), envir = own_attrs)
+        }
+      }
+    }
+
+    list(children = children, own_terms = own_terms, own_attrs = own_attrs, own_coords = own_coords, resolve = lookup$resolve)
   }
 
   .union_lists <- function(lst) {
@@ -418,7 +443,7 @@ append_annotations <- function(dnds_file = NULL,
     if (!file.exists(s_gff))     stop("subject_gff not found: ", s_gff)
 
     vmsg(sprintf("Reading dN/dS: %s", dnds_path))
-    dnds <- utils::read.table(dnds_path, sep = "\t", header = TRUE,
+    dnds <- .read_id_table(dnds_path, sep = "\t", header = TRUE,
                              stringsAsFactors = FALSE, quote = "", comment.char = "")
 
     if (!all(c("query_id","subject_id") %in% names(dnds))) {
@@ -441,6 +466,17 @@ append_annotations <- function(dnds_file = NULL,
 
     q_ids <- unique(dnds$query_id)
     s_ids <- unique(dnds$subject_id)
+    # Names that fit more than one feature are looked up as nothing, so their columns stay empty.
+    nodes <- function(ids, maps, gff) {
+      x <- as.character(ids)
+      hit <- x %in% names(maps$resolve)
+      x[hit] <- unname(maps$resolve[x[hit]])
+      .warn_ambiguous(as.character(ids)[is.na(x)], gff)
+      x[is.na(x)] <- ""
+      x
+    }
+    q_nodes <- nodes(q_ids, q_maps, "the query GFF")
+    s_nodes <- nodes(s_ids, s_maps, "the subject GFF")
     vmsg(sprintf("Annotating IDs (q=%d, s=%d) with threads=%d...", length(q_ids), length(s_ids), threads))
 
     tq <- max(1L, threads %/% 2L)
@@ -448,21 +484,23 @@ append_annotations <- function(dnds_file = NULL,
 
     if (.Platform$OS.type != "windows" && threads > 1L) {
       j1 <- parallel::mcparallel(
-        .annotate_id_set(q_ids, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq),
+        .annotate_id_set(q_nodes, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq),
         silent = TRUE
       )
       j2 <- parallel::mcparallel(
-        .annotate_id_set(s_ids, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts),
+        .annotate_id_set(s_nodes, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts),
         silent = TRUE
       )
       res <- parallel::mccollect(list(j1, j2), wait = TRUE)
       .check_workers(res, "append_annotations", lost = length(res) < 2L || any(vapply(res, is.null, logical(1))))
       q_ann <- res[[1]]; s_ann <- res[[2]]
     } else {
-      q_ann <- .annotate_id_set(q_ids, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq)
-      s_ann <- .annotate_id_set(s_ids, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts)
+      q_ann <- .annotate_id_set(q_nodes, q_maps$children, q_maps$own_terms, q_maps$own_attrs, q_maps$own_coords, labs, threads = tq)
+      s_ann <- .annotate_id_set(s_nodes, s_maps$children, s_maps$own_terms, s_maps$own_attrs, s_maps$own_coords, labs, threads = ts)
     }
 
+    q_ann$ID <- as.character(q_ids)    # same order as asked for
+    s_ann$ID <- as.character(s_ids)
     .check_id_match(q_ann$GFF_SEQID, "query")
     .check_id_match(s_ann$GFF_SEQID, "subject")
 
@@ -477,6 +515,11 @@ append_annotations <- function(dnds_file = NULL,
     # Existing behavior: attributes + terms
     d$q_attributes <- mapv(q_ann, "ATTR")[match(d$query_id,   q_ann$ID)]
     d$s_attributes <- mapv(s_ann, "ATTR")[match(d$subject_id, s_ann$ID)]
+
+    # Term columns an earlier annotation left, for which nothing is found now, are emptied, not kept.
+    for (L in setdiff(labs, present_labs)) {
+      for (col in intersect(paste0(c("q_", "s_"), tolower(L)), names(d))) d[[col]] <- NA
+    }
 
     for (L in present_labs) {
       lname <- tolower(L)
@@ -501,10 +544,22 @@ append_annotations <- function(dnds_file = NULL,
 
     if (!is.null(out_path)) {
       vmsg(sprintf("Writing: %s", out_path))
-      utils::write.table(d, file = out_path, sep = "\t", quote = FALSE, row.names = FALSE)
+      utils::write.table(d, file = .out(out_path), sep = "\t", quote = FALSE, row.names = FALSE)
+      .record_counts(rows = nrow(d))
       return(out_path)
     }
     d
+  }
+
+  # Annotation is always recomputed (seconds to minutes), and a written table is published with a
+  # record of the dN/dS table, GFFs and patterns it came from.
+  .annotate_to_file <- function(dnds_path, q_gff, s_gff, out_path, threads, identities = list()) {
+    .publish_scope(
+      dir = dirname(out_path), record_file = .record_path_for(out_path), step = "append_annotations",
+      inputs = c(dnds = dnds_path, query_gff = q_gff, subject_gff = s_gff),
+      settings = list(custom = if (is.null(custom)) NULL else as.character(custom)), identities = identities,
+      expr = .annotate_single(dnds_path, q_gff, s_gff, out_path, threads = threads)
+    )
   }
 
   ## ---------- batch vs single ----------
@@ -513,6 +568,7 @@ append_annotations <- function(dnds_file = NULL,
 
   if (!is.null(comparison_file)) {
     df <- .read_comparisons(comparison_file)
+    df <- .drop_comparisons(df, .unique_pairs_skip(comparison_file, unique_pairs, "append_annotations"))
     vmsg(sprintf("Batch mode: %d comparison(s). Using threads=%d per comparison.", nrow(df), threads))
     out_paths <- character(0)
     for (i in seq_len(nrow(df))) {
@@ -521,14 +577,13 @@ append_annotations <- function(dnds_file = NULL,
       dnds_path <- file.path(comp_dir, paste0(comp, "_dnds.tsv"))
       out_path  <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
 
-      if (!isTRUE(overwrite) && file.exists(out_path) && file.info(out_path)$size > 0) {
-        vmsg(sprintf("[%s] exists; skipping (use overwrite=TRUE to regenerate).", basename(out_path)))
-        out_paths <- c(out_paths, out_path)
-        next
-      }
-
+      # The dN/dS table must be the one calculate_dnds wrote, from genomes annotated by these GFFs.
+      rec <- .check_record(dnds_path, file.path(comp_dir, paste0(comp, "_dnds_record.json")),
+                           rerun = "extract_cds and calculate_dnds with this comparison file",
+                           expect = .genome_expect(df, i), step = "calculate_dnds")
       vmsg(sprintf("[%s] reading GFFs & appending annotations...", comp))
-      out <- .annotate_single(dnds_path, df$query_gff[i], df$subject_gff[i], out_path, threads = threads)
+      out <- .annotate_to_file(dnds_path, df$query_gff[i], df$subject_gff[i], out_path, threads = threads,
+                               identities = rec$identities[intersect(c("query_fasta", "query_gff", "subject_fasta", "subject_gff"), names(rec$identities))])
       vmsg(sprintf("[%s] wrote %s", comp, out))
       out_paths <- c(out_paths, out)
     }
@@ -539,5 +594,6 @@ append_annotations <- function(dnds_file = NULL,
   if (is.null(dnds_file) || is.null(query_gff) || is.null(subject_gff)) {
     stop("Provide either comparison_file (batch) OR dnds_file + query_gff + subject_gff (single).")
   }
-  .annotate_single(dnds_file, query_gff, subject_gff, output_file, threads = threads)
+  if (is.null(output_file)) return(.annotate_single(dnds_file, query_gff, subject_gff, NULL, threads = threads))
+  .annotate_to_file(dnds_file, query_gff, subject_gff, output_file, threads = threads)
 }

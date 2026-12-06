@@ -16,7 +16,7 @@
 #' @param query_gff Path to the query GFF3.
 #' @param subject_gff Path to the subject GFF3 (optional in single-genome mode).
 #' @param output_dir Output directory; one subdir per comparison.
-#' @param overwrite Overwrite existing outputs if TRUE (default FALSE).
+#' @param overwrite Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}. CDS extraction takes about a minute per genome.
 #' @param verbose Print progress messages if TRUE (default FALSE).
 #' @param threads Integer; maximum number of parallel workers (forked processes; default 1).
 #'   In batch mode, workers are applied across unique genome extraction tasks.
@@ -24,7 +24,8 @@
 #' @param comparison_file Optional comparison table path or data.frame.
 #' @param group_by How CDS are grouped and named. `"gene"` (default) writes one CDS per
 #'   gene: the longest isoform with a valid CDS, named by gene ID. `"tx"`
-#'   writes every transcript, named by transcript ID.
+#'   writes every transcript, named by transcript ID. IDs are the GFF3 `ID` attribute
+#'   without a type prefix such as `gene-` or `gene:`, whatever the `Name` attribute holds.
 #' @param export_proteins If TRUE, also write translated proteins as AA FASTA.
 #' @param genetic_code Integer NCBI code used for translation and stop detection
 #'   (1 = Standard). dN/dS estimation itself assumes the standard code.
@@ -41,6 +42,10 @@
 #' Existing CDS outputs without a QC table were made by dndsR before 0.3.0 and are
 #' regenerated, because those versions could assemble exons incorrectly.
 #'
+#' @param unique_pairs Logical. In batch mode, skip the comparisons that
+#'   `calculate_dnds(unique_pairs = TRUE)` skips: a later row naming the same two
+#'   genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
+#'   same value to every step of one analysis. Default `FALSE`, which uses every row.
 #' @return A list (or list-of-lists in batch) with paths to CDS/protein files and metadata.
 #' @export
 extract_cds <- function(comparison_name = NULL,
@@ -58,7 +63,8 @@ extract_cds <- function(comparison_name = NULL,
                         genetic_code = 1L,
                         keep_internal_stops = FALSE,
                         cds_suffix = "_CDS.fasta",
-                        protein_suffix = "_AA.fasta") {
+                        protein_suffix = "_AA.fasta",
+                        unique_pairs = FALSE) {
 
   group_by <- match.arg(group_by)
 
@@ -82,82 +88,15 @@ extract_cds <- function(comparison_name = NULL,
 
   vmsg <- function(...) if (isTRUE(verbose)) message(...)
 
-  # ---- helper: ensure FASTA is indexed; return FaFile and available seqnames ----
+  # ---- helper: index the FASTA afresh (never trusting a .fai beside it); return FaFile and seqnames ----
   .open_indexed_fasta <- function(fa) {
-    if (!file.exists(fa)) stop("FASTA not found: ", fa, call. = FALSE)
-    fai <- paste0(fa, ".fai")
-    if (!file.exists(fai)) Rsamtools::indexFa(fa)
-    ff <- Rsamtools::FaFile(fa)
+    ix <- .fresh_fasta_index(fa)
+    ff <- Rsamtools::FaFile(ix$fasta, index = ix$fai)
     idx <- Rsamtools::scanFaIndex(ff)
-    list(fafile = ff, chroms = GenomeInfoDb::seqnames(idx))
+    list(fafile = ff, chroms = GenomeInfoDb::seqnames(idx), dir = ix$dir)
   }
 
-  # ---- helper: build TxDb and group CDS ----
-  # - Always muffle the known harmless genome-metadata warning.
-  # - If verbose=TRUE, print it immediately as an informational note.
-  .cds_groups <- function(gff, by = "gene") {
-    if (!file.exists(gff)) stop("GFF not found: ", gff, call. = FALSE)
-
-    meta_pat <- "genome version information is not available for this TxDb object"
-
-    txdb <- tryCatch(
-      withCallingHandlers(
-        txdbmaker::makeTxDbFromGFF(gff, format = "gff3", circ_seqs = character()),
-        warning = function(w) {
-          msg <- conditionMessage(w)
-          is_meta <- grepl(meta_pat, msg, fixed = TRUE)
-
-          if (is_meta) {
-            if (isTRUE(verbose)) vmsg("  [TxDb note] ", msg)
-            invokeRestart("muffleWarning")
-          }
-        }
-      ),
-      error = function(e) {
-        hint <- if (grepl("exons linked to transcripts not found", conditionMessage(e), fixed = TRUE)) {
-          paste0(" This can come from a trans-spliced gene with parts on both strands, such as plastid rps12. ",
-                 "Remove organelle sequences from the GFF3, which also use other genetic codes.")
-        } else {
-          ""
-        }
-        stop("Could not read gene models from ", gff, ": ", conditionMessage(e), hint, call. = FALSE)
-      }
-    )
-
-    if (isTRUE(verbose)) {
-      gi <- try(GenomeInfoDb::genome(txdb), silent = TRUE)
-      if (inherits(gi, "try-error") || all(is.na(gi)) || !any(nzchar(trimws(gi)))) {
-        vmsg("  - TxDb genome metadata not provided by GFF; safe to ignore for CDS extraction")
-      }
-    }
-
-    # Group by transcript in both modes. cdsBy(by = "gene") returns the CDS parts of all
-    # isoforms together in genomic order, which is not a valid coding sequence for
-    # multi-isoform genes or for multi-exon genes on the minus strand.
-    # Index by Bioconductor's internal ID: transcript names can be missing or duplicated,
-    # for example when only some transcripts in a RefSeq GFF have transcript_id.
-    tx_cds <- GenomicFeatures::cdsBy(txdb, by = "tx")
-    tx_meta <- suppressMessages(AnnotationDbi::select(
-      txdb, keys = names(tx_cds), keytype = "TXID", columns = c("TXNAME", "GENEID")
-    ))
-    tx_meta <- tx_meta[match(names(tx_cds), tx_meta$TXID), , drop = FALSE]
-    named <- .label_transcripts(tx_meta$TXID, tx_meta$TXNAME, tx_meta$GENEID)
-    names(tx_cds) <- named$tx
-    gene <- if (by == "gene") named$gene else named$tx
-    list(cds = tx_cds, gene = gene)
-  }
-
-  # ---- helper: filter out groups whose seqlevels aren't in FASTA ----
-  .keep_valid_groups <- function(groups, genome_chroms) {
-    parts <- BiocGenerics::unlist(groups$cds, use.names = FALSE)
-    on_missing <- !(as.character(GenomeInfoDb::seqnames(parts)) %in% as.character(genome_chroms))
-    owner <- rep(seq_along(groups$cds), S4Vectors::elementNROWS(groups$cds))
-    keep <- !(seq_along(groups$cds) %in% owner[on_missing])
-    if (any(!keep)) {
-      message("  - ", sum(!keep), " transcript(s) skipped: on sequences missing from the FASTA")
-    }
-    list(cds = groups$cds[keep], gene = groups$gene[keep])
-  }
+  # ---- helpers live in utils_science.R: .tx_cds_groups(), .keep_valid_groups() ----
 
   # ---- helper: translate CDS -> AA with options ----
   .translate_cds <- function(dna, genetic_code = 1L, keep_internal_stops = FALSE) {
@@ -197,10 +136,9 @@ extract_cds <- function(comparison_name = NULL,
       df <- x
     } else {
       read_ws <- function(hdr) {
-        utils::read.table(
+        .read_names_table(
           x,
-          header = hdr,
-          sep = "",
+          header = hdr,          sep = "",
           quote = "\"",
           stringsAsFactors = FALSE,
           comment.char = "",
@@ -241,28 +179,46 @@ extract_cds <- function(comparison_name = NULL,
       dropped_with_internal_stops = 0L
     )
 
-    if (!overwrite && file.exists(res$cds_path) && !file.exists(res$qc_path)) {
-      message("Regenerating ", res$cds_path, ": it has no QC table, so an older dndsR made it, ",
-              "and those versions could assemble exons incorrectly.")
-    } else if (!overwrite && file.exists(res$cds_path) &&
-        (!export_proteins || file.exists(res$prot_path))) {
-      vmsg("[OK] Existing outputs found for ", basename(out_base),
-           " (use overwrite=TRUE to regenerate).")
-      return(res)
-    }
+    # Always extracted afresh (about a minute per genome), so a CDS file never outlives the genome,
+    # annotation or options it came from. Outputs are published with a record (R/utils_records.R).
+    .publish_scope(
+      dir = dirname(out_base), record_file = paste0(out_base, "_CDS_record.json"), step = "extract_cds",
+      inputs = c(fasta = fasta_path, gff = gff_path),
+      settings = list(group_by = group_by, genetic_code = as.integer(genetic_code), keep_internal_stops = isTRUE(keep_internal_stops),
+                      export_proteins = isTRUE(export_proteins), cds_suffix = cds_suffix, protein_suffix = protein_suffix),
+      expr = .extract_one_unit(fasta_path, gff_path, out_base, res)
+    )
+  }
 
+  .extract_one_unit <- function(fasta_path, gff_path, out_base, res) {
     vmsg("  - Indexing/opening FASTA: ", basename(fasta_path))
     h <- .open_indexed_fasta(fasta_path)
-    on.exit(try(close(h$fafile), silent = TRUE), add = TRUE)
+    on.exit({
+      try(close(h$fafile), silent = TRUE)
+      unlink(h$dir, recursive = TRUE)
+    }, add = TRUE)
 
     vmsg("  - Parsing GFF and grouping CDS by ", group_by)
-    cds_groups <- .cds_groups(gff_path, by = group_by)
+    cds_groups <- .tx_cds_groups(gff_path, by = group_by, verbose = verbose)
 
     cds_groups2 <- .keep_valid_groups(cds_groups, h$chroms)
     if (length(cds_groups2$cds) == 0L) {
       warning("No CDS matched chromosomes in FASTA for: ", out_base, call. = FALSE)
+      # Explicitly empty outputs, so no earlier CDS remains in their place.
+      writeLines(character(0), .out(res$cds_path))
+      utils::write.table(data.frame(id = character(0), transcript = character(0), n_isoforms = integer(0), length_nt = integer(0),
+                                    multiple_of_3 = logical(0), internal_stop = logical(0), written = logical(0)),
+                         .out(res$qc_path), sep = "\t", quote = FALSE, row.names = FALSE)
+      if (export_proteins) writeLines(character(0), .out(res$prot_path))
+      .record_counts(cds_written = 0L, cds_excluded = 0L, no_cds_matched = TRUE)
       return(res)
     }
+    .stop_unsafe_seq_names(
+      cds_groups2$gene, where = gff_path,
+      fix = paste0("Sequences are named by GFF3 ID. Rename these ", if (group_by == "tx") "transcript" else "gene",
+                   " IDs, and their Parent references, in the GFF3",
+                   if (group_by == "tx") ", or use group_by = \"gene\" if only transcript IDs are affected" else "",
+                   "."))
 
     vmsg("  - Extracting CDS sequences (", length(cds_groups2$cds), " transcripts)")
     all_cds <- GenomicFeatures::extractTranscriptSeqs(h$fafile, cds_groups2$cds)
@@ -285,7 +241,8 @@ extract_cds <- function(comparison_name = NULL,
       stringsAsFactors = FALSE,
       row.names = NULL
     )
-    utils::write.table(qc, res$qc_path, sep = "\t", quote = FALSE, row.names = FALSE)
+    utils::write.table(qc, .out(res$qc_path), sep = "\t", quote = FALSE, row.names = FALSE)
+    .record_counts(cds_written = sum(qc$written), cds_excluded = sum(!qc$written))
     message(sprintf(
       "[extract_cds] %s: %d CDS written; %d excluded (%d length not a multiple of 3, %d in-frame stop). See %s",
       basename(out_base), sum(qc$written), sum(!qc$written),
@@ -295,14 +252,14 @@ extract_cds <- function(comparison_name = NULL,
     ))
     cds <- cds[qc$written]
 
-    Biostrings::writeXStringSet(cds, filepath = res$cds_path, compress = FALSE)
+    Biostrings::writeXStringSet(cds, filepath = .out(res$cds_path), compress = FALSE)
     res$cds_written <- TRUE
 
     if (export_proteins) {
       vmsg("  - Translating CDS -> proteins (genetic code ", genetic_code, ")")
       aa <- .translate_cds(cds, genetic_code = genetic_code, keep_internal_stops = keep_internal_stops)
       res$dropped_with_internal_stops <- attr(aa, "dropped_with_internal_stops")
-      Biostrings::writeXStringSet(aa, filepath = res$prot_path, compress = FALSE)
+      Biostrings::writeXStringSet(aa, filepath = .out(res$prot_path), compress = FALSE)
       res$prot_written <- TRUE
     }
 
@@ -319,6 +276,13 @@ extract_cds <- function(comparison_name = NULL,
       file.path(comp_dir, tools::file_path_sans_ext(basename(subject_fasta)))
     } else {
       NULL
+    }
+
+    # Query and subject with the same file name would write the same file, and one genome would silently
+    # stand in for the other.
+    if (!is.null(s_base) && !is.null(subject_gff) && nzchar(subject_gff)) {
+      .stop_shared_outputs(data.frame(cds_path = paste0(c(q_base, s_base), cds_suffix),
+                                      fasta = c(query_fasta, subject_fasta), gff = c(query_gff, subject_gff)))
     }
 
     vmsg("== ", comparison_name, " ==")
@@ -348,6 +312,7 @@ extract_cds <- function(comparison_name = NULL,
   # ---- batch vs single ----
   if (!is.null(comparison_file)) {
     df <- .read_comparisons(comparison_file)
+    df <- .drop_comparisons(df, .unique_pairs_skip(comparison_file, unique_pairs, "extract_cds"))
 
     # Build unique genome extraction tasks
     q <- data.frame(
@@ -374,7 +339,10 @@ extract_cds <- function(comparison_name = NULL,
     tasks$cds_path <- paste0(tasks$out_base, cds_suffix)
     tasks$prot_path <- paste0(tasks$out_base, protein_suffix)
 
-    # Deduplicate by the actual output file target
+    # Deduplicate by the actual output file target. Different inputs that would write the same file (for
+    # example query and subject both called genome.fasta) must not be merged: one would silently stand in
+    # for the other.
+    .stop_shared_outputs(tasks)
     dedup_key <- if (isTRUE(export_proteins)) tasks$prot_path else tasks$cds_path
     tasks_unique <- tasks[!duplicated(dedup_key), , drop = FALSE]
 

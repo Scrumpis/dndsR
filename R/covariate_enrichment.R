@@ -56,6 +56,10 @@
 #' @param threads Maximum parallel workers across comparisons and sides (forked; default 1).
 #' @param verbose If `TRUE`, reports what was tested.
 #'
+#' @param unique_pairs Logical. In batch mode, skip the comparisons that
+#'   `calculate_dnds(unique_pairs = TRUE)` skips: a later row naming the same two
+#'   genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
+#'   same value to every step of one analysis. Default `FALSE`, which uses every row.
 #' @return Invisibly, the paths of the TSV files written. Columns: `term`, `term_type`, `ontology`,
 #'   `term_name`, `threshold`, `universe`, `pos_total`, `total_count`, `pos_count`, `expected` (positive genes
 #'   predicted from length and dS, after the floor), `obs_over_expected`, `fisher_p` (without adjustment, for
@@ -73,7 +77,8 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
                                  min_total = 10,
                                  min_pos = 2,
                                  threads = 1,
-                                 verbose = TRUE) {
+                                 verbose = TRUE,
+                                 unique_pairs = FALSE) {
   terms <- match.arg(terms, choices = c("go", "ipr"), several.ok = TRUE)
   sides <- match.arg(sides, choices = c("query", "subject"), several.ok = TRUE)
   ontologies <- match.arg(ontologies, choices = c("BP", "MF", "CC"), several.ok = TRUE)
@@ -85,19 +90,40 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
   files <- if (!is.null(dnds_annot_file)) {
     dnds_annot_file
   } else {
-    comparisons <- utils::read.table(comparison_file, header = FALSE, sep = "", quote = "\"", comment.char = "",
+    comparisons <- .read_names_table(comparison_file, header = FALSE, sep = "", quote = "\"", comment.char = "",
                                      stringsAsFactors = FALSE, strip.white = TRUE, blank.lines.skip = TRUE)
-    names_found <- setdiff(comparisons[[1]], "comparison_name")
+    names_found <- setdiff(comparisons[[1]], c("comparison_name", .unique_pairs_skip(comparison_file, unique_pairs, "covariate_enrichment")))
     file.path(output_dir, names_found, paste0(names_found, "_dnds_annot.tsv"))
   }
   missing_files <- files[!file.exists(files)]
   if (length(missing_files)) {
     stop("Annotated table not found: ", paste(missing_files, collapse = ", "), ". Run append_annotations first.", call. = FALSE)
   }
+  if (!is.null(comparison_file)) {
+    # Each table must be the one append_annotations wrote from this comparison file's GFFs.
+    rows <- comparisons[match(names_found, comparisons[[1]]), , drop = FALSE]
+    # Columns by header, or in the standard order of a headerless comparison file.
+    hdr <- if (identical(comparisons[[1]][1], "comparison_name")) unlist(comparisons[1, ]) else NULL
+    named <- rows
+    names(named) <- if (!is.null(hdr)) hdr[seq_len(ncol(rows))] else
+      c("comparison_name", "query_fasta", "query_gff", "subject_fasta", "subject_gff", paste0("V", seq_len(max(0L, ncol(rows) - 5L))))[seq_len(ncol(rows))]
+    for (k in seq_along(files)) {
+      .check_record(files[k], .record_of_table(files[k], dirname(files[k]), names_found[k]),
+                    rerun = "append_annotations with this comparison file", expect = .genome_expect(named, k), step = "append_annotations")
+    }
+  }
+  settings <- list(terms = terms, ontologies = ontologies, pos_threshold = pos_threshold, max_dnds = max_dnds,
+                   filter_expr = if (is.null(filter_expr)) NULL else paste(deparse(filter_expr), collapse = " "),
+                   min_total = min_total, min_pos = min_pos)
   jobs <- expand.grid(file = files, side = sides, stringsAsFactors = FALSE)
   run <- function(i) {
-    .covariate_enrichment_side(jobs$file[i], jobs$side[i], terms, ontologies, pos_threshold, max_dnds, filter_expr,
-                               min_total, min_pos, verbose)
+    f <- jobs$file[i]
+    base <- sub("_dnds_annot\\.tsv$", "", basename(f))
+    .publish_scope(dir = dirname(f), record_file = file.path(dirname(f), sprintf("%s_%s_covariate_enrichment_record.json", base, jobs$side[i])),
+                   step = "covariate_enrichment", inputs = c(table = f), settings = settings,
+                   identities = if ("go" %in% terms) .go_identity() else list(),
+                   expr = .covariate_enrichment_side(f, jobs$side[i], terms, ontologies, pos_threshold, max_dnds, filter_expr,
+                                                     min_total, min_pos, verbose))
   }
   out <- if (threads > 1L && .Platform$OS.type != "windows") {
     parallel::mclapply(seq_len(nrow(jobs)), run, mc.cores = threads, mc.preschedule = FALSE)
@@ -179,7 +205,7 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
 
 #' @noRd
 .covariate_enrichment_side <- function(path, side, terms, ontologies, pos_threshold, max_dnds, filter_expr, min_total, min_pos, verbose) {
-  d <- utils::read.table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "", check.names = FALSE)
+  d <- .read_id_table(path, sep = "\t", header = TRUE, stringsAsFactors = FALSE, quote = "", comment.char = "", check.names = FALSE)
   prefix <- if (side == "query") "q" else "s"
   len_col <- paste0(prefix, "_len")
   needed <- c("dS", "dNdS", len_col)
@@ -194,7 +220,8 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
   base <- sub("_dnds_annot\\.tsv$", "", basename(path))
   split_terms <- function(x) {
     x <- as.character(x)
-    lapply(strsplit(ifelse(is.na(x), "", x), "[;,|]"), function(t) unique(t[nzchar(t) & t != "NA"]))
+    x[is.na(x)] <- ""
+    lapply(strsplit(x, "[;,|]"), function(t) unique(t[nzchar(t) & t != "NA"]))
   }
   written <- character(0)
   test_universe <- function(gene_terms) {
@@ -209,8 +236,8 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
     col <- paste0(prefix, "_", type)
     if (!col %in% names(d)) next
     gene_terms <- split_terms(d[[col]])
-    if (!any(lengths(gene_terms) > 0L)) next
-    res <- if (type == "go") {
+    # No usable gene with a term (for example every dS zero): a header-only table below.
+    res <- if (!any(lengths(gene_terms) > 0L)) NULL else if (type == "go") {
       if (!requireNamespace("GO.db", quietly = TRUE)) {
         stop("Package 'GO.db' is required for GO terms. Install it from Bioconductor.", call. = FALSE)
       }
@@ -233,7 +260,17 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
       if (!is.null(r)) r$ontology <- NA_character_
       r
     }
-    if (is.null(res) || !nrow(res)) next
+    out <- file.path(dirname(path), sprintf("%s_%s_%s_covariate_enrichment.tsv", base, prefix, toupper(type)))
+    cols <- c("term", "term_type", "ontology", "term_name", "threshold", "universe", "pos_total", "total_count", "pos_count",
+              "expected", "obs_over_expected", "fisher_p", "p_value", "p_adj", "n_tested", "model")
+    if (is.null(res) || !nrow(res)) {
+      # No result is still a result: a header-only table and the reason in the record.
+      utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(cols))), cols), .out(out),
+                         sep = "\t", quote = FALSE, row.names = FALSE)
+      do.call(.record_counts, stats::setNames(list(list(status = if (!any(lengths(gene_terms) > 0L)) "no usable gene (dS > 0, length > 0) with a term" else "no term reaches min_total in any universe", tested = 0L, reported = 0L)), basename(out)))
+      written <- c(written, out)
+      next
+    }
     res$p_adj <- stats::p.adjust(res$p_value, "BH")
     res$n_tested <- nrow(res)
     res$term_type <- toupper(type)
@@ -245,10 +282,10 @@ covariate_enrichment <- function(dnds_annot_file = NULL,
                       base, side, toupper(type), max(res$pos_total)))
     }
     res <- res[res$pos_count >= min_pos, , drop = FALSE]
-    res <- res[order(res$p_value, res$term), c("term", "term_type", "ontology", "term_name", "threshold", "universe", "pos_total", "total_count", "pos_count",
-                                               "expected", "obs_over_expected", "fisher_p", "p_value", "p_adj", "n_tested", "model"), drop = FALSE]
-    out <- file.path(dirname(path), sprintf("%s_%s_%s_covariate_enrichment.tsv", base, prefix, toupper(type)))
-    utils::write.table(res, out, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+    res <- res[order(res$p_value, res$term), cols, drop = FALSE]
+    utils::write.table(res, .out(out), sep = "\t", quote = FALSE, row.names = FALSE, na = "")
+    do.call(.record_counts, stats::setNames(list(list(status = if (nrow(res)) "reported" else "no tested term reaches min_pos",
+                                                       tested = n_tested, reported = nrow(res))), basename(out)))
     if (isTRUE(verbose)) {
       message(sprintf("[covariate_enrichment] %s %s %s: %d terms significant at p_adj <= 0.05 of %d tested",
                       base, side, toupper(type), sum(res$p_adj <= 0.05), n_tested))

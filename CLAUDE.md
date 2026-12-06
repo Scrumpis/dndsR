@@ -10,7 +10,7 @@ Verified by reading the code on `dev`:
 - `R/cli_main.R` finds commands by looking for `cli_*` functions in the namespace. `R/cli_parse.R` parses arguments. `inst/scripts/dndsr` calls `dndsR::cli_main()`.
 - `calculate_dnds()` wraps `orthologr::dNdS()`. Its defaults are `aligner = "diamond"`, `sensitivity_mode = "fast"`, and `dnds_method = "Comeron"`, which stays the default for v0.3.0.
 - The published image (v0.2.0) holds dependencies only: `tools/dndsr-install` installs dndsR from the clone into a host R library and creates a `dndsr` shim that runs it in the container. `tools/Dockerfile` now also installs dndsR in the image, for future releases.
-- Tests are in `tests/testthat/`. Expected values come from outside dndsR. `dndsr verify_example` is the user-facing check. Real-genome comparisons are in `tools/dev/validation/`, and should be rerun before a release.
+- Tests are in `tests/testthat/`. Expected values come from outside dndsR. `dndsr verify_example` is the user-facing check. `tools/dev/regression.sh` runs the whole pipeline on a small public real-genome fixture (`tools/dev/fixtures/`) in minutes. Whole-genome comparisons are in `tools/dev/validation/`, and are rerun before a release or after a core change, not for routine changes: [docs/dev/TESTING.md](docs/dev/TESTING.md).
 - Workflows in `.github/workflows/` run on `dev` and pull requests. `publish.yaml` publishes only from approved tags, and is off until enabled.
 
 Validation evidence and its limits are in `docs/validation/`. Say which claims you verified and which are assumptions.
@@ -20,11 +20,19 @@ Validation evidence and its limits are in `docs/validation/`. Say which claims y
 - Development agents (`.claude/agents/`) audit and change this repository. They never ship to users.
 - The end-user skill (`skills/dndsr/`) teaches external AI agents to run dndsR. It is a first-class deliverable and is released with the software.
 
+## Owners, channels, and handoffs
+
+- **The MK maintainer** (a collaborator, with their own agents) owns the McDonald-Kreitman methods and their scientific decisions: `R/mk.R`, `tests/testthat/test-mk.R`, `docs/mcdonald-kreitman.md`, and the MK sections of the tutorials, skill, and `docs/methods.md`. Other agents do not change these without the project maintainer's explicit authorization.
+- **The integration agent** (the project maintainer's) owns everything else: core dndsR, general comparison-file handling in every command (including how the optional `snp_file`/`snp_side` columns are read), CI, containers, the phylogenetic module (BUSTED), and release infrastructure.
+- A change that touches both, such as the comparison-file interface or what an MK error message says about it, is agreed in the channel `docs/dev/channels/mcdonald-kreitman.md` before it is committed.
+- Findings about an area you do not own go in a channel message or a handoff, never in its code. Only the project maintainer's own words are maintainer rulings: do not record one side's choice, or an agent's recommendation, as one.
+- **Start every session by syncing, before any edit**, as `.claude/rules/git-policy.md` describes, then run `tools/dev/setup.sh` so the installed hooks match. Then list `docs/dev/channels/` and `docs/dev/handoffs/` and read what is addressed to you or covers files you will change. Details: `.claude/rules/channels.md`, `.claude/rules/handoffs.md`.
+
 ## Non-negotiable rules
 
 Details are in `.claude/rules/`.
 
-- Commit only to `dev`. **Agents do not push**: finish with the exact command for the maintainer, normally `git push origin dev`.
+- Commit to `dev`, the canonical branch for all ongoing work; `main` holds authorized releases only. A temporary branch (`feat/*`, `fix/*`, `release/v*`) needs a compelling reason, is tested in CI, is merged back, and is then retired: [docs/dev/BRANCHES.md](docs/dev/BRANCHES.md). **Agents do not push** or delete branches: finish with the exact command for the maintainer, normally `git push origin dev`.
 - Never touch `main`, tags, releases, GitHub settings, or published images without explicit authorization for that specific action. Never rewrite shared history.
 - Never silently change an algorithm, numerical definition, default, output meaning, or public interface. Such changes need approval, a regression test, and documentation.
 - A software change is incomplete until the skill and tutorials have been reviewed and updated.
@@ -33,7 +41,7 @@ Details are in `.claude/rules/`.
 
 ## Development
 
-- Set up a clone once: `tools/dev/setup.sh`.
+- Set up a clone with `tools/dev/setup.sh`, and rerun it after every sync (it is safe to repeat).
 - Keep dependencies declared in `DESCRIPTION`, and in `tools/Dockerfile` and `tools/environment.yml` when needed. The HPC default R lacks many dependencies, so run package code in the pinned container (see the runbook).
 - Regenerate `man/` and `NAMESPACE` with roxygen2 rather than editing them by hand. roxygen2 is not in the current image.
 - Before committing, run `tools/dev/check.sh`, which runs the package tests, tutorial, safeguards, and skill validation side by side. Use `--fast` while developing. CI runs `R CMD check`.

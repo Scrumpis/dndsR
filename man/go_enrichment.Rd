@@ -30,6 +30,7 @@ go_enrichment(
   verbose = FALSE,
   threads = 4,
   adjust_scope = c("global", "per_ontology"),
+  unique_pairs = FALSE,
   ...
 )
 }
@@ -98,6 +99,11 @@ On Windows, runs sequentially (no forking).}
 \code{ontologies}, separately for each comparison and side. "per_ontology" corrects each
 ontology alone. Output records it as \code{adjust_scope}, with the family size in \code{n_tested}.}
 
+\item{unique_pairs}{Logical. In batch mode, skip the comparisons that
+\code{calculate_dnds(unique_pairs = TRUE)} skips: a later row naming the same two
+genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
+same value to every step of one analysis. Default \code{FALSE}, which uses every row.}
+
 \item{...}{Additional arguments passed on to 'topGO::runTest()', e.g. \code{score},
 \code{ties.method}, etc. Core arguments \code{object}, \code{algorithm}, and \code{statistic}
 are always set by dndsR and cannot be overridden.}
@@ -115,7 +121,10 @@ annotation-aware universe (drop rows with no GO for that side) by default.
 This test does not adjust for gene length or dS, and short genes or genes with small dS pass a dN/dS
 threshold far more often. In simulated evolution with annotation unrelated to omega, default settings
 reported at least one false term in up to 43\% of runs at one plant pair, and much less at others:
-\code{docs/validation/enrichment-confounding.md}. Treat terms as exploratory. Defaults are unchanged.
+\code{docs/validation/enrichment-confounding.md}. With every term null, that rate is both the family-wise
+error rate and the false discovery rate. It comes from confounding by length and dS: when the call did
+not depend on them, the correction held (\code{docs/validation/enrichment-error-calibration.md}). Treat
+terms as exploratory. Defaults are unchanged.
 Each run gives a warning, and writes it with its settings to \verb{<comparison>_go_enrichment_notice.json}.
 \code{covariate_enrichment()} adjusts for length and dS, and has its own limits.
 }

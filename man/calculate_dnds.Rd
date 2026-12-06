@@ -18,9 +18,11 @@ calculate_dnds(
   cds_suffix = "_CDS.fasta",
   protein_suffix = "_AA.fasta",
   comp_cores = 4,
+  unique_pairs = FALSE,
   aligner = "diamond",
   sensitivity_mode = "fast",
   dnds_method = "Comeron",
+  kaks_calculator = NULL,
   ...
 )
 }
@@ -28,11 +30,16 @@ calculate_dnds(
 \item{comparison_file}{Path to a whitespace-delimited (tabs/spaces) file OR a data.frame
 describing comparisons (batch mode).
 Must include columns: comparison_name, query_fasta, query_gff, subject_fasta, subject_gff.
-Additional columns are allowed and ignored.
+Two optional columns, \code{snp_file} and \code{snp_side}, are reserved for the
+McDonald-Kreitman test, which is disabled in this release: a value in either stops the
+run with a message, before any work. See \code{docs/mcdonald-kreitman.md}.
+Additional columns are allowed and ignored in a file with a header row. In a
+headerless file, columns 6 and 7 are read as \code{snp_file} and \code{snp_side},
+so a headerless file should have exactly 5 columns.
 
 Notes:
 \itemize{
-\item query_gff/subject_gff are accepted for consistency with other dndsR steps but are not used here.
+\item query_gff/subject_gff are accepted for consistency with other dndsR steps.
 \item For a simpler FASTA-only batch wrapper (no GFF columns), use seq_list_file (see below).
 }}
 
@@ -59,8 +66,11 @@ per-comparison sequence FASTA in batch mode.}
 \item{output_dir}{Root directory containing per-comparison folders. Each run uses
 \code{file.path(output_dir, comparison_name)}.}
 
-\item{overwrite}{Logical; if \code{FALSE}, skip a comparison when the output TSV already exists.
-Default \code{FALSE}.}
+\item{overwrite}{Logical. With \code{FALSE} (default), an existing result is reused only
+if its record (\code{<comparison>_dnds_record.json}) shows it was made from the same CDS,
+genomes, annotations, effective settings and software; otherwise the run stops and says
+what differs. A result without a record (made by an older dndsR, or by a run that did not
+finish) is never reused. \code{TRUE} always recomputes.}
 
 \item{seq_type}{Character; sequence type passed to \code{orthologr::dNdS()}.
 Must be \code{"cds"} or \code{"protein"}. When \code{"cds"}, input files must be CDS nucleotide
@@ -75,12 +85,30 @@ Default \code{"_AA.fasta"}.}
 \item{comp_cores}{Integer number of CPU cores to pass to \code{orthologr::dNdS()} as
 \code{comp_cores}. Default 4.}
 
+\item{unique_pairs}{Logical. In batch mode, skip a comparison whose two genomes
+already appeared in the file, in either order. A multi-species file that lists every
+ordered pair, such as \code{A_v_B} and \code{B_v_A}, then runs each unordered pair once, which
+halves the work and avoids a second, direction-dependent estimate of the same pair.
+The first row for a pair is kept and the later ones are reported. Default \code{FALSE},
+which runs every row as written.}
+
 \item{aligner}{Character. Aligner passed to \code{orthologr::dNdS()} (e.g. \code{"diamond"} or \code{"blast"}).
 If \code{"diamond"}, the \code{diamond} binary must be available on \code{PATH}.}
 
 \item{sensitivity_mode}{Character. Passed to \code{orthologr::dNdS()} as \code{sensitivity_mode}.}
 
-\item{dnds_method}{Character. Passed to \code{orthologr::dNdS()} as \code{dnds_est.method}.}
+\item{dnds_method}{Character. How dN and dS are estimated for each ortholog pair.
+\code{"Comeron"} (default; Comeron 1995, computed in orthologr). Or one of these, computed
+with KaKs_Calculator 2.0 on the same codon alignments: \code{"NG"} (Nei and Gojobori
+1986), \code{"LWL"} (Li, Wu and Luo 1985), \code{"LPB"} (Li 1993; Pamilo and Bianchi
+1993), \code{"MLWL"} (Tzeng et al. 2004), \code{"YN"} (Yang and Nielsen 2000), or
+\code{"MYN"} (Zhang et al. 2006). Ortholog detection and alignment do not depend on the
+method. KaKs_Calculator writes "NA" for a value of 0; dndsR reports 0 where the
+alignment shows it must be. Validation and known differences from PAML:
+\code{docs/validation/estimators.md}.}
+
+\item{kaks_calculator}{Path to the KaKs_Calculator executable, if not on \code{PATH}.
+Used only by methods other than \code{"Comeron"}.}
 
 \item{...}{Additional arguments forwarded to \code{orthologr::dNdS()}. Only named arguments
 matching \code{formals(orthologr::dNdS)} are forwarded. If an argument overlaps a default
@@ -119,9 +147,10 @@ were moved into \pkg{pwalign}; ensure \pkg{pwalign} is installed if your \pkg{or
 We provide a patched orthologr version in the Docker image.
 
 \strong{Provenance:} each result has a \code{<comparison_name>_dnds_provenance.json} file
-recording software versions, parameters, and MD5 hashes of the sequence inputs. If a
-result already exists and \code{overwrite = FALSE}, it is kept, but dndsR says so if the
-hashes no longer match or if the result predates this record.
+recording software versions, parameters, and MD5 hashes of the sequence inputs, and a
+\code{<comparison_name>_dnds_record.json} that identifies it for reuse and for later steps.
+In batch mode, the CDS must be the ones \code{extract_cds} made from this comparison file's
+genomes and GFFs; otherwise the run stops.
 
 Any orthologr output files about discarded sequences are written in the comparison folder.
 }

@@ -23,9 +23,26 @@ Interpretation limits and the estimator's bias are covered in [interpretation](.
 
 | Issue | Status |
 |---|---|
+| v0.2.0 to v0.4.0 can alter gene IDs that look like numbers or dates (fixed in development code; not yet released) | Check old tables: [advisory](../advisories/gene-id-integrity.md) |
+| v0.2.0 to v0.4.0: `extract_cds` silently uses one genome for two with the same file name; number-like names (`001`) are rewritten; GFF IDs differing only by a type prefix are merged (all fixed in development code) | `docs/advisories/gene-id-integrity.md` |
+| Percent-encoded GFF IDs (`a%2Cb`) are decoded by extraction but not by annotation | Open. Check unmatched-gene messages |
+| `NA` written as a contig, comparison or orthogroup name is read as missing | Open. Use another name |
 | The published image, `v0.2.0`, predates this code. It works with the current code on the tested example. A new image is needed for each release | Needs maintainer approval to publish |
 | What was run on which route is in [installation](installation.md) | See there |
 | A `git pull` in the clone reinstalls dndsR automatically on the next run, so the analysis version can change silently. Provenance records the version | Open; pin a tag for production analyses |
 | `--threads` gives `append_annotations` no speedup, and `extract_cds` and the enrichment commands use at most 2 workers per comparison. See [thread scaling](performance.md) | Open |
 | `calculate_dnds` needs about 1 GB per core. Called from an R session that already ran the workflow, 32 cores was killed at 96 GB with an unclear error | Open; use fewer cores or a fresh session |
 | Windows runs sequentially and has not been tested | Open |
+
+## Sequence names
+
+Tested on a designed two-gene genome compared with itself through `extract_cds` and `calculate_dnds` (DIAMOND 2.1.14, orthologr 0.4.3, v0.4.0 image), with gene IDs `g<c>1` and `g<c>2` for each character `<c>`, at the commit that adds this section:
+
+| Names | Result before the check | Now |
+|---|---|---|
+| Containing a space or tab | Failed: "could not be translated properly" or "No orthologs could be found" | `extract_cds` stops and names them |
+| Starting with an NCBI database tag: `gnl\|JCVI\|g1`, `ref\|g1\|`, `sp\|P1\|g1` | Failed: "Please check the correct path to Comeron" | `extract_cds` and `calculate_dnds` stop and name them |
+| `gi\|1\|ref\|g1` | **No error, and an empty dN/dS table** | Stopped, as above |
+| `lcl\|g1`, `x\|g1`, and `\| / \ ; & $ `` ` `` ' " ( ) < > * ? [ ] { } ! # ~ ^ + = , @ % :` inside a name | Both pairs found, names intact | Unchanged |
+
+Other NCBI tags from NCBI's documented list (`tr`, `gb`, `emb`, `dbj`, and others) are refused too; they were not each tested. In the *A. thaliana* RefSeq annotation, 3,912 transcript IDs start with `rna-gnl|JCVI|`, but none of them has a CDS, so no CDS name is affected; gene IDs there and in *A. lyrata* contain none of these characters. `calculate_dnds` checks only the first word of each name, because text after whitespace in a FASTA header is a description; whether such descriptions work has not been tested.

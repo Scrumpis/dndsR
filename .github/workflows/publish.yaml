@@ -67,6 +67,8 @@ jobs:
         run: |
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_REF_NAME")
           tar -czf "dndsr-skill-$GITHUB_REF_NAME.tar.gz" -C skills dndsr
+          # The image's complete environment: R, conda and system packages, binary checksums, build arguments
+          docker run --rm "$IMAGE:$GITHUB_REF_NAME" tar -C /opt -czf - dndsr-image-manifest > "dndsr-image-manifest-$GITHUB_REF_NAME.tar.gz"
           skill=$(sha256sum "dndsr-skill-$GITHUB_REF_NAME.tar.gz" | cut -d' ' -f1)
           printf '{"tag":"%s","commit":"%s","image":"%s","skill_sha256":"%s"}\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" "$digest" "$skill" > release-manifest.json
           {
@@ -84,4 +86,5 @@ jobs:
           path: |
             release-manifest.json
             dndsr-skill-${{ github.ref_name }}.tar.gz
+            dndsr-image-manifest-${{ github.ref_name }}.tar.gz
           retention-days: 90

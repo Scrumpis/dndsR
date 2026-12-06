@@ -11,7 +11,10 @@
                             header = NULL,
                             expr) {
   dir.create(dirname(log_file), showWarnings = FALSE, recursive = TRUE)
+  # A log replaces only a log dndsR wrote there, unchanged since (R/utils_records.R).
+  .aux_target(log_file)
 
+  .aux_done(log_file, open = TRUE)    # listed as being written, so an interrupted run's log stays dndsR's
   con <- file(log_file, open = "wt")
 
   out_n <- sink.number(type = "output")
@@ -55,6 +58,8 @@
     }
     try(close(con), silent = TRUE)
   }, add = TRUE)
+  # Listed as dndsR's once complete (after the handler above has written and closed it).
+  on.exit(.aux_done(log_file), add = TRUE, after = TRUE)
 
   sink(con, type = "output")
   sink(con, type = "message")

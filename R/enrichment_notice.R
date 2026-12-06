@@ -13,7 +13,9 @@
   )[[command]]
   paste0("[", command, "] Calibration notice: this test does not adjust for gene length or dS. In simulated evolution ",
          "with annotation unrelated to omega, ", rate, " at one plant pair (A. thaliana against A. lyrata), and ",
-         "much less at others. Treat its terms as exploratory. covariate_enrichment adjusts for length and dS, and ",
+         "much less at others. With every term null, that is both the chance of any false term and the false discovery ",
+         "rate; it comes from confounding by length and dS, not from the multiple-testing correction, which held when ",
+         "the dN/dS call did not depend on them. Treat its terms as exploratory. covariate_enrichment adjusts for length and dS, and ",
          "has its own limits. Evidence: docs/validation/enrichment-confounding.md.")
 }
 
@@ -30,12 +32,15 @@
 #' @keywords internal
 .write_enrichment_notice <- function(comp_dir, comp_name, command, settings) {
   path <- file.path(comp_dir, sprintf("%s_%s_notice.json", comp_name, command))
+  .aux_target(path)
+  .aux_done(path, open = TRUE)
   jsonlite::write_json(
     list(command = command, dndsR_version = as.character(utils::packageVersion("dndsR")),
          adjusted_for_length_and_dS = FALSE, calibration_notice = .enrichment_notice(command),
          evidence = "docs/validation/enrichment-confounding.md", settings = settings),
     path, auto_unbox = TRUE, pretty = TRUE, null = "null"
   )
+  .aux_done(path)
   invisible(path)
 }
 

@@ -23,7 +23,9 @@ dnds_contrast(
   make_plots = TRUE,
   pos_threshold = 1,
   drop_zero_deltas = FALSE,
-  dedup_keys = c("error", "first")
+  dedup_keys = c("error", "first"),
+  unique_pairs = FALSE,
+  assume_shared_ids = FALSE
 )
 }
 \arguments{
@@ -67,9 +69,22 @@ Default FALSE (keep zeros; ties handled by wilcox.test).}
 
 \item{dedup_keys}{What to do if focal merge keys are duplicated within A or B:
 "error" (default) stops with a message; "first" keeps first occurrence.}
+
+\item{unique_pairs}{Logical. In batch mode, skip the comparisons that
+\code{calculate_dnds(unique_pairs = TRUE)} skips: a later row naming the same two
+genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
+same value to every step of one analysis. Default \code{FALSE}, which uses every row.}
+
+\item{assume_shared_ids}{Logical. Contrasts join two tables by the focal gene ID, which
+identifies the same gene only when both focal sides are the same genome and annotation.
+By default (\code{FALSE}), batch mode checks this from the tables' records: automatic pairs
+whose focal sides differ are skipped and listed, and an explicit contrast between them
+stops. Set \code{TRUE} only when the IDs are harmonized across genomes (for example ortholog
+group names); the output record then says the correspondence was assumed.}
 }
 \value{
-Invisibly, a character vector of summary TSV paths (one per contrast).
+Invisibly, a character vector of summary TSV paths (one per contrast). A contrast
+with no matched genes writes a header-only table, and its record gives the reason.
 }
 \description{
 Compare dN/dS between pairs of dNdS annotation files using paired nonparametric

@@ -1,0 +1,19 @@
+unit	arm	output	discoveries	false	fdp	fdp_lo	fdp_hi	judgement	power
+C-M16	A0	gene p_adj	114	86	0.754385964912281	0.675438596491228	0.830188679245283	fails	0.756756756756757
+C-M16	A0	p_bh_lineage, pooled over lineages	178	120	0.674157303370786	0.594436274509804	0.76219512195122	fails	0.522522522522523
+C-M16	A0	lineages without selection rejecting anything: 23 of 26	NA	NA	NA	NA	NA	NA	NA
+C-M16	A1	gene p_adj	24	3	0.125	0	0.277777777777778	inconclusive	0.567567567567568
+C-M16	A1	p_bh_lineage, pooled over lineages	65	9	0.138461538461538	0.0606060606060606	0.233804430863254	fails	0.504504504504504
+C-M16	A1	lineages without selection rejecting anything: 5 of 26	NA	NA	NA	NA	NA	NA	NA
+C-M16	T	gene p_adj	23	0	0	0	0	controls	0.621621621621622
+C-M16	T	p_bh_lineage, pooled over lineages	48	1	0.0208333333333333	0	0.0714285714285714	controls	0.423423423423423
+C-M16	T	lineages without selection rejecting anything: 0 of 26	NA	NA	NA	NA	NA	NA	NA
+C-M8	A0	gene p_adj	156	81	0.519230769230769	0.445767586474932	0.60003164556962	fails	0.797872340425532
+C-M8	A0	p_bh_lineage, pooled over lineages	243	99	0.407407407407407	0.339483394833948	0.486089256419699	fails	0.51063829787234
+C-M8	A0	lineages without selection rejecting anything: 10 of 10	NA	NA	NA	NA	NA	NA	NA
+C-M8	A1	gene p_adj	74	9	0.121621621621622	0.0533157894736842	0.2	fails	0.691489361702128
+C-M8	A1	p_bh_lineage, pooled over lineages	146	8	0.0547945205479452	0.0187470885093168	0.0985915492957746	inconclusive	0.48936170212766
+C-M8	A1	lineages without selection rejecting anything: 2 of 10	NA	NA	NA	NA	NA	NA	NA
+C-M8	T	gene p_adj	61	0	0	0	0	controls	0.648936170212766
+C-M8	T	p_bh_lineage, pooled over lineages	137	0	0	0	0	controls	0.485815602836879
+C-M8	T	lineages without selection rejecting anything: 0 of 10	NA	NA	NA	NA	NA	NA	NA

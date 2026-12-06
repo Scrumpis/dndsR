@@ -20,7 +20,8 @@ extract_cds(
   genetic_code = 1L,
   keep_internal_stops = FALSE,
   cds_suffix = "_CDS.fasta",
-  protein_suffix = "_AA.fasta"
+  protein_suffix = "_AA.fasta",
+  unique_pairs = FALSE
 )
 }
 \arguments{
@@ -36,7 +37,7 @@ extract_cds(
 
 \item{output_dir}{Output directory; one subdir per comparison.}
 
-\item{overwrite}{Overwrite existing outputs if TRUE (default FALSE).}
+\item{overwrite}{Kept for compatibility and ignored: outputs are always made afresh, because a reused file could come from other inputs or settings. Each unit of output is published with a record of what made it (\code{*_record.json}); see \code{docs/output-files.md}. CDS extraction takes about a minute per genome.}
 
 \item{verbose}{Print progress messages if TRUE (default FALSE).}
 
@@ -48,7 +49,8 @@ On Windows, runs sequentially (no forking).}
 
 \item{group_by}{How CDS are grouped and named. \code{"gene"} (default) writes one CDS per
 gene: the longest isoform with a valid CDS, named by gene ID. \code{"tx"}
-writes every transcript, named by transcript ID.}
+writes every transcript, named by transcript ID. IDs are the GFF3 \code{ID} attribute
+without a type prefix such as \verb{gene-} or \verb{gene:}, whatever the \code{Name} attribute holds.}
 
 \item{export_proteins}{If TRUE, also write translated proteins as AA FASTA.}
 
@@ -61,6 +63,11 @@ that is not a multiple of 3 are left out of the outputs and listed in the QC tab
 \item{cds_suffix}{Filename suffix for CDS FASTA outputs. Default "_CDS.fasta".}
 
 \item{protein_suffix}{Filename suffix for AA FASTA outputs. Default "_AA.fasta".}
+
+\item{unique_pairs}{Logical. In batch mode, skip the comparisons that
+\code{calculate_dnds(unique_pairs = TRUE)} skips: a later row naming the same two
+genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
+same value to every step of one analysis. Default \code{FALSE}, which uses every row.}
 }
 \value{
 A list (or list-of-lists in batch) with paths to CDS/protein files and metadata.

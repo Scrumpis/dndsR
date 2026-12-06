@@ -1,0 +1,465 @@
+phase	pair	kind	scenario	rate	div	type	designed	evaluable	reason	first_seed	missing_methods	missing_go_default
+D	AtAl	exact	N0	obs	1	null	200	1		980000	100	40
+D	AtAl	exact	N0	0.05	1	null	200	1		981000	100	40
+D	AtAl	exact	N0	0.10	1	null	200	1		982000	100	40
+D	AtAl	exact	N1_0.5	obs	1	null	200	1		983000	100	40
+D	AtAl	exact	N1_0.5	0.05	1	null	200	1		984000	100	40
+D	AtAl	exact	N1_0.5	0.10	1	null	200	1		985000	100	40
+D	AtAl	exact	N1_1	obs	1	null	200	1		986000	100	40
+D	AtAl	exact	N1_1	0.05	1	null	200	1		987000	100	40
+D	AtAl	exact	N1_1	0.10	1	null	200	1		988000	100	40
+D	AtAl	exact	N1_2	obs	1	null	200	1		989000	100	40
+D	AtAl	exact	N1_2	0.05	1	null	200	1		990000	100	40
+D	AtAl	exact	N1_2	0.10	1	null	200	1		991000	100	40
+D	AtAl	exact	N1x	obs	1	null	200	1		992000	100	40
+D	AtAl	exact	N1x	0.05	1	null	200	1		993000	100	40
+D	AtAl	exact	N1x	0.10	1	null	200	1		994000	100	40
+D	AtAl	exact	N1r	obs	1	null	200	1		995000	100	40
+D	AtAl	exact	N1r	0.05	1	null	200	1		996000	100	40
+D	AtAl	exact	N1r	0.10	1	null	200	1		997000	100	40
+D	AtAl	exact	N1c	obs	1	null	200	1		998000	100	40
+D	AtAl	exact	N1c	0.05	1	null	200	1		999000	100	40
+D	AtAl	exact	N1c	0.10	1	null	200	1		1000000	100	40
+D	AtAl	exact	TL	obs	1	null	200	1		1001000	100	40
+D	AtAl	exact	TL	0.05	1	null	200	1		1002000	100	40
+D	AtAl	exact	TL	0.10	1	null	200	1		1003000	100	40
+D	AtAl	exact	NOISY	obs	1	null	200	1		1004000	100	40
+D	AtAl	exact	NOISY	0.05	1	null	200	1		1005000	100	40
+D	AtAl	exact	NOISY	0.10	1	null	200	1		1006000	100	40
+D	AtAl	exact	LENNOISE	obs	1	null	200	1		1112000	200	40
+D	AtAl	exact	LENNOISE	0.05	1	null	200	1		1113000	200	40
+D	AtAl	exact	LENNOISE	0.10	1	null	200	1		1114000	200	40
+D	AtAl	exact	N0s_0.02	obs	1	mixed	100	1		1007000	50	20
+D	AtAl	exact	N0s_0.02	0.05	1	mixed	100	1		1008000	50	20
+D	AtAl	exact	N0s_0.02	0.10	1	mixed	100	1		1100000	100	20
+D	AtAl	exact	N0s_0.05	obs	1	mixed	100	1		1009000	50	20
+D	AtAl	exact	N0s_0.05	0.05	1	mixed	100	1		1010000	50	20
+D	AtAl	exact	N0s_0.05	0.10	1	mixed	100	1		1101000	100	20
+D	AtAl	exact	N0s_0.2	obs	1	mixed	100	1		1011000	50	20
+D	AtAl	exact	N0s_0.2	0.05	1	mixed	100	1		1012000	50	20
+D	AtAl	exact	N0s_0.2	0.10	1	mixed	100	1		1102000	100	20
+D	AtAl	exact	N1s_0.02	obs	1	mixed	100	1		1013000	50	20
+D	AtAl	exact	N1s_0.02	0.05	1	mixed	100	1		1014000	50	20
+D	AtAl	exact	N1s_0.02	0.10	1	mixed	100	1		1103000	100	20
+D	AtAl	exact	N1s_0.05	obs	1	mixed	100	1		1015000	50	20
+D	AtAl	exact	N1s_0.05	0.05	1	mixed	100	1		1016000	50	20
+D	AtAl	exact	N1s_0.05	0.10	1	mixed	100	1		1104000	100	20
+D	AtAl	exact	N1s_0.2	obs	1	mixed	100	1		1017000	50	20
+D	AtAl	exact	N1s_0.2	0.05	1	mixed	100	1		1018000	50	20
+D	AtAl	exact	N1s_0.2	0.10	1	mixed	100	1		1105000	100	20
+D	AtAl	exact	N1sds_0.02	obs	1	mixed	100	1		1019000	50	20
+D	AtAl	exact	N1sds_0.02	0.05	1	mixed	100	1		1020000	50	20
+D	AtAl	exact	N1sds_0.02	0.10	1	mixed	100	1		1106000	100	20
+D	AtAl	exact	N1sds_0.05	obs	1	mixed	100	1		1021000	50	20
+D	AtAl	exact	N1sds_0.05	0.05	1	mixed	100	1		1022000	50	20
+D	AtAl	exact	N1sds_0.05	0.10	1	mixed	100	1		1107000	100	20
+D	AtAl	exact	N1sds_0.2	obs	1	mixed	100	1		1023000	50	20
+D	AtAl	exact	N1sds_0.2	0.05	1	mixed	100	1		1024000	50	20
+D	AtAl	exact	N1sds_0.2	0.10	1	mixed	100	1		1108000	100	20
+D	AtAl	estimator	long	1,q0.9,q0.95	1	null	200	1		1025000	100	40
+D	AtAl	estimator	bylen	1,q0.9,q0.95	1	null	200	1		1026000	100	40
+D	AtAl	estimator	bylen	1,q0.9,q0.95	0.5	null	200	1		1027000	100	40
+D	AtAl	estimator	bylen	1,q0.9,q0.95	2	null	200	1		1028000	100	40
+D	AtAl	estimator	tlds	1,q0.9,q0.95	1	null	200	1		1029000	100	40
+D	AtAl	estimator	ng86_bylen	1,q0.9,q0.95	1	null	200	1		1115000	200	40
+D	AtAl	estimator	spike_0.02_3	1,q0.9,q0.95	1	mixed	100	1		1109000	100	20
+D	AtAl	estimator	spike_0.05_3	1,q0.9,q0.95	1	mixed	100	1		1030000	50	20
+D	AtAl	estimator	spike_0.2_3	1,q0.9,q0.95	1	mixed	100	1		1031000	50	20
+D	AtAl	estimator	spikeds_0.02_3	1,q0.9,q0.95	1	mixed	100	1		1110000	100	20
+D	AtAl	estimator	spikeds_0.05_3	1,q0.9,q0.95	1	mixed	100	1		1032000	50	20
+D	AtAl	estimator	spikeds_0.2_3	1,q0.9,q0.95	1	mixed	100	1		1111000	100	20
+D	AtBr	exact	N0	obs	1	null	200	1		980000	101	40
+D	AtBr	exact	N0	0.05	1	null	200	1		981000	100	40
+D	AtBr	exact	N0	0.10	1	null	200	1		982000	100	40
+D	AtBr	exact	N1_0.5	obs	1	null	200	0	no confounding generated: true probability is constant	983000	0	0
+D	AtBr	exact	N1_0.5	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	984000	0	0
+D	AtBr	exact	N1_0.5	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	985000	0	0
+D	AtBr	exact	N1_1	obs	1	null	200	0	no confounding generated: true probability is constant	986000	0	0
+D	AtBr	exact	N1_1	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	987000	0	0
+D	AtBr	exact	N1_1	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	988000	0	0
+D	AtBr	exact	N1_2	obs	1	null	200	0	no confounding generated: true probability is constant	989000	0	0
+D	AtBr	exact	N1_2	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	990000	0	0
+D	AtBr	exact	N1_2	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	991000	0	0
+D	AtBr	exact	N1x	obs	1	null	200	0	no confounding generated: true probability is constant	992000	0	0
+D	AtBr	exact	N1x	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	993000	0	0
+D	AtBr	exact	N1x	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	994000	0	0
+D	AtBr	exact	N1r	obs	1	null	200	0	no confounding generated: true probability is constant	995000	0	0
+D	AtBr	exact	N1r	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	996000	0	0
+D	AtBr	exact	N1r	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	997000	0	0
+D	AtBr	exact	N1c	obs	1	null	200	0	no confounding generated: true probability is constant	998000	0	0
+D	AtBr	exact	N1c	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	999000	0	0
+D	AtBr	exact	N1c	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1000000	0	0
+D	AtBr	exact	TL	obs	1	null	200	0	no confounding generated: true probability is constant	1001000	0	0
+D	AtBr	exact	TL	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1002000	0	0
+D	AtBr	exact	TL	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1003000	0	0
+D	AtBr	exact	NOISY	obs	1	null	200	0	no confounding generated: true probability is constant	1004000	0	0
+D	AtBr	exact	NOISY	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1005000	0	0
+D	AtBr	exact	NOISY	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1006000	0	0
+D	AtBr	exact	LENNOISE	obs	1	null	200	0	no confounding generated: true probability is constant	1112000	0	0
+D	AtBr	exact	LENNOISE	0.05	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1113000	0	0
+D	AtBr	exact	LENNOISE	0.10	1	null	200	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1114000	0	0
+D	AtBr	exact	N0s_0.02	obs	1	mixed	100	1		1007000	100	20
+D	AtBr	exact	N0s_0.02	0.05	1	mixed	100	1		1008000	100	20
+D	AtBr	exact	N0s_0.02	0.10	1	mixed	100	1		1100000	100	20
+D	AtBr	exact	N0s_0.05	obs	1	mixed	100	1		1009000	100	20
+D	AtBr	exact	N0s_0.05	0.05	1	mixed	100	1		1010000	100	20
+D	AtBr	exact	N0s_0.05	0.10	1	mixed	100	1		1101000	100	20
+D	AtBr	exact	N0s_0.2	obs	1	mixed	100	1		1011000	100	20
+D	AtBr	exact	N0s_0.2	0.05	1	mixed	100	1		1012000	100	20
+D	AtBr	exact	N0s_0.2	0.10	1	mixed	100	1		1102000	100	20
+D	AtBr	exact	N1s_0.02	obs	1	mixed	100	0	no confounding generated: true probability is constant	1013000	0	0
+D	AtBr	exact	N1s_0.02	0.05	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1014000	0	0
+D	AtBr	exact	N1s_0.02	0.10	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1103000	0	0
+D	AtBr	exact	N1s_0.05	obs	1	mixed	100	0	no confounding generated: true probability is constant	1015000	0	0
+D	AtBr	exact	N1s_0.05	0.05	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1016000	0	0
+D	AtBr	exact	N1s_0.05	0.10	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1104000	0	0
+D	AtBr	exact	N1s_0.2	obs	1	mixed	100	0	no confounding generated: true probability is constant	1017000	0	0
+D	AtBr	exact	N1s_0.2	0.05	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1018000	0	0
+D	AtBr	exact	N1s_0.2	0.10	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1105000	0	0
+D	AtBr	exact	N1sds_0.02	obs	1	mixed	100	0	no confounding generated: true probability is constant	1019000	0	0
+D	AtBr	exact	N1sds_0.02	0.05	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1020000	0	0
+D	AtBr	exact	N1sds_0.02	0.10	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1106000	0	0
+D	AtBr	exact	N1sds_0.05	obs	1	mixed	100	0	no confounding generated: true probability is constant	1021000	0	0
+D	AtBr	exact	N1sds_0.05	0.05	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1022000	0	0
+D	AtBr	exact	N1sds_0.05	0.10	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1107000	0	0
+D	AtBr	exact	N1sds_0.2	obs	1	mixed	100	0	no confounding generated: true probability is constant	1023000	0	0
+D	AtBr	exact	N1sds_0.2	0.05	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1024000	0	0
+D	AtBr	exact	N1sds_0.2	0.10	1	mixed	100	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	1108000	0	0
+D	AtBr	estimator	long	1,q0.9,q0.95	1	null	200	1		1025000	100	40
+D	AtBr	estimator	bylen	1,q0.9,q0.95	1	null	200	1		1026000	100	40
+D	AtBr	estimator	bylen	1,q0.9,q0.95	0.5	null	200	1		1027000	100	40
+D	AtBr	estimator	bylen	1,q0.9,q0.95	2	null	200	1		1028000	100	40
+D	AtBr	estimator	tlds	1,q0.9,q0.95	1	null	200	1		1029000	110	40
+D	AtBr	estimator	ng86_bylen	1,q0.9,q0.95	1	null	200	1		1115000	200	40
+D	AtBr	estimator	spike_0.02_3	1,q0.9,q0.95	1	mixed	100	1		1109000	100	20
+D	AtBr	estimator	spike_0.05_3	1,q0.9,q0.95	1	mixed	100	1		1030000	100	20
+D	AtBr	estimator	spike_0.2_3	1,q0.9,q0.95	1	mixed	100	1		1031000	100	20
+D	AtBr	estimator	spikeds_0.02_3	1,q0.9,q0.95	1	mixed	100	1		1110000	100	20
+D	AtBr	estimator	spikeds_0.05_3	1,q0.9,q0.95	1	mixed	100	1		1032000	100	20
+D	AtBr	estimator	spikeds_0.2_3	1,q0.9,q0.95	1	mixed	100	1		1111000	100	20
+D	AtCr	exact	N0	obs	1	null	200	1		980000	200	40
+D	AtCr	exact	N0	0.05	1	null	200	1		981000	200	40
+D	AtCr	exact	N0	0.10	1	null	200	1		982000	200	40
+D	AtCr	exact	N1_0.5	obs	1	null	200	1		983000	200	40
+D	AtCr	exact	N1_0.5	0.05	1	null	200	1		984000	200	40
+D	AtCr	exact	N1_0.5	0.10	1	null	200	1		985000	200	40
+D	AtCr	exact	N1_1	obs	1	null	200	1		986000	200	40
+D	AtCr	exact	N1_1	0.05	1	null	200	1		987000	200	40
+D	AtCr	exact	N1_1	0.10	1	null	200	1		988000	200	40
+D	AtCr	exact	N1_2	obs	1	null	200	1		989000	200	40
+D	AtCr	exact	N1_2	0.05	1	null	200	1		990000	200	40
+D	AtCr	exact	N1_2	0.10	1	null	200	1		991000	200	40
+D	AtCr	exact	N1x	obs	1	null	200	1		992000	200	40
+D	AtCr	exact	N1x	0.05	1	null	200	1		993000	200	40
+D	AtCr	exact	N1x	0.10	1	null	200	1		994000	200	40
+D	AtCr	exact	N1r	obs	1	null	200	1		995000	200	40
+D	AtCr	exact	N1r	0.05	1	null	200	1		996000	200	40
+D	AtCr	exact	N1r	0.10	1	null	200	1		997000	200	40
+D	AtCr	exact	N1c	obs	1	null	200	1		998000	200	40
+D	AtCr	exact	N1c	0.05	1	null	200	1		999000	200	40
+D	AtCr	exact	N1c	0.10	1	null	200	1		1000000	200	40
+D	AtCr	estimator	long	1,q0.9,q0.95	1	null	200	1		1025000	200	40
+D	AtCr	estimator	bylen	1,q0.9,q0.95	1	null	200	1		1026000	200	40
+D	AtCr	estimator	bylen	1,q0.9,q0.95	0.5	null	200	1		1027000	200	40
+D	AtCr	estimator	bylen	1,q0.9,q0.95	2	null	200	1		1028000	200	40
+D	SlSt	exact	N0	obs	1	null	200	1		980000	200	40
+D	SlSt	exact	N0	0.05	1	null	200	1		981000	200	40
+D	SlSt	exact	N0	0.10	1	null	200	1		982000	200	40
+D	SlSt	exact	N1_0.5	obs	1	null	200	1		983000	200	40
+D	SlSt	exact	N1_0.5	0.05	1	null	200	1		984000	200	40
+D	SlSt	exact	N1_0.5	0.10	1	null	200	1		985000	200	40
+D	SlSt	exact	N1_1	obs	1	null	200	1		986000	200	40
+D	SlSt	exact	N1_1	0.05	1	null	200	1		987000	200	40
+D	SlSt	exact	N1_1	0.10	1	null	200	1		988000	200	40
+D	SlSt	exact	N1_2	obs	1	null	200	1		989000	200	40
+D	SlSt	exact	N1_2	0.05	1	null	200	1		990000	200	40
+D	SlSt	exact	N1_2	0.10	1	null	200	1		991000	200	40
+D	SlSt	exact	N1x	obs	1	null	200	1		992000	200	40
+D	SlSt	exact	N1x	0.05	1	null	200	1		993000	200	40
+D	SlSt	exact	N1x	0.10	1	null	200	1		994000	200	40
+D	SlSt	exact	N1r	obs	1	null	200	1		995000	200	40
+D	SlSt	exact	N1r	0.05	1	null	200	1		996000	200	40
+D	SlSt	exact	N1r	0.10	1	null	200	1		997000	200	40
+D	SlSt	exact	N1c	obs	1	null	200	1		998000	200	40
+D	SlSt	exact	N1c	0.05	1	null	200	1		999000	200	40
+D	SlSt	exact	N1c	0.10	1	null	200	1		1000000	200	40
+D	SlSt	estimator	long	1,q0.9,q0.95	1	null	200	1		1025000	200	40
+D	SlSt	estimator	bylen	1,q0.9,q0.95	1	null	200	1		1026000	200	40
+D	SlSt	estimator	bylen	1,q0.9,q0.95	0.5	null	200	1		1027000	200	40
+D	SlSt	estimator	bylen	1,q0.9,q0.95	2	null	200	1		1028000	200	40
+C	GmPv	exact	N0	obs	1	null	300	1	preflight pending (pair not built)	2017000	300	60
+C	GmPv	exact	N0	0.05	1	null	300	1	preflight pending (pair not built)	2015000	300	60
+C	GmPv	exact	N0	0.10	1	null	300	1	preflight pending (pair not built)	2016000	300	60
+C	GmPv	exact	N1_0.5	obs	1	null	300	1	preflight pending (pair not built)	2029000	300	60
+C	GmPv	exact	N1_0.5	0.05	1	null	300	1	preflight pending (pair not built)	2027000	300	60
+C	GmPv	exact	N1_0.5	0.10	1	null	300	1	preflight pending (pair not built)	2028000	300	60
+C	GmPv	exact	N1_1	obs	1	null	300	1	preflight pending (pair not built)	2032000	300	60
+C	GmPv	exact	N1_1	0.05	1	null	300	1	preflight pending (pair not built)	2030000	300	60
+C	GmPv	exact	N1_1	0.10	1	null	300	1	preflight pending (pair not built)	2031000	300	60
+C	GmPv	exact	N1_2	obs	1	null	300	1	preflight pending (pair not built)	2035000	300	60
+C	GmPv	exact	N1_2	0.05	1	null	300	1	preflight pending (pair not built)	2033000	300	60
+C	GmPv	exact	N1_2	0.10	1	null	300	1	preflight pending (pair not built)	2034000	300	60
+C	GmPv	exact	N1x	obs	1	null	300	1	preflight pending (pair not built)	2062000	300	60
+C	GmPv	exact	N1x	0.05	1	null	300	1	preflight pending (pair not built)	2060000	300	60
+C	GmPv	exact	N1x	0.10	1	null	300	1	preflight pending (pair not built)	2061000	300	60
+C	GmPv	exact	N1r	obs	1	null	300	1	preflight pending (pair not built)	2041000	300	60
+C	GmPv	exact	N1r	0.05	1	null	300	1	preflight pending (pair not built)	2039000	300	60
+C	GmPv	exact	N1r	0.10	1	null	300	1	preflight pending (pair not built)	2040000	300	60
+C	GmPv	exact	N1c	obs	1	null	300	1	preflight pending (pair not built)	2038000	300	60
+C	GmPv	exact	N1c	0.05	1	null	300	1	preflight pending (pair not built)	2036000	300	60
+C	GmPv	exact	N1c	0.10	1	null	300	1	preflight pending (pair not built)	2037000	300	60
+C	GmPv	exact	TL	obs	1	null	300	1	preflight pending (pair not built)	2068000	300	60
+C	GmPv	exact	TL	0.05	1	null	300	1	preflight pending (pair not built)	2066000	300	60
+C	GmPv	exact	TL	0.10	1	null	300	1	preflight pending (pair not built)	2067000	300	60
+C	GmPv	exact	NOISY	obs	1	null	300	1	preflight pending (pair not built)	2065000	300	60
+C	GmPv	exact	NOISY	0.05	1	null	300	1	preflight pending (pair not built)	2063000	300	60
+C	GmPv	exact	NOISY	0.10	1	null	300	1	preflight pending (pair not built)	2064000	300	60
+C	GmPv	exact	LENNOISE	obs	1	null	300	1	preflight pending (pair not built)	2014000	300	60
+C	GmPv	exact	LENNOISE	0.05	1	null	300	1	preflight pending (pair not built)	2012000	300	60
+C	GmPv	exact	LENNOISE	0.10	1	null	300	1	preflight pending (pair not built)	2013000	300	60
+C	GmPv	exact	N0s_0.02	obs	1	mixed	150	1	preflight pending (pair not built)	2020000	150	30
+C	GmPv	exact	N0s_0.02	0.05	1	mixed	150	1	preflight pending (pair not built)	2018000	150	30
+C	GmPv	exact	N0s_0.02	0.10	1	mixed	150	1	preflight pending (pair not built)	2019000	150	30
+C	GmPv	exact	N0s_0.05	obs	1	mixed	150	1	preflight pending (pair not built)	2023000	150	30
+C	GmPv	exact	N0s_0.05	0.05	1	mixed	150	1	preflight pending (pair not built)	2021000	150	30
+C	GmPv	exact	N0s_0.05	0.10	1	mixed	150	1	preflight pending (pair not built)	2022000	150	30
+C	GmPv	exact	N0s_0.2	obs	1	mixed	150	1	preflight pending (pair not built)	2026000	150	30
+C	GmPv	exact	N0s_0.2	0.05	1	mixed	150	1	preflight pending (pair not built)	2024000	150	30
+C	GmPv	exact	N0s_0.2	0.10	1	mixed	150	1	preflight pending (pair not built)	2025000	150	30
+C	GmPv	exact	N1s_0.02	obs	1	mixed	150	1	preflight pending (pair not built)	2044000	150	30
+C	GmPv	exact	N1s_0.02	0.05	1	mixed	150	1	preflight pending (pair not built)	2042000	150	30
+C	GmPv	exact	N1s_0.02	0.10	1	mixed	150	1	preflight pending (pair not built)	2043000	150	30
+C	GmPv	exact	N1s_0.05	obs	1	mixed	150	1	preflight pending (pair not built)	2047000	150	30
+C	GmPv	exact	N1s_0.05	0.05	1	mixed	150	1	preflight pending (pair not built)	2045000	150	30
+C	GmPv	exact	N1s_0.05	0.10	1	mixed	150	1	preflight pending (pair not built)	2046000	150	30
+C	GmPv	exact	N1s_0.2	obs	1	mixed	150	1	preflight pending (pair not built)	2050000	150	30
+C	GmPv	exact	N1s_0.2	0.05	1	mixed	150	1	preflight pending (pair not built)	2048000	150	30
+C	GmPv	exact	N1s_0.2	0.10	1	mixed	150	1	preflight pending (pair not built)	2049000	150	30
+C	GmPv	exact	N1sds_0.02	obs	1	mixed	150	1	preflight pending (pair not built)	2053000	150	30
+C	GmPv	exact	N1sds_0.02	0.05	1	mixed	150	1	preflight pending (pair not built)	2051000	150	30
+C	GmPv	exact	N1sds_0.02	0.10	1	mixed	150	1	preflight pending (pair not built)	2052000	150	30
+C	GmPv	exact	N1sds_0.05	obs	1	mixed	150	1	preflight pending (pair not built)	2056000	150	30
+C	GmPv	exact	N1sds_0.05	0.05	1	mixed	150	1	preflight pending (pair not built)	2054000	150	30
+C	GmPv	exact	N1sds_0.05	0.10	1	mixed	150	1	preflight pending (pair not built)	2055000	150	30
+C	GmPv	exact	N1sds_0.2	obs	1	mixed	150	1	preflight pending (pair not built)	2059000	150	30
+C	GmPv	exact	N1sds_0.2	0.05	1	mixed	150	1	preflight pending (pair not built)	2057000	150	30
+C	GmPv	exact	N1sds_0.2	0.10	1	mixed	150	1	preflight pending (pair not built)	2058000	150	30
+C	GmPv	estimator	long	1,q0.9,q0.95	1	null	300	1		2003000	300	60
+C	GmPv	estimator	bylen	1,q0.9,q0.95	1	null	300	1		2001000	300	60
+C	GmPv	estimator	bylen	1,q0.9,q0.95	0.5	null	300	1		2000000	300	60
+C	GmPv	estimator	bylen	1,q0.9,q0.95	2	null	300	1		2002000	300	60
+C	GmPv	estimator	tlds	1,q0.9,q0.95	1	null	300	1		2011000	300	60
+C	GmPv	estimator	ng86_bylen	1,q0.9,q0.95	1	null	300	1		2004000	300	60
+C	GmPv	estimator	spike_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2005000	150	30
+C	GmPv	estimator	spike_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2006000	150	30
+C	GmPv	estimator	spike_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2007000	150	30
+C	GmPv	estimator	spikeds_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2008000	150	30
+C	GmPv	estimator	spikeds_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2009000	150	30
+C	GmPv	estimator	spikeds_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2010000	150	30
+C	SbSi	exact	N0	obs	1	null	300	1		2017000	300	60
+C	SbSi	exact	N0	0.05	1	null	300	1		2015000	300	60
+C	SbSi	exact	N0	0.10	1	null	300	1		2016000	300	60
+C	SbSi	exact	N1_0.5	obs	1	null	300	1		2029000	300	60
+C	SbSi	exact	N1_0.5	0.05	1	null	300	1		2027000	300	60
+C	SbSi	exact	N1_0.5	0.10	1	null	300	1		2028000	300	60
+C	SbSi	exact	N1_1	obs	1	null	300	1		2032000	300	60
+C	SbSi	exact	N1_1	0.05	1	null	300	1		2030000	300	60
+C	SbSi	exact	N1_1	0.10	1	null	300	1		2031000	300	60
+C	SbSi	exact	N1_2	obs	1	null	300	1		2035000	300	60
+C	SbSi	exact	N1_2	0.05	1	null	300	1		2033000	300	60
+C	SbSi	exact	N1_2	0.10	1	null	300	1		2034000	300	60
+C	SbSi	exact	N1x	obs	1	null	300	1		2062000	300	60
+C	SbSi	exact	N1x	0.05	1	null	300	1		2060000	300	60
+C	SbSi	exact	N1x	0.10	1	null	300	1		2061000	300	60
+C	SbSi	exact	N1r	obs	1	null	300	1		2041000	300	60
+C	SbSi	exact	N1r	0.05	1	null	300	1		2039000	300	60
+C	SbSi	exact	N1r	0.10	1	null	300	1		2040000	300	60
+C	SbSi	exact	N1c	obs	1	null	300	1		2038000	300	60
+C	SbSi	exact	N1c	0.05	1	null	300	1		2036000	300	60
+C	SbSi	exact	N1c	0.10	1	null	300	1		2037000	300	60
+C	SbSi	exact	TL	obs	1	null	300	1		2068000	300	60
+C	SbSi	exact	TL	0.05	1	null	300	1		2066000	300	60
+C	SbSi	exact	TL	0.10	1	null	300	1		2067000	300	60
+C	SbSi	exact	NOISY	obs	1	null	300	1		2065000	300	60
+C	SbSi	exact	NOISY	0.05	1	null	300	1		2063000	300	60
+C	SbSi	exact	NOISY	0.10	1	null	300	1		2064000	300	60
+C	SbSi	exact	LENNOISE	obs	1	null	300	1		2014000	300	60
+C	SbSi	exact	LENNOISE	0.05	1	null	300	1		2012000	300	60
+C	SbSi	exact	LENNOISE	0.10	1	null	300	1		2013000	300	60
+C	SbSi	exact	N0s_0.02	obs	1	mixed	150	1		2020000	150	30
+C	SbSi	exact	N0s_0.02	0.05	1	mixed	150	1		2018000	150	30
+C	SbSi	exact	N0s_0.02	0.10	1	mixed	150	1		2019000	150	30
+C	SbSi	exact	N0s_0.05	obs	1	mixed	150	1		2023000	150	30
+C	SbSi	exact	N0s_0.05	0.05	1	mixed	150	1		2021000	150	30
+C	SbSi	exact	N0s_0.05	0.10	1	mixed	150	1		2022000	150	30
+C	SbSi	exact	N0s_0.2	obs	1	mixed	150	1		2026000	150	30
+C	SbSi	exact	N0s_0.2	0.05	1	mixed	150	1		2024000	150	30
+C	SbSi	exact	N0s_0.2	0.10	1	mixed	150	1		2025000	150	30
+C	SbSi	exact	N1s_0.02	obs	1	mixed	150	1		2044000	150	30
+C	SbSi	exact	N1s_0.02	0.05	1	mixed	150	1		2042000	150	30
+C	SbSi	exact	N1s_0.02	0.10	1	mixed	150	1		2043000	150	30
+C	SbSi	exact	N1s_0.05	obs	1	mixed	150	1		2047000	150	30
+C	SbSi	exact	N1s_0.05	0.05	1	mixed	150	1		2045000	150	30
+C	SbSi	exact	N1s_0.05	0.10	1	mixed	150	1		2046000	150	30
+C	SbSi	exact	N1s_0.2	obs	1	mixed	150	1		2050000	150	30
+C	SbSi	exact	N1s_0.2	0.05	1	mixed	150	1		2048000	150	30
+C	SbSi	exact	N1s_0.2	0.10	1	mixed	150	1		2049000	150	30
+C	SbSi	exact	N1sds_0.02	obs	1	mixed	150	1		2053000	150	30
+C	SbSi	exact	N1sds_0.02	0.05	1	mixed	150	1		2051000	150	30
+C	SbSi	exact	N1sds_0.02	0.10	1	mixed	150	1		2052000	150	30
+C	SbSi	exact	N1sds_0.05	obs	1	mixed	150	1		2056000	150	30
+C	SbSi	exact	N1sds_0.05	0.05	1	mixed	150	1		2054000	150	30
+C	SbSi	exact	N1sds_0.05	0.10	1	mixed	150	1		2055000	150	30
+C	SbSi	exact	N1sds_0.2	obs	1	mixed	150	1		2059000	150	30
+C	SbSi	exact	N1sds_0.2	0.05	1	mixed	150	1		2057000	150	30
+C	SbSi	exact	N1sds_0.2	0.10	1	mixed	150	1		2058000	150	30
+C	SbSi	estimator	long	1,q0.9,q0.95	1	null	300	1		2003000	300	60
+C	SbSi	estimator	bylen	1,q0.9,q0.95	1	null	300	1		2001000	300	60
+C	SbSi	estimator	bylen	1,q0.9,q0.95	0.5	null	300	1		2000000	300	60
+C	SbSi	estimator	bylen	1,q0.9,q0.95	2	null	300	1		2002000	300	60
+C	SbSi	estimator	tlds	1,q0.9,q0.95	1	null	300	1		2011000	300	60
+C	SbSi	estimator	ng86_bylen	1,q0.9,q0.95	1	null	300	1		2004000	300	60
+C	SbSi	estimator	spike_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2005000	150	30
+C	SbSi	estimator	spike_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2006000	150	30
+C	SbSi	estimator	spike_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2007000	150	30
+C	SbSi	estimator	spikeds_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2008000	150	30
+C	SbSi	estimator	spikeds_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2009000	150	30
+C	SbSi	estimator	spikeds_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2010000	150	30
+C	PpMd	exact	N0	obs	1	null	300	0	no observed positive: target rate 0	2017000	0	0
+C	PpMd	exact	N0	0.05	1	null	300	1		2015000	300	60
+C	PpMd	exact	N0	0.10	1	null	300	1		2016000	300	60
+C	PpMd	exact	N1_0.5	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2029000	0	0
+C	PpMd	exact	N1_0.5	0.05	1	null	300	0	no confounding generated: true probability is constant	2027000	0	0
+C	PpMd	exact	N1_0.5	0.10	1	null	300	0	no confounding generated: true probability is constant	2028000	0	0
+C	PpMd	exact	N1_1	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2032000	0	0
+C	PpMd	exact	N1_1	0.05	1	null	300	0	no confounding generated: true probability is constant	2030000	0	0
+C	PpMd	exact	N1_1	0.10	1	null	300	0	no confounding generated: true probability is constant	2031000	0	0
+C	PpMd	exact	N1_2	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2035000	0	0
+C	PpMd	exact	N1_2	0.05	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2033000	0	0
+C	PpMd	exact	N1_2	0.10	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2034000	0	0
+C	PpMd	exact	N1x	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2062000	0	0
+C	PpMd	exact	N1x	0.05	1	null	300	1		2060000	300	60
+C	PpMd	exact	N1x	0.10	1	null	300	1		2061000	300	60
+C	PpMd	exact	N1r	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2041000	0	0
+C	PpMd	exact	N1r	0.05	1	null	300	1		2039000	300	60
+C	PpMd	exact	N1r	0.10	1	null	300	1		2040000	300	60
+C	PpMd	exact	N1c	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2038000	0	0
+C	PpMd	exact	N1c	0.05	1	null	300	0	no confounding generated: true probability is constant	2036000	0	0
+C	PpMd	exact	N1c	0.10	1	null	300	0	no confounding generated: true probability is constant	2037000	0	0
+C	PpMd	exact	TL	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2068000	0	0
+C	PpMd	exact	TL	0.05	1	null	300	0	no confounding generated: true probability is constant	2066000	0	0
+C	PpMd	exact	TL	0.10	1	null	300	0	no confounding generated: true probability is constant	2067000	0	0
+C	PpMd	exact	NOISY	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2065000	0	0
+C	PpMd	exact	NOISY	0.05	1	null	300	0	no confounding generated: true probability is constant	2063000	0	0
+C	PpMd	exact	NOISY	0.10	1	null	300	0	no confounding generated: true probability is constant	2064000	0	0
+C	PpMd	exact	LENNOISE	obs	1	null	300	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2014000	0	0
+C	PpMd	exact	LENNOISE	0.05	1	null	300	0	no confounding generated: true probability is constant	2012000	0	0
+C	PpMd	exact	LENNOISE	0.10	1	null	300	0	no confounding generated: true probability is constant	2013000	0	0
+C	PpMd	exact	N0s_0.02	obs	1	mixed	150	0	no observed positive: target rate 0	2020000	0	0
+C	PpMd	exact	N0s_0.02	0.05	1	mixed	150	1		2018000	150	30
+C	PpMd	exact	N0s_0.02	0.10	1	mixed	150	1		2019000	150	30
+C	PpMd	exact	N0s_0.05	obs	1	mixed	150	0	no observed positive: target rate 0	2023000	0	0
+C	PpMd	exact	N0s_0.05	0.05	1	mixed	150	1		2021000	150	30
+C	PpMd	exact	N0s_0.05	0.10	1	mixed	150	1		2022000	150	30
+C	PpMd	exact	N0s_0.2	obs	1	mixed	150	0	no observed positive: target rate 0	2026000	0	0
+C	PpMd	exact	N0s_0.2	0.05	1	mixed	150	1		2024000	150	30
+C	PpMd	exact	N0s_0.2	0.10	1	mixed	150	1		2025000	150	30
+C	PpMd	exact	N1s_0.02	obs	1	mixed	150	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2044000	0	0
+C	PpMd	exact	N1s_0.02	0.05	1	mixed	150	0	no confounding generated: true probability is constant	2042000	0	0
+C	PpMd	exact	N1s_0.02	0.10	1	mixed	150	0	no confounding generated: true probability is constant	2043000	0	0
+C	PpMd	exact	N1s_0.05	obs	1	mixed	150	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2047000	0	0
+C	PpMd	exact	N1s_0.05	0.05	1	mixed	150	0	no confounding generated: true probability is constant	2045000	0	0
+C	PpMd	exact	N1s_0.05	0.10	1	mixed	150	0	no confounding generated: true probability is constant	2046000	0	0
+C	PpMd	exact	N1s_0.2	obs	1	mixed	150	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2050000	0	0
+C	PpMd	exact	N1s_0.2	0.05	1	mixed	150	0	no confounding generated: true probability is constant	2048000	0	0
+C	PpMd	exact	N1s_0.2	0.10	1	mixed	150	0	no confounding generated: true probability is constant	2049000	0	0
+C	PpMd	exact	N1sds_0.02	obs	1	mixed	150	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2053000	0	0
+C	PpMd	exact	N1sds_0.02	0.05	1	mixed	150	0	no confounding generated: true probability is constant	2051000	0	0
+C	PpMd	exact	N1sds_0.02	0.10	1	mixed	150	0	no confounding generated: true probability is constant	2052000	0	0
+C	PpMd	exact	N1sds_0.05	obs	1	mixed	150	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2056000	0	0
+C	PpMd	exact	N1sds_0.05	0.05	1	mixed	150	0	no confounding generated: true probability is constant	2054000	0	0
+C	PpMd	exact	N1sds_0.05	0.10	1	mixed	150	0	no confounding generated: true probability is constant	2055000	0	0
+C	PpMd	exact	N1sds_0.2	obs	1	mixed	150	0	generator failed: Error in stats::uniroot(function(c) mean(stats::plogis(c + e)) - rate,  :    f() values at end points not of opposite sign	2059000	0	0
+C	PpMd	exact	N1sds_0.2	0.05	1	mixed	150	0	no confounding generated: true probability is constant	2057000	0	0
+C	PpMd	exact	N1sds_0.2	0.10	1	mixed	150	0	no confounding generated: true probability is constant	2058000	0	0
+C	PpMd	estimator	long	1,q0.9,q0.95	1	null	300	1		2003000	300	60
+C	PpMd	estimator	bylen	1,q0.9,q0.95	1	null	300	1		2001000	300	60
+C	PpMd	estimator	bylen	1,q0.9,q0.95	0.5	null	300	1		2000000	300	60
+C	PpMd	estimator	bylen	1,q0.9,q0.95	2	null	300	1		2002000	300	60
+C	PpMd	estimator	tlds	1,q0.9,q0.95	1	null	300	1		2011000	300	60
+C	PpMd	estimator	ng86_bylen	1,q0.9,q0.95	1	null	300	1		2004000	300	60
+C	PpMd	estimator	spike_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2005000	150	30
+C	PpMd	estimator	spike_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2006000	150	30
+C	PpMd	estimator	spike_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2007000	150	30
+C	PpMd	estimator	spikeds_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2008000	150	30
+C	PpMd	estimator	spikeds_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2009000	150	30
+C	PpMd	estimator	spikeds_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2010000	150	30
+C	GmPv-restricted	exact	N0	obs	1	null	300	1	preflight pending (pair not built)	2017000	300	60
+C	GmPv-restricted	exact	N0	0.05	1	null	300	1	preflight pending (pair not built)	2015000	300	60
+C	GmPv-restricted	exact	N0	0.10	1	null	300	1	preflight pending (pair not built)	2016000	300	60
+C	GmPv-restricted	exact	N1_0.5	obs	1	null	300	1	preflight pending (pair not built)	2029000	300	60
+C	GmPv-restricted	exact	N1_0.5	0.05	1	null	300	1	preflight pending (pair not built)	2027000	300	60
+C	GmPv-restricted	exact	N1_0.5	0.10	1	null	300	1	preflight pending (pair not built)	2028000	300	60
+C	GmPv-restricted	exact	N1_1	obs	1	null	300	1	preflight pending (pair not built)	2032000	300	60
+C	GmPv-restricted	exact	N1_1	0.05	1	null	300	1	preflight pending (pair not built)	2030000	300	60
+C	GmPv-restricted	exact	N1_1	0.10	1	null	300	1	preflight pending (pair not built)	2031000	300	60
+C	GmPv-restricted	exact	N1_2	obs	1	null	300	1	preflight pending (pair not built)	2035000	300	60
+C	GmPv-restricted	exact	N1_2	0.05	1	null	300	1	preflight pending (pair not built)	2033000	300	60
+C	GmPv-restricted	exact	N1_2	0.10	1	null	300	1	preflight pending (pair not built)	2034000	300	60
+C	GmPv-restricted	exact	N1x	obs	1	null	300	1	preflight pending (pair not built)	2062000	300	60
+C	GmPv-restricted	exact	N1x	0.05	1	null	300	1	preflight pending (pair not built)	2060000	300	60
+C	GmPv-restricted	exact	N1x	0.10	1	null	300	1	preflight pending (pair not built)	2061000	300	60
+C	GmPv-restricted	exact	N1r	obs	1	null	300	1	preflight pending (pair not built)	2041000	300	60
+C	GmPv-restricted	exact	N1r	0.05	1	null	300	1	preflight pending (pair not built)	2039000	300	60
+C	GmPv-restricted	exact	N1r	0.10	1	null	300	1	preflight pending (pair not built)	2040000	300	60
+C	GmPv-restricted	exact	N1c	obs	1	null	300	1	preflight pending (pair not built)	2038000	300	60
+C	GmPv-restricted	exact	N1c	0.05	1	null	300	1	preflight pending (pair not built)	2036000	300	60
+C	GmPv-restricted	exact	N1c	0.10	1	null	300	1	preflight pending (pair not built)	2037000	300	60
+C	GmPv-restricted	exact	TL	obs	1	null	300	1	preflight pending (pair not built)	2068000	300	60
+C	GmPv-restricted	exact	TL	0.05	1	null	300	1	preflight pending (pair not built)	2066000	300	60
+C	GmPv-restricted	exact	TL	0.10	1	null	300	1	preflight pending (pair not built)	2067000	300	60
+C	GmPv-restricted	exact	NOISY	obs	1	null	300	1	preflight pending (pair not built)	2065000	300	60
+C	GmPv-restricted	exact	NOISY	0.05	1	null	300	1	preflight pending (pair not built)	2063000	300	60
+C	GmPv-restricted	exact	NOISY	0.10	1	null	300	1	preflight pending (pair not built)	2064000	300	60
+C	GmPv-restricted	exact	LENNOISE	obs	1	null	300	1	preflight pending (pair not built)	2014000	300	60
+C	GmPv-restricted	exact	LENNOISE	0.05	1	null	300	1	preflight pending (pair not built)	2012000	300	60
+C	GmPv-restricted	exact	LENNOISE	0.10	1	null	300	1	preflight pending (pair not built)	2013000	300	60
+C	GmPv-restricted	exact	N0s_0.02	obs	1	mixed	150	1	preflight pending (pair not built)	2020000	150	30
+C	GmPv-restricted	exact	N0s_0.02	0.05	1	mixed	150	1	preflight pending (pair not built)	2018000	150	30
+C	GmPv-restricted	exact	N0s_0.02	0.10	1	mixed	150	1	preflight pending (pair not built)	2019000	150	30
+C	GmPv-restricted	exact	N0s_0.05	obs	1	mixed	150	1	preflight pending (pair not built)	2023000	150	30
+C	GmPv-restricted	exact	N0s_0.05	0.05	1	mixed	150	1	preflight pending (pair not built)	2021000	150	30
+C	GmPv-restricted	exact	N0s_0.05	0.10	1	mixed	150	1	preflight pending (pair not built)	2022000	150	30
+C	GmPv-restricted	exact	N0s_0.2	obs	1	mixed	150	1	preflight pending (pair not built)	2026000	150	30
+C	GmPv-restricted	exact	N0s_0.2	0.05	1	mixed	150	1	preflight pending (pair not built)	2024000	150	30
+C	GmPv-restricted	exact	N0s_0.2	0.10	1	mixed	150	1	preflight pending (pair not built)	2025000	150	30
+C	GmPv-restricted	exact	N1s_0.02	obs	1	mixed	150	1	preflight pending (pair not built)	2044000	150	30
+C	GmPv-restricted	exact	N1s_0.02	0.05	1	mixed	150	1	preflight pending (pair not built)	2042000	150	30
+C	GmPv-restricted	exact	N1s_0.02	0.10	1	mixed	150	1	preflight pending (pair not built)	2043000	150	30
+C	GmPv-restricted	exact	N1s_0.05	obs	1	mixed	150	1	preflight pending (pair not built)	2047000	150	30
+C	GmPv-restricted	exact	N1s_0.05	0.05	1	mixed	150	1	preflight pending (pair not built)	2045000	150	30
+C	GmPv-restricted	exact	N1s_0.05	0.10	1	mixed	150	1	preflight pending (pair not built)	2046000	150	30
+C	GmPv-restricted	exact	N1s_0.2	obs	1	mixed	150	1	preflight pending (pair not built)	2050000	150	30
+C	GmPv-restricted	exact	N1s_0.2	0.05	1	mixed	150	1	preflight pending (pair not built)	2048000	150	30
+C	GmPv-restricted	exact	N1s_0.2	0.10	1	mixed	150	1	preflight pending (pair not built)	2049000	150	30
+C	GmPv-restricted	exact	N1sds_0.02	obs	1	mixed	150	1	preflight pending (pair not built)	2053000	150	30
+C	GmPv-restricted	exact	N1sds_0.02	0.05	1	mixed	150	1	preflight pending (pair not built)	2051000	150	30
+C	GmPv-restricted	exact	N1sds_0.02	0.10	1	mixed	150	1	preflight pending (pair not built)	2052000	150	30
+C	GmPv-restricted	exact	N1sds_0.05	obs	1	mixed	150	1	preflight pending (pair not built)	2056000	150	30
+C	GmPv-restricted	exact	N1sds_0.05	0.05	1	mixed	150	1	preflight pending (pair not built)	2054000	150	30
+C	GmPv-restricted	exact	N1sds_0.05	0.10	1	mixed	150	1	preflight pending (pair not built)	2055000	150	30
+C	GmPv-restricted	exact	N1sds_0.2	obs	1	mixed	150	1	preflight pending (pair not built)	2059000	150	30
+C	GmPv-restricted	exact	N1sds_0.2	0.05	1	mixed	150	1	preflight pending (pair not built)	2057000	150	30
+C	GmPv-restricted	exact	N1sds_0.2	0.10	1	mixed	150	1	preflight pending (pair not built)	2058000	150	30
+C	GmPv-restricted	estimator	long	1,q0.9,q0.95	1	null	300	1		2003000	300	60
+C	GmPv-restricted	estimator	bylen	1,q0.9,q0.95	1	null	300	1		2001000	300	60
+C	GmPv-restricted	estimator	bylen	1,q0.9,q0.95	0.5	null	300	1		2000000	300	60
+C	GmPv-restricted	estimator	bylen	1,q0.9,q0.95	2	null	300	1		2002000	300	60
+C	GmPv-restricted	estimator	tlds	1,q0.9,q0.95	1	null	300	1		2011000	300	60
+C	GmPv-restricted	estimator	ng86_bylen	1,q0.9,q0.95	1	null	300	1		2004000	300	60
+C	GmPv-restricted	estimator	spike_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2005000	150	30
+C	GmPv-restricted	estimator	spike_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2006000	150	30
+C	GmPv-restricted	estimator	spike_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2007000	150	30
+C	GmPv-restricted	estimator	spikeds_0.02_3	1,q0.9,q0.95	1	mixed	150	1		2008000	150	30
+C	GmPv-restricted	estimator	spikeds_0.05_3	1,q0.9,q0.95	1	mixed	150	1		2009000	150	30
+C	GmPv-restricted	estimator	spikeds_0.2_3	1,q0.9,q0.95	1	mixed	150	1		2010000	150	30

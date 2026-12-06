@@ -32,6 +32,18 @@ dndsr calculate_dnds -c comparison_file.txt -t 40
 dndsr append_annotations -c comparison_file.txt -t 8
 ```
 
+### Several species, or a file with reversed pairs
+
+A file may list the same two genomes twice, for example `A_v_B` and then `B_v_A`. Every row runs as written unless you add `--unique-pairs`. With it, a row that repeats an earlier genome pair (the same FASTA and GFF files), in either order, is skipped, and its name is reported. A repeated row with its own McDonald-Kreitman inputs (a different `snp_file`, or the same file on the other genome) is kept, so its MK table is written. Pass `--unique-pairs` to every step that reads the file, so that each step skips the same rows:
+
+```
+dndsr extract_cds -c comparison_file.txt -t 8 --unique-pairs
+dndsr calculate_dnds -c comparison_file.txt -t 40 --unique-pairs
+dndsr append_annotations -c comparison_file.txt -t 8 --unique-pairs
+```
+
+Without the flag, a later step stops on the first row that has no dN/dS output, and names it. In a contrast file, name only comparisons that ran.
+
 ## 4. Check before you interpret
 
 - **Look at exclusions** in `<comparison>/<genome>_CDS_qc.tsv`. Many exclusions usually mean an annotation or FASTA problem.
@@ -62,6 +74,42 @@ dndsr dnds_contrast -c comparison_file.txt --contrast-file contrast_file.txt
 
 `dnds_summary` and `dnds_contrast` read `--regions-bed` as BED by default: 0-based start, end not included. Use `--regions-coord gff1` with `dnds_contrast` for 1-based inclusive coordinates.
 
+## 6. McDonald-Kreitman test (disabled in v0.5.0)
+
+> **Disabled in v0.5.0** (project maintainer, 2026-12-03, `docs/dev/DECISIONS.md`). A comparison file with `snp_file` or `snp_side` values stops with a message before any work; remove those values or columns to run the rest of the pipeline. Known defects can give wrong counts without a warning (`docs/dev/channels/mcdonald-kreitman.md`, messages 13-19). The method below is kept for its continued development and is not available to users in this release.
+
+To ask whether selection shapes a gene's polymorphism as well as its divergence, add a within-species SNP set. It must use the coordinates of one of the two genomes in the comparison: the genome FASTA and GFF3 for that side, already in the comparison file, are used to place each SNP in its codon.
+
+**Filter the SNP calls first.** dndsR applies no filtering: it ignores `FILTER`, quality, depth, allele count, and genotypes, so a fixed site or a low-quality call is counted as a polymorphism. Use `bcftools`:
+
+```
+bcftools +fill-tags calls.vcf.gz -- -t AC,AN -Oz -o calls_tagged.vcf.gz   # only if AC/AN are missing
+bcftools view -f PASS -v snps -m2 -M2 -i 'AC>=2 && AC<AN' calls_tagged.vcf.gz -Oz -o snps.vcf.gz
+```
+
+`AC<AN` drops sites fixed for ALT in the sample. `AC>=2` also drops singletons, a frequency filter you choose; use `AC>=1 && AC<AN` to keep them. With a single diploid sample `AN` is 2, so `AC>=2 && AC<AN` keeps nothing: use `AC>=1 && AC<AN`, which keeps its heterozygous sites. See [mcdonald-kreitman.md](../mcdonald-kreitman.md#filter-your-snp-calls-first). Filter BED input the same way before converting it.
+
+Add two columns to the comparison file: `snp_file`, a VCF (`.vcf`, `.vcf.gz`) or BED (`.bed`, `.bed.gz`), and `snp_side`, `query` or `subject`. In a headerless file they are columns 6 and 7.
+
+```
+sp1_v_sp2 data/sp1.fasta data/sp1.gff3 data/sp2.fasta data/sp2.gff3 data/sp1_snps.vcf query
+```
+
+Then run the same commands as before; `calculate_dnds` writes two extra tables.
+
+```
+dndsr calculate_dnds -c comparison_file.txt -t 40
+```
+
+- `<comparison>_mk.tsv`: one row per 1:1 pair, with `pn`, `ps`, `dn`, `ds`, `alpha`, `neutrality_index`, `dos`, `fisher_p`, `fisher_q`.
+- `<comparison>_mk_pooled.tsv`: the same statistics from the summed counts, one row for the whole comparison.
+
+Only bi-allelic SNPs are used: multiallelic records, indels, and genotype columns are ignored. Each site is classed by its allele, as in the original McDonald-Kreitman test: the codon is rebuilt with the ALT base, and the site counts as synonymous (`Ps`) when the amino acid is unchanged and nonsynonymous (`Pn`) when it changes. A VCF carries the ALT already; a BED file needs it in column 4, and is refused without it. Codons carrying a SNP are left out of the divergence counts. dN/dS cached from unchanged inputs skips the test; add `--overwrite` to recompute both.
+
+Before trusting a table, check the run's messages. dndsR stops when no contig of the SNP file matches the chosen genome, when a VCF `##contig` length disagrees with the FASTA, or when more than 10% of REF alleles disagree with the genome. Those checks catch a SNP file from the wrong assembly, but not one that shares contig names and lengths, so confirm the source. Method, counting rules, and limits: [McDonald-Kreitman](../mcdonald-kreitman.md).
+
 ## Re-running
 
-Existing results are kept unless you add `--overwrite`. dndsR tells you when an existing result no longer matches its inputs, using content hashes rather than file dates. Results record their software versions and parameters in `<comparison>_dnds_provenance.json`. Keep that file with your results and report it in your methods.
+From v0.5.0, every step except `calculate_dnds` (and the phylogenetic engines) recomputes its outputs on every run: CDS extraction, annotation, ideograms, enrichment, summaries and contrasts take minutes, and a reused file could have come from other inputs. `calculate_dnds` reuses an existing result only when its record (`<comparison>_dnds_record.json`) shows the same CDS, genomes, annotations, effective settings and software; if anything differs, or the result has no record (an older dndsR, or a run that did not finish), it stops and says what differs. Rerun it with `--overwrite` to recompute. Before using a file dndsR made, every step checks it against its record, and every file it was made from in turn, back to the genomes and GFFs; in batch mode, the records must also name the comparison file's genomes and GFFs. If anything has changed or moved since, the step stops and names the step to rerun. A genome or table that changes while a step runs makes that step publish nothing.
+
+Each output comes with a `*_record.json` beside it: what made it (input hashes, settings, software) and the files it owns. A rerun replaces exactly those files: anything else in the folder is left alone. A file in the way that has no dndsR record (outputs of earlier versions included) stops the run rather than being overwritten: move it, or use a new output folder. A step that finds nothing (no genes left after filtering, no enriched terms) writes a header-only table, and its record says why. Results also record their software versions and parameters in `<comparison>_dnds_provenance.json`. Keep these files with your results and report them in your methods.

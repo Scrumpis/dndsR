@@ -17,18 +17,25 @@ split_comparisons <- function(comparison_file,
   # --- helpers ---------------------------------------------------------------
 
   .read_ws <- function(path, header_try = TRUE) {
-    utils::read.table(path, header = header_try, sep = "", quote = "\"",
+    .read_names_table(path, header = header_try, sep = "", quote = "\"",
                       stringsAsFactors = FALSE, comment.char = "",
                       strip.white = TRUE, blank.lines.skip = TRUE, check.names = FALSE)
   }
   .read_comparisons <- function(x) {
     req <- c("comparison_name","query_fasta","query_gff","subject_fasta","subject_gff")
+    optional <- c("snp_file", "snp_side")
     df1 <- try(.read_ws(x, header_try = TRUE), silent = TRUE)
-    if (!inherits(df1, "try-error") && all(req %in% names(df1))) return(df1[, req, drop = FALSE])
+    if (!inherits(df1, "try-error") && all(req %in% names(df1))) {
+      keep <- c(req, intersect(optional, names(df1)))
+      return(df1[, keep, drop = FALSE])
+    }
     df2 <- .read_ws(x, header_try = FALSE)
     stopifnot(ncol(df2) >= 5)
     names(df2)[1:5] <- req
-    df2[, req, drop = FALSE]
+    if (ncol(df2) >= 6L) names(df2)[6] <- "snp_file"
+    if (ncol(df2) >= 7L) names(df2)[7] <- "snp_side"
+    keep <- c(req, intersect(optional, names(df2)))
+    df2[, keep, drop = FALSE]
   }
   .split_ext <- function(path) {
     # returns list(base_noext, ext_full) preserving composite extensions like .fa.gz or .gff3.gz
@@ -69,7 +76,19 @@ split_comparisons <- function(comparison_file,
                         }
   )
 
-  .split_fasta <- function(fa_path) {
+  # Each input's split files are published together with a record, so files of labels that are
+  # no longer present are retired rather than left looking current.
+  .split_published <- function(path, fun) {
+    .publish_scope(dir = dirname(path), record_file = file.path(dirname(path), paste0(basename(path), "_split_record.json")),
+                   step = "split_comparisons", inputs = c(source = path),
+                   settings = list(mode = mode, custom_regex = custom_regex, case_insensitive = case_insensitive),
+                   expr = fun(path))
+  }
+
+  .split_fasta <- function(fa_path) .split_published(fa_path, .split_fasta_work)
+  .split_gff <- function(gff_path) .split_published(gff_path, .split_gff_work)
+
+  .split_fasta_work <- function(fa_path) {
     if (!file.exists(fa_path)) stop("FASTA not found: ", fa_path)
     x <- Biostrings::readDNAStringSet(fa_path)
     # Sequence names end at the first space; the rest of a FASTA header is a description.
@@ -82,13 +101,13 @@ split_comparisons <- function(comparison_file,
     for (L in lab_set) {
       idx <- which(labs == L)
       out <- file.path(dirname(fa_path), sprintf("%s_%s%s", se$base, L, se$ext))
-      Biostrings::writeXStringSet(x[idx], filepath = out, compress = grepl("\\.gz$", se$ext, ignore.case = TRUE))
+      Biostrings::writeXStringSet(x[idx], filepath = .out(out), compress = grepl("\\.gz$", se$ext, ignore.case = TRUE))
       out_files <- c(out_files, out)
     }
     list(labels = lab_set, files = out_files)
   }
 
-  .split_gff <- function(gff_path) {
+  .split_gff_work <- function(gff_path) {
     if (!file.exists(gff_path)) stop("GFF not found: ", gff_path)
     lines <- readLines(gff_path)
     is_comment <- startsWith(lines, "#")
@@ -107,7 +126,7 @@ split_comparisons <- function(comparison_file,
       keep <- which(labs == L)
       out_lines <- c(lines[is_comment], data_lines[keep])  # keep all comments + only data lines with this label
       out <- file.path(dirname(gff_path), sprintf("%s_%s%s", se$base, L, se$ext))
-      writeLines(out_lines, out, useBytes = TRUE)
+      writeLines(out_lines, .out(out), useBytes = TRUE)
       out_files <- c(out_files, out)
     }
     list(labels = lab_set, files = out_files)
@@ -118,6 +137,7 @@ split_comparisons <- function(comparison_file,
   # --- main ------------------------------------------------------------------
 
   df <- .read_comparisons(comparison_file)
+  .mk_release_gate(df)
   out_rows <- list()
 
   for (i in seq_len(nrow(df))) {
@@ -160,7 +180,7 @@ split_comparisons <- function(comparison_file,
     sgff_map <- map_outfile(sgff, s_labels)
 
     for (L in both) {
-      out_rows[[length(out_rows) + 1]] <- data.frame(
+      row <- data.frame(
         comparison_name = paste0(comp, "_", L),
         query_fasta     = qfa_map[[L]],
         query_gff       = qgff_map[[L]],
@@ -168,10 +188,29 @@ split_comparisons <- function(comparison_file,
         subject_gff     = sgff_map[[L]],
         stringsAsFactors = FALSE
       )
+      # A whole-assembly SNP file stays valid for each split genome: coordinates are
+      # unchanged, and SNPs on contigs that a split file lacks are dropped (with a note)
+      # when the comparison runs.
+      if ("snp_file" %in% names(df)) row$snp_file <- as.character(df$snp_file[i])
+      if ("snp_side" %in% names(df)) row$snp_side <- as.character(df$snp_side[i])
+      out_rows[[length(out_rows) + 1]] <- row
     }
   }
 
-  if (!length(out_rows)) stop("No split comparisons produced.")
+  comp_dir <- dirname(comparison_file)
+  comp_se  <- .split_ext(comparison_file)
+  out_path <- file.path(comp_dir, sprintf("%s_split%s", comp_se$base, comp_se$ext))
+  publish_list <- function(lines_writer) {
+    .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, paste0(basename(out_path), "_record.json")),
+                   step = "split_comparisons", inputs = c(comparison_file = comparison_file),
+                   settings = list(mode = mode, custom_regex = custom_regex, case_insensitive = case_insensitive),
+                   expr = lines_writer(.out(out_path)))
+  }
+  if (!length(out_rows)) {
+    # Replace any earlier split list with an empty one, so it cannot be used by mistake.
+    publish_list(function(f) writeLines(character(0), f))
+    stop("No split comparisons produced (", out_path, " is now empty).")
+  }
 
   out_df <- do.call(rbind, out_rows)
 
@@ -180,17 +219,15 @@ split_comparisons <- function(comparison_file,
   out_df$query_gff     <- .dq(out_df$query_gff)
   out_df$subject_fasta <- .dq(out_df$subject_fasta)
   out_df$subject_gff   <- .dq(out_df$subject_gff)
+  if ("snp_file" %in% names(out_df)) out_df$snp_file <- .dq(out_df$snp_file)
 
   # write new comparison file next to the original, with "_split" inserted before extension
-  comp_dir <- dirname(comparison_file)
-  comp_se  <- .split_ext(comparison_file)
-  out_path <- file.path(comp_dir, sprintf("%s_split%s", comp_se$base, comp_se$ext))
-  utils::write.table(out_df,
-                     file = out_path,
-                     sep = "\t",
-                     quote = FALSE,     # don't auto-quote anything
-                     row.names = FALSE,
-                     col.names = FALSE) # headerless
+  publish_list(function(f) utils::write.table(out_df,
+                                              file = f,
+                                              sep = "\t",
+                                              quote = FALSE,     # don't auto-quote anything
+                                              row.names = FALSE,
+                                              col.names = FALSE)) # headerless
 
   message("Wrote split comparison file: ", out_path)
   invisible(out_path)

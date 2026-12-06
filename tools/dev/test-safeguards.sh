@@ -21,11 +21,15 @@ if git merge-base --is-ancestor main dev; then
   git push -q origin main
 fi
 
-# Copy the current (possibly uncommitted) safeguards into the clone.
-mkdir -p tools .claude
+# The fixture's files are the checkout's tracked files as they are now (uncommitted edits
+# included), not dev's: the push hook validates the skill against DESCRIPTION, R/cli_*.R and every
+# document the skill links, so on a feature or release branch any file left from dev (a newer
+# DESCRIPTION, tutorials for commands the branch lacks) would make every allowed push fail.
+git rm -rqf .
+(cd "$root" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf -
+# Then untracked new safeguard and skill files, if any.
 cp -a "$root/tools/dev" tools/
-cp -a "$root/skills" "$root/.agents" .; cp -a "$root/.claude/skills" .claude/; cp "$root/.gitignore" .
-mkdir -p docs/tutorials; cp -a "$root/docs/tutorials/." docs/tutorials/
+cp -a "$root/skills" .
 git add -A; git commit -qm "test fixture"
 git push -q origin dev
 cp tools/dev/githooks/* tools/dev/check-public-safe.sh .git/hooks/
@@ -82,6 +86,20 @@ blocked "commit a transcript"         commit_file session.jsonl '{}'
 allowed "commit on dev"               git commit -q --allow-empty -m "allowed"
 allowed "software with Skill-Impact"  software -m "Skill-Impact: none - test"
 allowed "fast-forward push to dev"    git push -q origin dev
+# Feature branches for pull requests (PR #8): create and fast-forward only.
+allowed "create a feat/* branch"      git push -q origin HEAD:refs/heads/feat/test
+git commit -q --allow-empty -m "feature work"
+allowed "fast-forward push to feat/*" git push -q origin HEAD:refs/heads/feat/test
+blocked "force-push older feat/*"     git push -q -f origin HEAD~1:refs/heads/feat/test
+blocked "delete remote feat/*"        git push -q origin :refs/heads/feat/test
+blocked "push to another branch"      git push -q origin HEAD:refs/heads/other
+# The other temporary branches (docs/dev/BRANCHES.md) follow the same rules as feat/*.
+allowed "create a release/v* branch"  git push -q origin HEAD:refs/heads/release/v9.9.9
+allowed "create a fix/* branch"       git push -q origin HEAD:refs/heads/fix/test
+blocked "force-push older release/v*" git push -q -f origin HEAD~1:refs/heads/release/v9.9.9
+blocked "delete remote fix/*"         git push -q origin :refs/heads/fix/test
+blocked "push release/ without v"     git push -q origin HEAD:refs/heads/release/next
+git reset -q --hard origin/dev
 allowed "fetch"                       git fetch -q origin
 allowed "pack-refs"                   git pack-refs --all
 allowed "gc"                          git gc -q
@@ -109,7 +127,9 @@ allowed "follow the maintainer's merge" git pull -q --ff-only origin dev
 [ -s .audit/git-events.tsv ] && ok "commit and push events logged" || no "git events not logged"
 
 # The hooks that are really installed in this repository must match their sources.
-real=$(git -C "$root" rev-parse --absolute-git-dir)/hooks
+# Hooks live in the common git directory, which every worktree shares; --absolute-git-dir would
+# name a worktree's private folder (.git/worktrees/<name>), which has no hooks.
+real=$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)/hooks
 for f in "$root"/tools/dev/githooks/* "$root"/tools/dev/check-public-safe.sh; do
   cmp -s "$f" "$real/$(basename "$f")" && ok "installed: $(basename "$f")" || no "stale or missing hook, run tools/dev/setup.sh: $(basename "$f")"
 done

@@ -24,6 +24,17 @@ test_that("the user-facing example check passes", {
   expect_gte(nrow(checks), 13L)
 })
 
+test_that("per-pair reliability flags are written beside an unchanged table", {
+  flags <- utils::read.delim("example_AvB/example_AvB_dnds_reliability.tsv", stringsAsFactors = FALSE)
+  expect_identical(paste(flags$query_id, flags$subject_id), paste(result$query_id, result$subject_id))
+  # The dN/dS table keeps orthologr's columns; the flags are not added to it.
+  expect_false(any(c("flags", "codons_compared") %in% names(result)))
+  # g01 is identical and g03 has only nonsynonymous changes (designed): no synonymous difference.
+  f <- function(p) flags$flags[sub("^spA_", "", flags$query_id) == p]
+  expect_match(f("g01"), "few_synonymous_differences"); expect_match(f("g03"), "few_synonymous_differences")
+  expect_equal(flags$syn_differences[sub("^spA_", "", flags$query_id) == "g09"], 40)   # ng86.py: 40
+})
+
 test_that("the user-facing example check catches wrong results", {
   dir.create("broken")
   file.copy("truth", "broken", recursive = TRUE)
@@ -41,6 +52,13 @@ test_that("the example can be copied, once", {
   expect_true(file.exists(file.path(folder, "comparison_file.txt")))
   expect_error(suppressMessages(dndsr_example(folder)), "already")
   expect_error(verify_example(tempdir()), "No results")
+})
+
+test_that("verify_example refuses results from another dN/dS method", {
+  dir <- withr::local_tempdir(); cmp <- file.path(dir, "example_AvB"); dir.create(cmp)
+  writeLines("query_id\tsubject_id\tdN\tdS\tdNdS", file.path(cmp, "example_AvB_dnds.tsv"))
+  jsonlite::write_json(list(dnds_method = "YN"), file.path(cmp, "example_AvB_dnds_provenance.json"), auto_unbox = TRUE)
+  expect_error(verify_example(dir), "calculated with dnds_method YN")
 })
 
 test_that("every written CDS matches the designed sequence exactly", {
@@ -122,15 +140,25 @@ test_that("a provenance record identifies the inputs", {
   expect_match(.provenance_mismatch("does-not-exist.json", "a", "b"), "older dndsR")
 })
 
-test_that("existing outputs without a QC table are not reused", {
+test_that("existing CDS outputs are never reused: extraction is always done afresh", {
   dir.create("stale")
   writeLines(c(">spA_g01", "ACGT"), "stale/spA_CDS.fasta")
   writeLines(c(">spB_g01", "ACGT"), "stale/spB_CDS.fasta")
-  expect_message(
-    extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = "."),
-    "Regenerating"
-  )
+  # Files of the outputs' names without a record (here a FASTA, and a QC table with the header
+  # dndsR writes): refused, unchanged. A schema is not provenance.
+  writeLines(c("id\ttranscript\tn_isoforms\tlength_nt\tmultiple_of_3\tinternal_stop\twritten", "spA_g01\tt\t1\t4\tFALSE\tNA\tTRUE"),
+             "stale/spA_CDS_qc.tsv")
+  expect_error(suppressMessages(extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = ".")),
+               "does not list unchanged")
+  expect_identical(readLines("stale/spA_CDS.fasta"), c(">spA_g01", "ACGT"))
+  # Once the user moves them, extraction runs.
+  file.rename("stale/spA_CDS.fasta", "stale/moved_by_user.fasta"); file.rename("stale/spA_CDS_qc.tsv", "stale/moved_qc.tsv")
+  suppressMessages(extract_cds(comparison_name = "stale", query_fasta = "spA.fasta", query_gff = "spA.gff3", output_dir = "."))
   expect_gt(file.info("stale/spA_CDS.fasta")$size, 1000)
+  expect_true(file.exists("stale/spA_CDS_record.json"))
+  # Unrelated files in the folder are left alone.
+  expect_identical(readLines("stale/spB_CDS.fasta"), c(">spB_g01", "ACGT"))
+  expect_identical(readLines("stale/moved_by_user.fasta"), c(">spA_g01", "ACGT"))
 })
 
 test_that("proteins can be exported and match the CDS", {

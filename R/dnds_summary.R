@@ -8,9 +8,8 @@
 #'
 #' @keywords internal
 .read_ws <- function(path, header_try = TRUE) {
-  utils::read.table(path,
-                    header           = header_try,
-                    sep              = "",
+  .read_names_table(path,
+                    header           = header_try,                    sep              = "",
                     quote            = "\"",
                     stringsAsFactors = FALSE,
                     comment.char     = "",
@@ -249,6 +248,10 @@
 #' @param ci_method One of "normal" (mean +/- 1.96*SE) or "bootstrap" for 95% CI.
 #' @param n_boot Number of bootstrap resamples if ci_method = "bootstrap" (default 1000).
 #'
+#' @param unique_pairs Logical. In batch mode, skip the comparisons that
+#'   `calculate_dnds(unique_pairs = TRUE)` skips: a later row naming the same two
+#'   genomes, in either order, with no McDonald-Kreitman inputs of its own. Pass the
+#'   same value to every step of one analysis. Default `FALSE`, which uses every row.
 #' @return Invisibly, in single mode: path to summary TSV.
 #'         In batch mode: vector of summary TSV paths.
 #' @export
@@ -265,7 +268,8 @@ dnds_summary <- function(dnds_annot_file = NULL,
                          max_dnds         = 10,
                          make_plots       = TRUE,
                          ci_method        = c("normal", "bootstrap"),
-                         n_boot           = 1000) {
+                         n_boot           = 1000,
+                         unique_pairs = FALSE) {
 
   ci_method <- match.arg(ci_method)
   sides     <- match.arg(sides, choices = c("query", "subject"), several.ok = TRUE)
@@ -305,7 +309,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
       )
 
     ggplot2::ggsave(
-      filename = file.path(comp_dir, paste0(comp_name, "_dnds_global_hist.pdf")),
+      filename = .out(file.path(comp_dir, paste0(comp_name, "_dnds_global_hist.pdf"))),
       plot     = gg_hist,
       width    = 6,
       height   = 4
@@ -322,7 +326,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
       )
 
     ggplot2::ggsave(
-      filename = file.path(comp_dir, paste0(comp_name, "_dnds_global_ecdf.pdf")),
+      filename = .out(file.path(comp_dir, paste0(comp_name, "_dnds_global_ecdf.pdf"))),
       plot     = gg_ecdf,
       width    = 6,
       height   = 4
@@ -355,7 +359,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
         )
 
       ggplot2::ggsave(
-        filename = file.path(comp_dir, paste0(comp_name, "_regional_dnds_", sd, "_violin.pdf")),
+        filename = .out(file.path(comp_dir, paste0(comp_name, "_regional_dnds_", sd, "_violin.pdf"))),
         plot     = gg,
         width    = 5,
         height   = 4
@@ -372,7 +376,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
         )
 
       ggplot2::ggsave(
-        filename = file.path(comp_dir, paste0(comp_name, "_regional_dnds_", sd, "_hist_overlay.pdf")),
+        filename = .out(file.path(comp_dir, paste0(comp_name, "_regional_dnds_", sd, "_hist_overlay.pdf"))),
         plot     = gg2,
         width    = 6,
         height   = 4
@@ -388,7 +392,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
     }
     if (!file.exists(in_file)) stop("Annotated dN/dS file not found: ", in_file)
 
-    d_raw <- utils::read.table(in_file,
+    d_raw <- .read_id_table(in_file,
                                sep = "\t",
                                header = TRUE,
                                stringsAsFactors = FALSE,
@@ -397,10 +401,18 @@ dnds_summary <- function(dnds_annot_file = NULL,
                                check.names = FALSE)
     d_raw <- .clean_colnames(d_raw)
 
-    if (!nrow(d_raw)) {
-      warning("No rows in file for ", comp_name)
-      return(character(0))
+    summary_cols <- c("comparison", "scope", "side", "region_status", "n_total", "n_kept", "n_removed_na", "n_removed_ge_max",
+                      "max_dnds", "n", "mean_dnds", "median_dnds", "sd_dnds", "se_dnds", "ci_lower", "ci_upper", "p_value")
+    out_tsv <- file.path(comp_dir, paste0(comp_name, "_dnds_summary.tsv"))
+    # No result is still a result: a header-only table, and the counts in the record.
+    empty <- function(reason, n_total) {
+      warning(reason, " for ", comp_name, "; wrote a header-only ", basename(out_tsv), call. = FALSE)
+      utils::write.table(stats::setNames(data.frame(matrix(nrow = 0, ncol = length(summary_cols))), summary_cols), file = .out(out_tsv),
+                         sep = "\t", quote = FALSE, row.names = FALSE)
+      .record_counts(status = reason, n_total = n_total, n_kept = 0L)
+      out_tsv
     }
+    if (!nrow(d_raw)) return(empty("No rows in file", 0L))
     if (!"dNdS" %in% names(d_raw)) {
       stop("Missing required column 'dNdS' in: ", in_file)
     }
@@ -413,10 +425,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
     # Apply filtering
     d <- .filter_dnds(d_raw, filter_expr = filter_expr, max_dnds = max_dnds)
 
-    if (!nrow(d)) {
-      warning("No rows after filtering for ", comp_name)
-      return(character(0))
-    }
+    if (!nrow(d)) return(empty("No rows after filtering", n_total))
 
     # Always plot global patterns (if requested)
     if (make_plots) .plot_global(d, comp_name, comp_dir)
@@ -507,16 +516,28 @@ dnds_summary <- function(dnds_annot_file = NULL,
 
     summary_df <- do.call(rbind, res_list)
 
-    out_tsv <- file.path(comp_dir, paste0(comp_name, "_dnds_summary.tsv"))
-    utils::write.table(summary_df, file = out_tsv, sep = "\t",
+    utils::write.table(summary_df, file = .out(out_tsv), sep = "\t",
                        quote = FALSE, row.names = FALSE)
+    .record_counts(status = "summarized", n_total = n_total, n_kept = nrow(d))
 
     out_tsv
+  }
+
+  summary_settings <- list(max_dnds = max_dnds, filter_expr = if (is.null(filter_expr)) NULL else paste(deparse(filter_expr), collapse = " "),
+                           regions_bed = if (is.character(regions_bed)) regions_bed else if (is.null(regions_bed)) NULL else .data_identity(regions_bed),
+                           region_seq_col = region_seq_col, region_start_col = region_start_col, region_end_col = region_end_col,
+                           region_name_col = region_name_col, sides = sides, ci_method = ci_method, n_boot = n_boot,
+                           make_plots = isTRUE(make_plots))
+  .summary_unit <- function(comp_name, comp_dir, in_file) {
+    .publish_scope(dir = comp_dir, record_file = file.path(comp_dir, paste0(comp_name, "_dnds_summary_record.json")), step = "dnds_summary",
+                   inputs = c(table = in_file, regions = if (is.character(regions_bed)) regions_bed else NA_character_),
+                   settings = summary_settings, expr = .summarize_one(comp_name, comp_dir, in_file = in_file))
   }
 
   # Batch vs single
   if (!is.null(comparison_file)) {
     df   <- .read_comparisons(comparison_file)
+    df   <- .drop_comparisons(df, .unique_pairs_skip(comparison_file, unique_pairs, "dnds_summary"))
     outs <- character(0)
 
     for (i in seq_len(nrow(df))) {
@@ -524,8 +545,12 @@ dnds_summary <- function(dnds_annot_file = NULL,
       comp_dir <- file.path(output_dir, comp)
       dir.create(comp_dir, showWarnings = FALSE, recursive = TRUE)
 
-      one <- tryCatch(
-        .summarize_one(comp, comp_dir),
+      one <- tryCatch({
+        in_file <- file.path(comp_dir, paste0(comp, "_dnds_annot.tsv"))
+        .check_record(in_file, .record_of_table(in_file, comp_dir, comp), rerun = "append_annotations with this comparison file",
+                      expect = .genome_expect(df, i), step = "append_annotations")
+        .summary_unit(comp, comp_dir, in_file)
+      },
         error = function(e) {
           warning(sprintf("Skipping comparison '%s' (dir: %s): %s",
                           comp, comp_dir, conditionMessage(e)),
@@ -550,7 +575,7 @@ dnds_summary <- function(dnds_annot_file = NULL,
 
   comp_dir  <- dirname(dnds_annot_file)
   comp_name <- sub("_dnds_annot\\.tsv$", "", basename(dnds_annot_file))
-  out       <- .summarize_one(comp_name, comp_dir, in_file = dnds_annot_file)
+  out       <- .summary_unit(comp_name, comp_dir, dnds_annot_file)
   message("dN/dS summary complete for: ", dnds_annot_file)
   invisible(out)
 }

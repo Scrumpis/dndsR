@@ -42,13 +42,14 @@
 #' Options whose values are lists, written with commas (for example `--sides query,subject`)
 #' @keywords internal
 .cli_list_options <- c(
-  "sides", "ontologies", "focal_sides", "dedup_keys", "exclude_terms", "term_blocklist", "term_seps", "terms"
+  "sides", "ontologies", "focal_sides", "dedup_keys", "exclude_terms", "term_blocklist", "term_seps", "terms", "extra_seeds",
+  "models", "omega_starts"
 )
 
 #' Options whose values are names or paths and must stay exactly as typed
 #' @keywords internal
 .cli_text_option <- function(key) {
-  key %in% c("comparison_name", "custom", "filter_expr", "pattern", "term_type") ||
+  key %in% c("comparison_name", "custom", "filter_expr", "pattern", "term_type", "out_prefix", "chr_strip_leading", "chr_strip_trailing") ||
     grepl("(_file|_fasta|_gff|_seq|_dir|_bed|_path|_regex|_suffix|_pattern|_name)$", key)
 }
 

@@ -1,11 +1,14 @@
 # A clean conda install, following INSTALL.md, then the example.
 name: install
 
+# Runs on dev, on temporary branches (feat/*, fix/*, release/v*; docs/dev/BRANCHES.md), on pull
+# requests into dev or main, and by hand (workflow_dispatch), so a branch is tested before it is merged.
 on:
   push:
-    branches: [dev]
+    branches: [dev, 'feat/**', 'fix/**', 'release/**']
   pull_request:
-    branches: [main]
+    branches: [main, dev]
+  workflow_dispatch:
 
 permissions: read-all
 

@@ -1,0 +1,12 @@
+method	worst_null_rate_q095
+cmh_10x10	0.3
+fisher	1
+goglm	1
+goseq_both	0.12
+goseq_len	0.89
+pb_floor	0.11
+pb_floor05	0.11
+pb_floor20	0.08
+pb_gam	0.12
+pb_len	0.75
+pb_rich	0.07
