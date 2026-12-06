@@ -2,6 +2,12 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-06 (release): digest follow-up merged; supplemental skill tarball
+
+- **Verified:** PR #12 held only `3247b86`, `e874c98`, `dc03b65` (19 files, no package code); every check passed. Merged as `20c9e09` (parents `4f64003`, `dc03b65`), tree equal to `dc03b65`. On `main` at `20c9e09`, R-CMD-check (5 platforms), container, regression, install and skill all passed, started by the push; all five badges read "passing", so none needed a manual run. `v0.5.0` unchanged (tag object `55e6ea9`, on `4f64003`).
+- **Done (maintainer's instruction, DECISIONS):** built `dndsr-skill-v0.5.0-20c9e09.tar.gz` from `20c9e09:skills/dndsr` (SHA-256 `24b61e2f5cf2c881f0ab8a06012908f6cafa36f33e81604305dfb460d5d89a11`; two builds identical). Checked: each file's git blob equals the commit's; only digest `sha256:c8af2361…`; no v0.4.0 digest; `validate-skill.R` OK on the 20c9e09 tree with the unpacked skill; package code identical between `4f64003` and `20c9e09`. Release description drafted to separate the original artifact from the install-ready skill.
+- **Not done:** GitHub release, Zenodo DOI (gates 5 and 6, the maintainer's).
+
 ## 2026-12-06 (release): image published; digest follow-up prepared
 
 - **Verified:** publish run 47613779021 succeeded (every step). Digest `sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4` from the Docker Hub tag API and the registry manifest; no `latest`. Pulled by digest (Slurm 22410068): labels `v0.5.0`, revision `4f64003`; dndsR 0.5.0, R 4.6.2, HyPhy 2.5.103, codeml, KaKs_Calculator, DIAMOND 2.1.14, MAFFT. Tutorial with Singularity 4.1.2 and Apptainer 1.5.4: 14 of 14 each. Package tests in the image: 355/0/0/0. R tutorials in the image (22410125).
