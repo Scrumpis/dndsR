@@ -11,7 +11,7 @@ Verified by reading the code on `dev`:
 - `calculate_dnds()` wraps `orthologr::dNdS()`. Its defaults are `aligner = "diamond"`, `sensitivity_mode = "fast"`, and `dnds_method = "Comeron"`, which stays the default for v0.3.0.
 - The published image (v0.2.0) holds dependencies only: `tools/dndsr-install` installs dndsR from the clone into a host R library and creates a `dndsr` shim that runs it in the container. `tools/Dockerfile` now also installs dndsR in the image, for future releases.
 - Tests are in `tests/testthat/`. Expected values come from outside dndsR. `dndsr verify_example` is the user-facing check. `tools/dev/regression.sh` runs the whole pipeline on a small public real-genome fixture (`tools/dev/fixtures/`) in minutes. Whole-genome comparisons are in `tools/dev/validation/`, and are rerun before a release or after a core change, not for routine changes: [docs/dev/TESTING.md](docs/dev/TESTING.md).
-- Workflows in `.github/workflows/` run on `dev` and pull requests. `publish.yaml` publishes only from approved tags, and is off until enabled.
+- Workflows in `.github/workflows/` run on `dev`, temporary branches, pull requests, and pushes to `main` (the five test workflows; `docs/dev/TESTING.md`). `publish.yaml` publishes only from approved tags, and is off until enabled.
 
 Validation evidence and its limits are in `docs/validation/`. Say which claims you verified and which are assumptions.
 

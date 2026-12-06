@@ -1,6 +1,6 @@
 # dndsR 0.5.0 release notes
 
-Draft until tagged. Fill in the image digest once the publish workflow has run. Full list of changes: [NEWS.md](../../NEWS.md).
+Full list of changes: [NEWS.md](../../NEWS.md).
 
 **Upgrade if you used v0.2.0 to v0.4.0.** Silent data-integrity defects in those versions could mix up genes, genomes or names while a run reported success. They are fixed here, but upgrading does not repair files already written: [advisory](../advisories/gene-id-integrity.md). A separate v0.4.1 was planned and not released; its fixes are all in v0.5.0.
 
@@ -37,4 +37,4 @@ Draft until tagged. Fill in the image digest once the publish workflow has run. 
 
 ## Install
 
-See [INSTALL.md](../../INSTALL.md). Image digest: fill in at release.
+See [INSTALL.md](../../INSTALL.md). Image: `scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4`, built and tested by the publish workflow from the `v0.5.0` tag (`4f64003`).

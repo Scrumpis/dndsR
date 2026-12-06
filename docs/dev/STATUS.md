@@ -2,7 +2,7 @@
 
 Update this at the end of each substantive session. Identify things by commit and hash, not by date.
 
-**Phase:** v0.4.0 is public: tag on `main` at `957cfe1` (merge of PR #4), image `scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da`, version DOI 10.5281/zenodo.23903253 (concept DOI 10.5281/zenodo.23879469, used in `README.md` and `CITATION.cff`, resolves to the latest). Its software trees (`R`, `inst`, `NAMESPACE`, `DESCRIPTION`) are identical to `5983405`. `dev` names the v0.4.0 image. Checkpoints are in [PROGRESS.md](PROGRESS.md).
+**Phase:** v0.5.0 is tagged (`v0.5.0`, annotated, on `main` at `4f64003`, the merge of PR #11) and its image is published: `scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4` (publish run 47613779021). GitHub release and Zenodo DOI pending. Before it: v0.4.0 is public: tag on `main` at `957cfe1` (merge of PR #4), image `scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da`, version DOI 10.5281/zenodo.23903253 (concept DOI 10.5281/zenodo.23879469, used in `README.md` and `CITATION.cff`, resolves to the latest). Its software trees (`R`, `inst`, `NAMESPACE`, `DESCRIPTION`) are identical to `5983405`. `dev` names the v0.4.0 image. Checkpoints are in [PROGRESS.md](PROGRESS.md).
 
 ## Identity
 
@@ -15,7 +15,8 @@ dndsR is a real R package, fit for CRAN one day, and a containerized CLI, for pe
 | `v0.2.0` | `b8ea5ff` | Prerelease |
 | `v0.3.0` | `d5f4b21` | Release, image `sha256:feb5e4b1` |
 | `v0.4.0` | `957cfe1` | Release, image `sha256:f1b42d9d` |
-| `main` | `957cfe1` | `v0.4.0` |
+| `v0.5.0` | `4f64003` | Release, image `sha256:c8af2361`; GitHub release and DOI pending |
+| `main` | `4f64003` | `v0.5.0` |
 | `dev` | See `git log` | `main` was merged into it at `3f86d42`, by the maintainer. **The one development branch** since the merge of `feat/lineage-selection` at `1a82531` ([BRANCHES.md](BRANCHES.md)) |
 | `feat/lineage-selection` | `0a26408` (= `origin`) | Temporary, fully merged into `dev` at `1a82531`. Retire (maintainer deletes it) once consolidated `dev` passes GitHub CI and the integration is verified |
 | `release/v0.4.1` | `2b808cf` (= `origin`) | **Archived contingency branch** (maintainer, 2026-12-03): not published, not merged into `main` or `dev`, not retired. Its fixes ship in v0.5.0 from `dev` |
@@ -33,7 +34,9 @@ Maintainer, 2026-12-04, latest (DECISIONS): ship all four lineage commands; no n
   - **Seeding wording corrected** (maintainer authorization 2026-12-05, DECISIONS): the methods doc, NEWS, test comments and the `reproducibility` text of `phylo_branch_omega`'s provenance now say codeml seeds itself from `/dev/urandom`, the clock only as a fallback, with no option to set or record the seed. Text only: no number, criterion or output structure changed.
   - **Final tree validated:** the full suite under the 4-CPU, 16 GB emulation gave 355/0/0/0 (peak 9.19 GiB), and `check.sh` gave 355/0/0/0.
   - **CI at `45b1f93`: every workflow passed**, macOS R-CMD-check and container included (RELEASE-READINESS). The release notes' CI line is filled in.
-  - **Next:** the maintainer pushes the release-notes commit, opens the PR `dev` to `main` (none was open on 2026-12-05) and, if GitHub requires it, uses "Update branch" (merge of `main`, no file change). Every required check must then pass on the PR's final head before the merge.
+  - **PR #11 merged** (2026-12-06, merge commit `4f64003`, maintainer): `main`'s tree equals `9bd1ba0`'s (`3bf92cb2`), the release candidate on which every required check passed. **Tagged** `v0.5.0` (annotated, on `4f64003`; pushed by the maintainer with a one-time, recorded hook bypass, DECISIONS 2026-12-06). `publish.yaml`'s checks verified against the tag (versions, on `main`, no `v0.5.0` on Docker Hub); its run waits for approval in `dockerhub-release`. Next gate: that approval.
+  - **Image published** (gate 3, maintainer approval, 2026-12-06): run 47613779021 passed every step (checks, build, container checks, push of `v0.5.0` only, digest, artifact `release-v0.5.0`). Digest `sha256:c8af2361…` confirmed on Docker Hub and the registry; no `latest`. Pulled by digest: label revision `4f64003`, dndsR 0.5.0; tutorial with Singularity and Apptainer 14/14; package tests in the image 355/0/0/0. **Digest follow-up** on `dev` (gate 4): user documents and skill name the new digest; with it go the CI-trigger and badge commit `3247b86` and the release records. Next: PR `dev` to `main`, then the GitHub release (gate 5) and DOI.
+  - **CI on pushes to `main`** (maintainer, 2026-12-06, DECISIONS): all five test workflows now also run on pushes to `main`, and the README shows their `main` badges and a software-validation section. On `dev`, not in `v0.5.0`: it reaches `main` with the next pull request, for example the digest follow-up.
   - Merging `main` into `dev`: the agent's attempt was refused by the project's own safeguards (Claude Code guard and `reference-transaction` hook), as designed. The maintainer will use the PR's "Update branch" on GitHub; the merge changes no file (`957cfe1`'s tree equals `5dd3346`, already in `dev`).
   - Rulesets read on 2026-12-04: `protect_main` (0 approvals; required checks R-CMD-check, validate, conda, build-and-test), `protect_tags` and `protect_dev` are active.
   - Then: open the PR, merge, tag `v0.5.0`, approve `publish.yaml`, open the digest follow-up PR, publish the GitHub release, and get the Zenodo DOI ([RELEASE.md](RELEASE.md) "Publish, once authorized"). Each step is the maintainer's to authorize.

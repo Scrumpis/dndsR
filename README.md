@@ -1,6 +1,10 @@
 # dndsR
 <!-- badges: start -->
-[![R-CMD-check](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml)
+[![R-CMD-check](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/R-CMD-check.yaml?query=branch%3Amain)
+[![container](https://github.com/Scrumpis/dndsR/actions/workflows/container.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/container.yaml?query=branch%3Amain)
+[![regression](https://github.com/Scrumpis/dndsR/actions/workflows/regression.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/regression.yaml?query=branch%3Amain)
+[![install](https://github.com/Scrumpis/dndsR/actions/workflows/install.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/install.yaml?query=branch%3Amain)
+[![skill](https://github.com/Scrumpis/dndsR/actions/workflows/skill.yaml/badge.svg?branch=main)](https://github.com/Scrumpis/dndsR/actions/workflows/skill.yaml?query=branch%3Amain)
 [![DOI](https://zenodo.org/badge/927389986.svg)](https://doi.org/10.5281/zenodo.23879469)
 <!-- badges: end -->
 
@@ -20,12 +24,12 @@
 
 ## Quick start
 
-On Linux with Singularity or Apptainer (replace `singularity` with `apptainer` if needed). This takes a few minutes and a 1.3 GB download. The commands install into your home directory. Until the v0.5.0 image is published and its digest added here, the digest below is the v0.4.0 image: it runs every pairwise command, but has neither HyPhy (for `phylo_busted`) nor KaKs_Calculator (for `--dnds-method` other than Comeron).
+On Linux with Singularity or Apptainer (replace `singularity` with `apptainer` if needed). This takes a few minutes and a 1.3 GB download. The commands install into your home directory.
 
 ```
 git clone --branch v0.5.0 https://github.com/Scrumpis/dndsR
 cd dndsR
-singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da
+singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
 tools/dndsr-install install --engine singularity --sif dndsr.sif
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -37,6 +41,18 @@ dndsr verify_example
 ```
 
 The last command checks your results against independently established values and should end with `All 14 example checks passed.`
+
+## Software validation
+
+Every change is tested in CI before it is merged into `main`, and again on `main` after the merge (badges above; [testing strategy](docs/dev/TESTING.md)):
+
+- **R-CMD-check**: `R CMD check` on Linux (R release, devel and the previous release), macOS and Windows.
+- **container**: builds the release image from a clean checkout and, with every external program installed, runs the whole test suite (a skipped test fails the run), both R tutorials, and the documented installer, under Docker and Apptainer.
+- **regression**: the full pipeline on 542 + 549 public *Arabidopsis* genes, compared byte for byte with a committed baseline.
+- **install**: a clean conda install following [INSTALL.md](INSTALL.md), then the bundled example.
+- **skill**: checks that the AI-agent skill and the tutorials agree with the code.
+
+Expected values in the tests come from outside dndsR: hand calculation, and PAML, KaKs_Calculator and HyPhy run directly. Whole-genome comparisons with the previous release are rerun before a release that changes core code or dependencies. Evidence and its limits: [validation](docs/validation/README.md).
 
 ## Documentation
 

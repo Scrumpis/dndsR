@@ -7,7 +7,7 @@
 | Conda or micromamba | R use on Linux, including HPC, with prebuilt packages | Tested from scratch on Linux |
 | Native R from CRAN and Bioconductor | When you manage your own R and system libraries | Failed on the tested HPC module; see below |
 
-The published image holds dependencies. `tools/dndsr-install` installs dndsR from your clone into a home-directory R library, so keep the clone in place. Until the v0.5.0 image is published and its digest added here, the digest in these instructions is the v0.4.0 image: it runs every pairwise command, but has neither HyPhy (for `phylo_busted`) nor KaKs_Calculator (for `--dnds-method` other than Comeron).
+The published image holds dependencies. `tools/dndsr-install` installs dndsR from your clone into a home-directory R library, so keep the clone in place.
 
 ## Singularity or Apptainer
 
@@ -33,8 +33,8 @@ dndsr doctor
 Not yet tested. The image is `linux/amd64`, so Apple-silicon Macs run it under emulation, which can be slow on large genomes.
 
 ```
-docker pull scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da
-tools/dndsr-install install --engine docker --image scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da --docker-platform linux/amd64
+docker pull scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
+tools/dndsr-install install --engine docker --image scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4 --docker-platform linux/amd64
 ```
 
 ## Conda or micromamba

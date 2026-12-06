@@ -30,12 +30,12 @@ Tell the user first: this downloads 1.3 GB, and writes to `~/.config/dndsr`, `~/
 ```
 git clone --branch v0.5.0 https://github.com/Scrumpis/dndsR
 cd dndsR
-singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:f1b42d9d338b406ec23daca1bb146ed0329db29d21a24a6871158996aa0572da
+singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
 tools/dndsr-install install --engine singularity --sif dndsr.sif
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Until the v0.5.0 image digest replaces it, the digest above is the v0.4.0 image, which lacks HyPhy and KaKs_Calculator: tell the user so before `phylo_busted` or another `--dnds-method`. Pin digests rather than tags, because tags can move. To see published tags: `curl -s "https://hub.docker.com/v2/repositories/scrumpis/dndsr/tags?page_size=20"`. The Docker route is in [INSTALL.md](../../INSTALL.md) and is untested.
+The digest above is the v0.5.0 image, which includes HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1. Pin digests rather than tags, because tags can move. To see published tags: `curl -s "https://hub.docker.com/v2/repositories/scrumpis/dndsr/tags?page_size=20"`. The Docker route is in [INSTALL.md](../../INSTALL.md) and is untested.
 
 ## 3. Verify with the example
 

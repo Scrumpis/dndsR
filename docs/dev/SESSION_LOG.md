@@ -2,6 +2,23 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-06 (release): image published; digest follow-up prepared
+
+- **Verified:** publish run 47613779021 succeeded (every step). Digest `sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4` from the Docker Hub tag API and the registry manifest; no `latest`. Pulled by digest (Slurm 22410068): labels `v0.5.0`, revision `4f64003`; dndsR 0.5.0, R 4.6.2, HyPhy 2.5.103, codeml, KaKs_Calculator, DIAMOND 2.1.14, MAFFT. Tutorial with Singularity 4.1.2 and Apptainer 1.5.4: 14 of 14 each. Package tests in the image: 355/0/0/0. R tutorials in the image (22410125).
+- **Done (RELEASE.md step 3):** the new digest in README, INSTALL (2), the getting-started tutorial, SKILL.md and `verification.md`; interim "until the v0.5.0 image" notes removed; the phylogenetic tutorial and `gaps.md` say the v0.5.0 image has HyPhy; the release notes name the image. Kept on purpose: the regression baseline image (`regression.yaml`) and evidence pinned to the v0.4.0 image.
+- **Found:** `check.sh --fast` failed until `verification.md` named the same digest; the skill validator requires one digest across skill and tutorials, and the pre-push hook requires a valid skill, so the safeguard test's allowed pushes failed with it. Rerun after the fix: 22412728.
+
+## 2026-12-06 (release): tag verified; hook exception recorded; publish awaiting approval
+
+- **Verified:** `v0.5.0` is an annotated tag on `4f64003` (`main`), tree `3bf92cb2`, identical to `9bd1ba0`. `publish.yaml`'s own checks, repeated on the tagged files: DESCRIPTION 0.5.0, skill `software-version` 0.5.0, NEWS heading, tag on `main`, `scrumpis/dndsr:v0.5.0` absent on Docker Hub (404). Run 47613779021 waits for approval in `dockerhub-release`.
+- **Recorded:** the maintainer's one-time hook bypass for the tag push (DECISIONS). The pre-push hook refused the push as designed; the agent's gate-2 instructions had given a command-line push of the tag first instead of the GitHub route. No safeguard changed.
+
+## 2026-12-06: CI on pushes to `main`; README badges and validation section
+
+- **Done** (maintainer's instruction, DECISIONS 2026-12-06): `container`, `regression`, `install` and `skill` now also run on pushes to `main` (R-CMD-check already did); dev, temporary-branch, pull-request and manual triggers and every path filter unchanged. README: `main` badges for the five workflows, DOI badge kept, and a short "Software validation" section linking TESTING and the validation evidence. TESTING, BRANCHES and CLAUDE.md describe the new triggers.
+- **History found:** no recorded reason for leaving `main` out; the four workflows were created with `dev`-only push triggers, relying on pull-request checks.
+- **Release state:** PR #11 merged as `4f64003`, tree identical to `9bd1ba0`. Not tagged; nothing published.
+
 ## 2026-12-05 (release validation): CI green at `45b1f93`; release notes finalized
 
 - **Done:** read GitHub CI for `45b1f93`. Every workflow passed: R-CMD-check on five platforms (macOS included), container (13 steps; package tests 355/0/0/0, `skipped=0`), regression, install, skill. Filled in the release notes' CI line, RELEASE-READINESS and STATUS. Docs only.

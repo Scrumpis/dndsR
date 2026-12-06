@@ -12,7 +12,7 @@ You need a dndsR clone that has the commands, and HyPhy 2.5.103. Check the clone
 grep -q phylo_prepare NAMESPACE && echo "this clone has phylo_prepare"
 ```
 
-Published dndsR images up to v0.4.0 include MAFFT but not HyPhy, so install HyPhy separately. With micromamba, which this was tested with (conda or mamba take the same arguments, untested):
+The v0.5.0 image includes HyPhy 2.5.103, so with it you can skip this step. Published dndsR images up to v0.4.0 include MAFFT but not HyPhy, so with them install HyPhy separately. With micromamba, which this was tested with (conda or mamba take the same arguments, untested):
 
 ```
 micromamba create -y -p "$HOME/.dndsr/hyphy" -c conda-forge -c bioconda hyphy=2.5.103
