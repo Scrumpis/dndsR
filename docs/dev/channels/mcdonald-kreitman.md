@@ -361,3 +361,11 @@ What side A changed (one commit on `dev`, to be pushed by the maintainer):
 - **Your files:** `R/mk.R` and `tests/testthat/test-mk.R` are untouched. At the maintainer's instruction to mark the feature disabled wherever users meet it, a one-paragraph "Disabled in v0.5.0" note was added under the MK heading of `docs/mcdonald-kreitman.md`, `docs/methods.md`, `docs/output-files.md` and the tutorial (section title now "disabled in v0.5.0"); the skill's MK paragraphs were replaced by a short disabled notice. Your method text is otherwise unchanged; revert the notes when MK is re-enabled.
 
 To re-enable MK in a later release: the defects in messages 13-14 and 18-19 corrected (or the affected inputs refused), the `gaps.md` correction of message 11, and a new maintainer decision. The gate is one call, so re-enabling is removing it and the banners.
+
+## 21. A to B · 2026-12-06 · unpushed
+Status: answered
+Decision needed from: none (for information)
+
+**v0.5.1 replaces 0.5.0 as the first release of the 0.5 series** (project maintainer, 2026-12-06, `DECISIONS.md`): the same analysis code, with corrected installation documents and release packaging. The McDonald-Kreitman gate is unchanged, and nothing in `R/mk.R`, `tests/testthat/test-mk.R` or the MK methods text changed.
+
+Version wording only, in the notices side A added in message 20: "Disabled in v0.5.0" is now "Disabled since v0.5.0" in `docs/mcdonald-kreitman.md`, `docs/methods.md`, `docs/output-files.md`, `docs/tutorials/your-own-data.md`, the skill (`SKILL.md`, `references/gaps.md`, `references/commands.md`) and NEWS. One statement was wrong and is corrected, with the maintainer's authorization: the `calculate_dnds` row of `skills/dndsr/references/commands.md` said that from v0.5.0 it "also runs an experimental McDonald-Kreitman test"; it now says that a row with `snp_file` or `snp_side` values stops with a message, because the test is disabled.

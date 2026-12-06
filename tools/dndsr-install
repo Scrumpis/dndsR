@@ -26,7 +26,7 @@ USAGE
 
 NOTES
   - dndsR package is installed into a host library (default ~/.dndsr/rlib) by running R inside the container.
-  - Container is used ONLY for dependencies/tools; dndsR itself remains on host.
+  - The container provides R and the tools; the dndsR that runs is the one installed from this clone.
   - Repo path is recorded in config; keep the repo if you want auto-install/updates.
   - The current directory is available in the container. Use --bind for input files
     elsewhere, for example --bind /mnt, then give their absolute paths.
@@ -35,8 +35,8 @@ EXAMPLES
   # HPC (Apptainer)
   tools/dndsr-install install --engine apptainer --sif /path/to/dndsr.sif
 
-  # Docker
-  tools/dndsr-install install --engine docker --image scrumpis/dndsr:v0.2.0
+  # Docker, with the image digest given in INSTALL.md (pin digests, not tags)
+  tools/dndsr-install install --engine docker --image scrumpis/dndsr@sha256:<digest>
 
   # Then:
   dndsr --help

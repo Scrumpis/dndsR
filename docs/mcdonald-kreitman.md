@@ -1,6 +1,6 @@
 # McDonald-Kreitman test
 
-> **Disabled in v0.5.0** (project maintainer, 2026-12-03, `docs/dev/DECISIONS.md`). A comparison file with `snp_file` or `snp_side` values stops with a message before any work; remove those values or columns to run the rest of the pipeline. Known defects can give wrong counts without a warning (`docs/dev/channels/mcdonald-kreitman.md`, messages 13-19). The method below is kept for its continued development and is not available to users in this release.
+> **Disabled since v0.5.0** (project maintainer, 2026-12-03, `docs/dev/DECISIONS.md`). A comparison file with `snp_file` or `snp_side` values stops with a message before any work; remove those values or columns to run the rest of the pipeline. Known defects can give wrong counts without a warning (`docs/dev/channels/mcdonald-kreitman.md`, messages 13-19). The method below is kept for its continued development and is not available to users in this release.
 
 The McDonald-Kreitman (MK) test compares polymorphism within a species with divergence between species. Under neutrality, the ratio of nonsynonymous to synonymous changes should be the same in both, so a 2×2 table of polymorphic and fixed differences, synonymous and nonsynonymous, can be tested with Fisher's exact test.
 

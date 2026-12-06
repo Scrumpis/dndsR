@@ -4,30 +4,15 @@
 
 **Status: experimental, new in v0.5.0.** dndsR prepares inputs as designed and reproduces HyPhy run directly ([evidence](../validation/phylo-prepare.md)). A simulation study on one five-taxon tree recommends `--multiple-hits Double` and three starts, and treats masking as a sensitivity analysis; the defaults are unchanged. See [calibration](../phylo-methods.md#calibration-in-simulation) before choosing settings.
 
-## 1. Get dndsR and HyPhy
+## 1. Install dndsR
 
-You need a dndsR clone that has the commands, and HyPhy 2.5.103. Check the clone:
-
-```
-grep -q phylo_prepare NAMESPACE && echo "this clone has phylo_prepare"
-```
-
-The v0.5.0 image includes HyPhy 2.5.103, so with it you can skip this step. Published dndsR images up to v0.4.0 include MAFFT but not HyPhy, so with them install HyPhy separately. With micromamba, which this was tested with (conda or mamba take the same arguments, untested):
+Install dndsR as in [getting started](getting-started.md). The release image includes everything these commands need, MAFFT and HyPhy 2.5.103, so nothing else is installed. Check that the commands are there:
 
 ```
-micromamba create -y -p "$HOME/.dndsr/hyphy" -c conda-forge -c bioconda hyphy=2.5.103
-"$HOME/.dndsr/hyphy/bin/hyphy" --version
-```
-
-The version line starts `HYPHY 2.5.103`. Then install dndsR from the clone, as in [getting started](getting-started.md), making HyPhy's folder visible in the container:
-
-```
-tools/dndsr-install install --engine singularity --sif dndsr.sif --bind "$HOME/.dndsr/hyphy"
-export PATH="$HOME/.local/bin:$PATH"
 dndsr --help
 ```
 
-The command list includes `phylo_prepare` and `phylo_busted`. In an image or environment with `hyphy` on its `PATH`, leave out `--hyphy` below.
+The command list includes `phylo_prepare` and `phylo_busted`. The conda environment in [INSTALL.md](../../INSTALL.md) includes MAFFT and HyPhy too, though this tutorial has not been run with it. With another installation, put HyPhy 2.5.103 and MAFFT on the `PATH`, or give their paths with `--hyphy` and `--mafft`; another HyPhy version can give other results.
 
 ## 2. Run the example: genomes to results
 
@@ -38,7 +23,7 @@ dndsr phylo_example
 cd dndsr_phylo_example
 dndsr phylo_prepare --genome-file genomes.tsv --orthogroup-file orthogroup_table.tsv \
   --species-tree-file species_tree.nwk --foreground-file foreground.tsv -t 4
-dndsr phylo_busted --prepared-dir prepared --hyphy "$HOME/.dndsr/hyphy/bin/hyphy" -t 4
+dndsr phylo_busted --prepared-dir prepared -t 4
 dndsr verify_phylo_example
 ```
 
@@ -78,7 +63,7 @@ The example has gene trees for OG04 to OG06, with tips named as OrthoFinder name
 dndsr phylo_prepare --genome-file genomes.tsv --orthogroup-file orthogroup_table.tsv \
   --species-tree-file species_tree.nwk --foreground-file foreground.tsv \
   --gene-tree-dir gene_trees --run-name prepared_gt -t 4
-dndsr phylo_busted --prepared-dir prepared_gt --run-name busted_gt --hyphy "$HOME/.dndsr/hyphy/bin/hyphy" -t 4
+dndsr phylo_busted --prepared-dir prepared_gt --run-name busted_gt -t 4
 ```
 
 OG04's gene tree differs from the species tree away from the foreground, and OG05's beside it; both are tested, with `gt_*` columns and flags saying so. OG06's gene tree has no branch for spA and spB together, so the hypothesis cannot be placed on it: `foreground_not_in_gene_tree`. Add `--gene-tree-mode report` to test on the species tree and only report discordance.

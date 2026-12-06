@@ -20,7 +20,7 @@ Only what actually ran. Scripts are in `tools/dev/validation/` and `tools/dev/`.
 ## Not tested
 
 - Full analyses on macOS and Windows. `R CMD check` passes there, without DIAMOND, so the dN/dS tests skip.
-- Docker Hub publishing: `publish.yaml` is disabled, and the push step cannot be tested without publishing.
+- Docker Hub publishing: `publish.yaml` is tested by publishing; its dry run tests every step but the push. The installer's Docker mode (`tools/dndsr-install --engine docker`), and Docker on macOS or Windows, have not been run; the image itself is tested with Docker on Linux in CI.
 - Offline use in full. `ipr_enrichment` now falls back to its bundled entry list, tested by blocking the network; parent-child mode still needs a tree file offline. The installer needs the image and clone already present.
 
 ## Building the candidate image without Docker
