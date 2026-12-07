@@ -24,7 +24,7 @@
 
 ## Quick start
 
-On Linux with Singularity or Apptainer (replace `singularity` with `apptainer` if needed). This takes a few minutes and a 1.3 GB download. The commands install into your home directory.
+On Linux with Singularity or Apptainer or Docker (replace `singularity` with `apptainer` if needed). This takes a few minutes and a 1.3 GB download. The commands install into your home directory.
 
 ```
 git clone --branch v0.5.1 https://github.com/Scrumpis/dndsR
