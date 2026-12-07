@@ -30,23 +30,25 @@ This keeps every merge going through a pull request with passing checks, without
 1. **Create a token.** On Docker Hub: Account settings > Personal access tokens > Generate. Description `dndsr-github-publish`; permission **Read & Write**, for this purpose only. Copy it once.
 2. **Create an environment.** On GitHub: Settings > Environments > New environment, named exactly `dockerhub-release`.
    - Enable **Required reviewers**, and add yourself.
-   - Under **Deployment branches and tags**, choose selected tags, with the rule `v*`.
+   - Under **Deployment branches and tags**, choose selected branches and tags, with the branch rule `main`. Since 0.5.1 the image is published from `main` before the tag exists (`RELEASE.md`), so the earlier tag rule `v*` no longer matches any run; remove it.
 3. **Add secrets to that environment**, not to the repository: `DOCKERHUB_USERNAME` is `scrumpis`, and `DOCKERHUB_TOKEN` is the token.
 4. **Enable it last.** Settings > Secrets and variables > Actions > Variables > New repository variable: `DOCKERHUB_PUBLISH_ENABLED` = `true`.
 
-When a tag such as `v0.3.0` is pushed, the workflow:
+It is started by hand: Actions > publish > Run workflow, on `main`, with the version and the "Dry run" box (ticked by default). The workflow:
 
-1. Refuses unless the tag is on `main`, matches `DESCRIPTION`, the skill, and `NEWS.md`, and does not already exist on Docker Hub.
-2. Waits for your approval in the environment.
-3. Builds with no cache, labels the image with its version and commit, and runs the full container checks.
-4. Pushes only that version tag. It never touches `latest` or an older tag.
-5. Records the digest, and uploads a manifest and the versioned skill.
+1. Waits for your approval in the environment, for a dry run too.
+2. Refuses unless the versions in `DESCRIPTION`, the skill, `NEWS.md` and `CITATION.cff` match the one given, no Git tag of that version exists yet, and Docker Hub has no image of that version; a real run must also be on `main`.
+3. Builds with no cache, labels the image with its version and commit, checks that `/opt/dndsR` holds exactly the build inputs in `.dockerignore`, runs the full container checks, and compares its dependency manifest with the current release image's. A real run stops here, before pushing, if anything differs beyond dndsR's version and Ubuntu packages, unless the run's `dependency_changes_reviewed` box is ticked for an intended, reviewed change; a dry run only warns.
+4. Unless it is a dry run, pushes only that version tag, after checking again that it does not exist. It never touches `latest` or an older tag.
+5. Records the digest and source commit, and uploads them with the dependency manifest (artifact `image-vX.Y.Z`).
+
+Then the digest goes into the documents through a pull request, and the tag is created on GitHub; `release.yaml` checks the tag against the image and packages the release files. Steps and commands: `RELEASE.md`.
 
 To disable it again, set the variable to anything else, or delete the secrets.
 
 Consider also enabling **tag immutability** for the Docker Hub repository, if your plan offers it.
 
-The first publish tests the push step for real. It cannot be fully tested earlier without publishing.
+A dry run tests every step except the push and the login. The push step is tested only by a real publish.
 
 ## Reading CI
 

@@ -69,9 +69,9 @@ QC columns: `id`, `transcript` (the isoform used), `n_isoforms`, `length_nt`, `m
 
 Evidence for the criteria: [validation/estimators.md](validation/estimators.md), "Reliability flags".
 
-### McDonald-Kreitman (disabled in v0.5.0)
+### McDonald-Kreitman (disabled since v0.5.0)
 
-> **Disabled in v0.5.0** (project maintainer, 2026-12-03, `docs/dev/DECISIONS.md`). A comparison file with `snp_file` or `snp_side` values stops with a message before any work; remove those values or columns to run the rest of the pipeline. Known defects can give wrong counts without a warning (`docs/dev/channels/mcdonald-kreitman.md`, messages 13-19). The method below is kept for its continued development and is not available to users in this release.
+> **Disabled since v0.5.0** (project maintainer, 2026-12-03, `docs/dev/DECISIONS.md`). A comparison file with `snp_file` or `snp_side` values stops with a message before any work; remove those values or columns to run the rest of the pipeline. Known defects can give wrong counts without a warning (`docs/dev/channels/mcdonald-kreitman.md`, messages 13-19). The method below is kept for its continued development and is not available to users in this release.
 
 Written when the comparison has `snp_file` and `snp_side` columns. Method, inputs, and checks: [mcdonald-kreitman.md](mcdonald-kreitman.md).
 
@@ -193,7 +193,7 @@ Branches columns: `orthogroup`, `branch` (HyPhy's name), `terminal`, `taxa_side`
 
 ## phylo_branch_omega
 
-Experimental, development code. In `<output_dir>/<run_name>/` (default `branch_omega`). Methods and flags: [lineage-selection.md](lineage-selection.md).
+Experimental, new in v0.5.0. In `<output_dir>/<run_name>/` (default `branch_omega`). Methods and flags: [lineage-selection.md](lineage-selection.md).
 
 `_results.tsv`, one row per orthogroup:
 
@@ -213,15 +213,15 @@ Experimental, development code. In `<output_dir>/<run_name>/` (default `branch_o
 
 ## phylo_absrel
 
-Experimental, development code. `_results.tsv`, one row per orthogroup: as for `phylo_busted`, with `n_branches_tested`, `n_branches_holm_005`, `p_value` (the smallest `p_holm`), `p_adj` (BH across orthogroups), `branch_min_p`, `lnl_baseline`, `lnl_adaptive`. `_branches.tsv`, one row per orthogroup and branch: the branch identity columns, `tested_by_hyphy`, `baseline_omega` and `baseline_length` (aBSREL's one-omega-per-branch MG94 fit), `adaptive_length`, `adaptive_dn`, `adaptive_ds`, `rate_classes`, `omega_max` and `omega_max_prop` (the largest omega class and its weight), `lrt`, `p_raw`, `p_holm` (HyPhy's correction across the branches tested in the gene, Holm's step without the running maximum), `p_bh_lineage` and `lineage_family_size` (BH per species-tree branch across orthogroups; one family per branch label, nothing corrected across branches), `p_bh_all_branches` and `all_branches_family_size` (one BH over every branch test of the run; `NA` on rows outside the family: [lineage methods](lineage-selection.md#phylo_absrel)). A run in which no orthogroup reaches branch mapping writes a `_branches.tsv` with no columns. For every phylogenetic command, `_provenance.json` has `alignment_check` when orthogroups were tested: counts of tested and `dissimilar_window`-flagged orthogroups, flagged ones with an adjusted p at most 0.05, and what the flag does and does not show.
+Experimental, new in v0.5.0. `_results.tsv`, one row per orthogroup: as for `phylo_busted`, with `n_branches_tested`, `n_branches_holm_005`, `p_value` (the smallest `p_holm`), `p_adj` (BH across orthogroups), `branch_min_p`, `lnl_baseline`, `lnl_adaptive`. `_branches.tsv`, one row per orthogroup and branch: the branch identity columns, `tested_by_hyphy`, `baseline_omega` and `baseline_length` (aBSREL's one-omega-per-branch MG94 fit), `adaptive_length`, `adaptive_dn`, `adaptive_ds`, `rate_classes`, `omega_max` and `omega_max_prop` (the largest omega class and its weight), `lrt`, `p_raw`, `p_holm` (HyPhy's correction across the branches tested in the gene, Holm's step without the running maximum), `p_bh_lineage` and `lineage_family_size` (BH per species-tree branch across orthogroups; one family per branch label, nothing corrected across branches), `p_bh_all_branches` and `all_branches_family_size` (one BH over every branch test of the run; `NA` on rows outside the family: [lineage methods](lineage-selection.md#phylo_absrel)). A run in which no orthogroup reaches branch mapping writes a `_branches.tsv` with no columns. For every phylogenetic command, `_provenance.json` has `alignment_check` when orthogroups were tested: counts of tested and `dissimilar_window`-flagged orthogroups, flagged ones with an adjusted p at most 0.05, and what the flag does and does not show.
 
 ## phylo_relax
 
-Experimental, development code. `_results.tsv`, one row per orthogroup: as for `phylo_busted`, with `k`, `direction` (`relaxation` or `intensification`), `k_at_bound`, `lrt`, `p_value`, `p_adj`, `lnl_alternative`, `lnl_null`, `mg94_omega_test`, `mg94_omega_reference` (one omega per set), and the alternative model's classes (`test_omega_<k>`, `test_prop_<k>`, `ref_omega_<k>`, `ref_prop_<k>`), and `calibration` (`p_value:anticonservative_in_simulation` on tested rows: RELAX's p-values gave too many false positives in simulation; see `phylo_branch_omega` above). `_branches.tsv` adds `set` (`test`, `reference`, or `unclassified`).
+Experimental, new in v0.5.0. `_results.tsv`, one row per orthogroup: as for `phylo_busted`, with `k`, `direction` (`relaxation` or `intensification`), `k_at_bound`, `lrt`, `p_value`, `p_adj`, `lnl_alternative`, `lnl_null`, `mg94_omega_test`, `mg94_omega_reference` (one omega per set), and the alternative model's classes (`test_omega_<k>`, `test_prop_<k>`, `ref_omega_<k>`, `ref_prop_<k>`), and `calibration` (`p_value:anticonservative_in_simulation` on tested rows: RELAX's p-values gave too many false positives in simulation; see `phylo_branch_omega` above). `_branches.tsv` adds `set` (`test`, `reference`, or `unclassified`).
 
 ## phylo_summarize
 
-Experimental, development code. In `<output_dir>/<run_name>/` (default `summary`):
+Experimental, new in v0.5.0. In `<output_dir>/<run_name>/` (default `summary`):
 
 | File | Contents |
 |---|---|

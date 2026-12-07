@@ -1,13 +1,13 @@
 # Installing dndsR
 
-| Route | Best for | Status |
+| Route | Best for | Tested |
 |---|---|---|
-| Singularity or Apptainer | Linux and HPC clusters; no root needed | Singularity tested |
-| Docker | Linux, macOS, and Windows with Docker | Not tested |
-| Conda or micromamba | R use on Linux, including HPC, with prebuilt packages | Tested from scratch on Linux |
-| Native R from CRAN and Bioconductor | When you manage your own R and system libraries | Failed on the tested HPC module; see below |
+| Singularity or Apptainer | Linux and HPC clusters; no root needed | Yes, on Linux amd64: Singularity CE 4.1.2 and Apptainer 1.5.4 on an HPC cluster, and Apptainer 1.5.4 in continuous integration |
+| Docker | Linux, macOS, and Windows with Docker | The image, with Docker on Linux amd64 in continuous integration. The installer's Docker mode, and Docker on macOS or Windows, are not tested |
+| Conda or micromamba | R use on Linux, including HPC, with prebuilt packages | Yes, from scratch on Linux: the pairwise example in continuous integration, and the pairwise, phylogenetic and lineage examples on an HPC cluster |
+| Native R from CRAN and Bioconductor | When you manage your own R and system libraries | Failed on the tested HPC module; `R CMD check` passes on Ubuntu, macOS and Windows; see below |
 
-The published image holds dependencies. `tools/dndsr-install` installs dndsR from your clone into a home-directory R library, so keep the clone in place.
+The release image contains dndsR and every tool it uses: DIAMOND, MAFFT, HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1. `tools/dndsr-install` runs it with dndsR installed from your clone into a home-directory R library, so keep the clone in place.
 
 ## Singularity or Apptainer
 
@@ -30,7 +30,7 @@ dndsr doctor
 
 ## Docker
 
-Not yet tested. The image is `linux/amd64`, so Apple-silicon Macs run it under emulation, which can be slow on large genomes.
+The image is tested with Docker on Linux amd64, run directly, in continuous integration. The installer's Docker mode below has not been tested, nor has Docker on macOS or Windows. The image is `linux/amd64`, so Apple-silicon Macs would run it under emulation, which can be slow on large genomes.
 
 ```
 docker pull scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
@@ -42,7 +42,7 @@ tools/dndsr-install install --engine docker --image scrumpis/dndsr@sha256:c8af23
 The simplest way to use dndsR from R. No compiling, and it includes DIAMOND.
 
 ```
-git clone --branch v0.5.0 https://github.com/Scrumpis/dndsR
+git clone --branch v0.5.1 https://github.com/Scrumpis/dndsR
 cd dndsR
 conda env create -f tools/environment.yml
 conda activate dndsr
@@ -56,6 +56,8 @@ Then `dndsr example` works as in the [tutorial](docs/tutorials/getting-started.m
 ## Native R
 
 Prefer conda unless you already manage a working Bioconductor setup. In testing on an HPC R 4.5.1 module, this route failed: `rtracklayer` did not compile against the cluster's OpenSSL, and `rsvg` (needed by the optional `RIdeogram`) needs librsvg. Your system may differ.
+
+Continuous integration runs `R CMD check` on the package with R on Ubuntu, macOS and Windows, without DIAMOND or the other tools, whose tests then skip. That checks the R code on those systems; a complete installation on macOS or Windows has not been tested.
 
 You need R 4.5 or later (older R versions cannot install the current Bioconductor packages this needs), a C++ compiler, and DIAMOND 2.1.8 or later on your `PATH`.
 

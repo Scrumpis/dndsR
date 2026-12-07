@@ -1,5 +1,7 @@
 # dndsR 0.5.0 release notes
 
+**Not released.** 0.5.0 was tagged and its image published, but its tagged installation documents named the 0.4.0 image, so it was not released; 0.5.1, with the same analysis code, is the first release of the 0.5 series: [release-notes-0.5.1.md](release-notes-0.5.1.md). Kept as the record of the 0.5.0 candidate.
+
 Full list of changes: [NEWS.md](../../NEWS.md).
 
 **Upgrade if you used v0.2.0 to v0.4.0.** Silent data-integrity defects in those versions could mix up genes, genomes or names while a run reported success. They are fixed here, but upgrading does not repair files already written: [advisory](../advisories/gene-id-integrity.md). A separate v0.4.1 was planned and not released; its fixes are all in v0.5.0.

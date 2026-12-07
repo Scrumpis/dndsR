@@ -1,27 +1,51 @@
-# Publishes one immutable, versioned image to Docker Hub from an approved release tag.
+# Publishes one immutable, versioned image to Docker Hub, before its release is tagged.
 #
-# Disabled until the maintainer sets the repository variable DOCKERHUB_PUBLISH_ENABLED to
-# true. Runs in the dockerhub-release environment, whose required reviewer approves each
-# publish and which holds the credentials. It never moves or creates "latest", and it
-# refuses to overwrite an existing tag. See docs/dev/GITHUB-SETUP.md.
+# Order (docs/dev/RELEASE.md): merge the release into main; run this by hand on main with the
+# version (Actions > publish > Run workflow); put the digest it reports into the documents through
+# a pull request; then tag that merge, and release.yaml checks the tag against this image. The
+# image is built from main before the documents name it, and its inputs exclude the documents
+# (.dockerignore), so the tagged commit can name its own image.
+#
+# Disabled until the maintainer sets the repository variable DOCKERHUB_PUBLISH_ENABLED to true.
+# Runs in the dockerhub-release environment, whose required reviewer approves every run, dry or
+# not, and which holds the credentials. A dry run (the default) builds and tests but pushes
+# nothing. It never moves or creates "latest", and it refuses to overwrite an existing tag.
+# See docs/dev/GITHUB-SETUP.md.
 name: publish
 
 on:
-  push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, as in DESCRIPTION (for example 0.5.1)
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run: build and test, push nothing"
+        required: true
+        type: boolean
+        default: true
+      dependency_changes_reviewed:
+        description: "Dependencies were changed on purpose and the difference reviewed (RELEASE.md); otherwise any difference from the current release image beyond dndsR's version and Ubuntu packages stops a real publish"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 env:
   IMAGE: scrumpis/dndsr
+  VERSION: ${{ inputs.version }}
+  DRY_RUN: ${{ inputs.dry_run }}
+  DEPS_REVIEWED: ${{ inputs.dependency_changes_reviewed }}
 
 jobs:
   publish:
     if: ${{ vars.DOCKERHUB_PUBLISH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     environment: dockerhub-release
-    timeout-minutes: 150
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
         with:
@@ -29,62 +53,98 @@ jobs:
 
       - name: Refuse anything but a new release of reviewed code
         run: |
-          tag="$GITHUB_REF_NAME"
+          tag="v$VERSION"
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Version '$VERSION' is not X.Y.Z"; exit 1; }
           version=$(awk -F': *' '$1=="Version"{print $2}' DESCRIPTION)
-          [ "v$version" = "$tag" ] || { echo "::error::Tag $tag does not match DESCRIPTION version $version"; exit 1; }
-          grep -q "software-version: \"$version\"" skills/dndsr/SKILL.md || { echo "::error::The skill is not at version $version"; exit 1; }
-          grep -q "^# dndsR $version" NEWS.md || { echo "::error::NEWS.md has no entry for $version"; exit 1; }
-          git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$tag is not on main"; exit 1; }
+          [ "$version" = "$VERSION" ] || { echo "::error::DESCRIPTION is at $version, not $VERSION"; exit 1; }
+          grep -q "software-version: \"$VERSION\"" skills/dndsr/SKILL.md || { echo "::error::The skill is not at version $VERSION"; exit 1; }
+          grep -q "^# dndsR $VERSION\$" NEWS.md || { echo "::error::NEWS.md has no entry for $VERSION"; exit 1; }
+          grep -q "^version: $VERSION\$" CITATION.cff || { echo "::error::CITATION.cff is not at version $VERSION"; exit 1; }
+          if [ "$DRY_RUN" != true ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Publish from main only; this run is on $GITHUB_REF"; exit 1; }
+          fi
+          [ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ] || { echo "::error::Tag $tag already exists; the image is published before its release is tagged"; exit 1; }
           code=$(curl -s -o /dev/null -w '%{http_code}' "https://hub.docker.com/v2/repositories/$IMAGE/tags/$tag")
           [ "$code" = 404 ] || { echo "::error::$IMAGE:$tag already exists or Docker Hub gave $code; refusing to overwrite"; exit 1; }
+          tools/dev/image-inputs.sh > /dev/null || { echo "::error::.dockerignore is not an allow-list of image inputs"; exit 1; }
 
       - name: Build
         run: |
           docker build --pull --no-cache -f tools/Dockerfile \
-            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            --label "org.opencontainers.image.version=v$VERSION" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t "$IMAGE:$GITHUB_REF_NAME" .
+            -t "$IMAGE:v$VERSION" .
+
+      - name: The image holds exactly the build inputs
+        run: |
+          docker run --rm "$IMAGE:v$VERSION" find /opt/dndsR -type f -printf '%P\n' | sort > in-image.txt
+          tools/dev/image-inputs.sh --files HEAD | sort > inputs.txt
+          diff inputs.txt in-image.txt || { echo "::error::/opt/dndsR differs from the build inputs in .dockerignore"; exit 1; }
 
       - name: Test before publishing
         run: |
-          version=${GITHUB_REF_NAME#v}
           mkdir -p work
           chmod 777 work
           docker run --rm -u "$(id -u):$(id -g)" -e HOME=/work -v "$PWD/work:/work" -w /work \
-            -v "$PWD/tools/dev/container-checks.sh:/checks.sh:ro" "$IMAGE:$GITHUB_REF_NAME" bash /checks.sh "$version"
+            -v "$PWD/tools/dev/container-checks.sh:/checks.sh:ro" "$IMAGE:v$VERSION" bash /checks.sh "$VERSION"
+
+      # Between builds of the same lock, only dndsR's version and unpinned Ubuntu packages may
+      # differ. Anything else stops a real publish, before the push, unless the run says the change
+      # was made on purpose and reviewed; a dry run reports it for review.
+      - name: Compare dependencies with the current release image
+        run: |
+          set -o pipefail
+          current=$(grep -oE "$IMAGE@sha256:[0-9a-f]{64}" README.md | head -1)
+          [ -n "$current" ] || { echo "::error::README.md names no release image to compare with"; exit 1; }
+          mkdir -p manifest-current manifest-new
+          docker run --rm "$current" tar -C /opt/dndsr-image-manifest -cf - . | tar -x -C manifest-current
+          docker run --rm "$IMAGE:v$VERSION" tar -C /opt/dndsr-image-manifest -cf - . | tar -x -C manifest-new
+          rc=0
+          tools/dev/compare-image-manifests.sh manifest-current manifest-new > manifest-diff.txt || rc=$?
+          { echo "### Dependencies against $current"; echo '```'; cat manifest-diff.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          case $rc in
+            0) ;;
+            1) if [ "$DRY_RUN" = true ]; then
+                 echo "::warning title=Dependencies::differ from $current beyond dndsR's version and Ubuntu packages; a real publish will stop unless dependency_changes_reviewed is set"
+               elif [ "$DEPS_REVIEWED" = true ]; then
+                 echo "::notice title=Dependencies::differ from $current; publishing because dependency_changes_reviewed is set"
+               else
+                 echo "::error title=Dependencies::differ from $current beyond dndsR's version and Ubuntu packages; not publishing (see the summary; set dependency_changes_reviewed only for a reviewed, intended change)"
+                 exit 1
+               fi ;;
+            *) echo "::error::the dependency comparison could not run (exit $rc)"; exit 1 ;;
+          esac
 
       - name: Push the versioned tag only
+        if: ${{ !inputs.dry_run }}
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://hub.docker.com/v2/repositories/$IMAGE/tags/v$VERSION")
+          [ "$code" = 404 ] || { echo "::error::$IMAGE:v$VERSION appeared meanwhile or Docker Hub gave $code; refusing to overwrite"; exit 1; }
           printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
-          docker push "$IMAGE:$GITHUB_REF_NAME"
+          docker push "$IMAGE:v$VERSION"
           docker logout
 
-      - name: Record the digest and the versioned skill
+      - name: Record the image
         run: |
-          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_REF_NAME")
-          tar -czf "dndsr-skill-$GITHUB_REF_NAME.tar.gz" -C skills dndsr
-          # The image's complete environment: R, conda and system packages, binary checksums, build arguments
-          docker run --rm "$IMAGE:$GITHUB_REF_NAME" tar -C /opt -czf - dndsr-image-manifest > "dndsr-image-manifest-$GITHUB_REF_NAME.tar.gz"
-          skill=$(sha256sum "dndsr-skill-$GITHUB_REF_NAME.tar.gz" | cut -d' ' -f1)
-          printf '{"tag":"%s","commit":"%s","image":"%s","skill_sha256":"%s"}\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" "$digest" "$skill" > release-manifest.json
+          if [ "$DRY_RUN" = true ]; then digest="not pushed (dry run)"; else digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:v$VERSION"); fi
+          docker run --rm "$IMAGE:v$VERSION" tar -C /opt -czf - dndsr-image-manifest > "dndsr-image-manifest-v$VERSION.tar.gz"
+          printf '{"version":"%s","image":"%s","source_commit":"%s","dry_run":%s}\n' "$VERSION" "$digest" "$GITHUB_SHA" "$DRY_RUN" > image-record.json
           {
-            echo "### Published"
-            echo "- Tag: $GITHUB_REF_NAME"
-            echo "- Commit: $GITHUB_SHA"
+            echo "### Image v$VERSION"
+            echo "- Dry run: $DRY_RUN"
+            echo "- Built from: $GITHUB_SHA"
             echo "- Image: \`$digest\`"
-            echo "- Skill SHA-256: \`$skill\`"
+            echo "- Next: put the digest into the documents through a pull request, then tag (docs/dev/RELEASE.md)"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=Published image::$digest"
+          echo "::notice title=Image v$VERSION::$digest, built from $GITHUB_SHA"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: release-${{ github.ref_name }}
+          name: image-v${{ inputs.version }}${{ inputs.dry_run && '-dry-run' || '' }}
           path: |
-            release-manifest.json
-            dndsr-skill-${{ github.ref_name }}.tar.gz
-            dndsr-image-manifest-${{ github.ref_name }}.tar.gz
+            image-record.json
+            dndsr-image-manifest-v${{ inputs.version }}.tar.gz
           retention-days: 90

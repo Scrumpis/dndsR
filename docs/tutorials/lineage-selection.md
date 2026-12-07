@@ -2,17 +2,17 @@
 
 From species genomes, orthogroups, and a species tree to branch-level dN/dS, branch tests of episodic selection, tests of relaxed or intensified selection, and one table per lineage that you can join to lineage traits such as LTR activity or genome-size change. Read [lineage-selection.md](../lineage-selection.md) for what each method tests before interpreting anything.
 
-**Status: experimental, development code.** dndsR reproduces codeml and HyPhy run directly; the methods' error rates were measured only in simulation ([results](../validation/phylo-lineage-calibration.md)), where RELAX on 16 taxa gave more false positives than its level, and two branch-model tests were close to theirs without being shown calibrated. Results tables flag those tests in a `calibration` column. The example below is synthetic: its numbers show how to read the outputs, not anything about real genomes.
+**Status: experimental, new in v0.5.0.** dndsR reproduces codeml and HyPhy run directly; the methods' error rates were measured only in simulation ([results](../validation/phylo-lineage-calibration.md)), where RELAX on 16 taxa gave more false positives than its level, and two branch-model tests were close to theirs without being shown calibrated. Results tables flag those tests in a `calibration` column. The example below is synthetic: its numbers show how to read the outputs, not anything about real genomes.
 
-## 1. Get dndsR, HyPhy, and PAML
+## 1. Install dndsR
 
-You need a dndsR clone with these commands (`dndsr --help` lists `phylo_branch_omega`), HyPhy 2.5.103, and PAML 4.10.10. Images built from this version's `tools/Dockerfile` include both. Otherwise install them with micromamba (conda or mamba take the same arguments, untested):
+Install dndsR as in [getting started](getting-started.md). The release image includes HyPhy 2.5.103 and PAML 4.10.10, so nothing else is installed. Check that the commands are there:
 
 ```
-micromamba create -y -p "$HOME/.dndsr/phylo" -c conda-forge -c bioconda hyphy=2.5.103 paml=4.10.10
+dndsr --help
 ```
 
-and give `--hyphy "$HOME/.dndsr/phylo/bin/hyphy"` and `--codeml "$HOME/.dndsr/phylo/bin/codeml"` to the commands below, or put that `bin` folder on `PATH`. With the container route, bind it at install time (`tools/dndsr-install install ... --bind "$HOME/.dndsr"`), as in the [phylogenetic tutorial](phylogenetic-selection.md).
+The command list includes `phylo_branch_omega`, `phylo_absrel`, `phylo_relax` and `phylo_summarize`. The conda environment in [INSTALL.md](../../INSTALL.md) includes HyPhy and PAML too, and runs this example on Linux. With another installation, put HyPhy 2.5.103 and PAML 4.10.10 on the `PATH`, or give their paths with `--hyphy` and `--codeml`; other versions can give other results.
 
 ## 2. Run the example
 

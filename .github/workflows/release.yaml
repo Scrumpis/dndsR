@@ -1,0 +1,69 @@
+# Checks a release against its published image and packages the files the GitHub release carries.
+#
+# On a version tag, after publish.yaml has published that version's image and the documents name
+# its digest (docs/dev/RELEASE.md): refuses unless the tag is on main and matches DESCRIPTION, then
+# runs tools/dev/release-check.sh against the image on Docker Hub (versions, digests in every user
+# document, identical image inputs, no interim wording), and uploads the release files. It builds
+# nothing and needs no credentials.
+#
+# Run it by hand on main (Actions > release > Run workflow) before creating the tag: the tag is
+# immutable, so the same checks must pass on the commit to be tagged first.
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: scrumpis/dndsr
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: The tag is a release of main
+        if: ${{ github.ref_type == 'tag' }}
+        run: |
+          version=$(awk -F': *' '$1=="Version"{print $2}' DESCRIPTION)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match DESCRIPTION version $version"; exit 1; }
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+      - name: Check against the published image
+        run: tools/dev/release-check.sh --require-image
+
+      - name: Package the release files
+        run: |
+          version=$(awk -F': *' '$1=="Version"{print $2}' DESCRIPTION)
+          read -r digest source < <(python3 -I tools/dev/registry-image.py "$IMAGE" "v$version")
+          docker pull -q "$IMAGE@$digest"
+          docker run --rm "$IMAGE@$digest" tar -C /opt -czf - dndsr-image-manifest > "dndsr-image-manifest-v$version.tar.gz"
+          git archive --format=tar --prefix=dndsr/ HEAD:skills/dndsr | gzip -n -9 > "dndsr-skill-v$version.tar.gz"
+          skill=$(sha256sum "dndsr-skill-v$version.tar.gz" | cut -d' ' -f1)
+          printf '{"tag":"v%s","commit":"%s","image":"%s@%s","image_source_commit":"%s","skill_sha256":"%s"}\n' \
+            "$version" "$GITHUB_SHA" "$IMAGE" "$digest" "$source" "$skill" > release-manifest.json
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          {
+            echo "### Release files for v$version ($GITHUB_REF_TYPE $GITHUB_REF_NAME)"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Image: \`$IMAGE@$digest\`, built from $source"
+            echo "- Skill SHA-256: \`$skill\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-v${{ env.VERSION }}${{ github.ref_type != 'tag' && '-check' || '' }}
+          path: |
+            release-manifest.json
+            dndsr-skill-v${{ env.VERSION }}.tar.gz
+            dndsr-image-manifest-v${{ env.VERSION }}.tar.gz
+          retention-days: 90

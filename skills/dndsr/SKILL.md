@@ -1,10 +1,10 @@
 ---
 name: dndsr
-description: Installs and runs dndsR, an R package and CLI for pairwise dN/dS analysis of orthologous genes from genome FASTA and GFF3 files, with annotation, term enrichment, ideograms, and regional or contrast summaries; from v0.5.0, experimental HyPhy BUSTED selection tests across species (the McDonald-Kreitman test is disabled in v0.5.0). Use when a user wants to calculate, summarize, or interpret dN/dS ratios or BUSTED tests with dndsR, or set it up with Singularity, Apptainer, Docker, or R.
+description: Installs and runs dndsR, an R package and CLI for pairwise dN/dS analysis of orthologous genes from genome FASTA and GFF3 files, with annotation, term enrichment, ideograms, and regional or contrast summaries; from v0.5.0, experimental HyPhy BUSTED selection tests across species (the McDonald-Kreitman test is disabled since v0.5.0). Use when a user wants to calculate, summarize, or interpret dN/dS ratios or BUSTED tests with dndsR, or set it up with Singularity, Apptainer, Docker, or R.
 license: MIT
-compatibility: Needs bash and git, plus Singularity, Apptainer, or Docker, or an R installation with dndsR's dependencies. Only Linux amd64 with Singularity has been tested. Cloning and pulling the image need network access unless both are already present.
+compatibility: Needs bash and git, plus Singularity, Apptainer, or Docker, or an R installation with dndsR's dependencies. Tested on Linux amd64 with Singularity and Apptainer; the image is also tested with Docker on Linux, but not through this skill's installer. Cloning and pulling the image need network access unless both are already present.
 metadata:
-  software-version: "0.5.0"
+  software-version: "0.5.1"
   skill-status: "core workflow tested on a designed example and public genomes; see references/verification.md"
 ---
 
@@ -25,17 +25,17 @@ If `dndsr --help` lists commands, go to step 3. Without containers, use the test
 
 ## 2. Install
 
-Tell the user first: this downloads 1.3 GB, and writes to `~/.config/dndsr`, `~/.dndsr/rlib`, and `~/.local/bin`. The image holds dependencies; dndsR is installed from the clone, which must stay in place. Replace `singularity` with `apptainer` if that is what is available (untested).
+Tell the user first: this downloads 1.3 GB, and writes to `~/.config/dndsr`, `~/.dndsr/rlib`, and `~/.local/bin`. The image contains dndsR and every tool it uses; the installer runs it with dndsR installed from the clone, which must stay in place. Replace `singularity` with `apptainer` if that is what is available (tested with Apptainer 1.5.4).
 
 ```
-git clone --branch v0.5.0 https://github.com/Scrumpis/dndsR
+git clone --branch v0.5.1 https://github.com/Scrumpis/dndsR
 cd dndsR
 singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
 tools/dndsr-install install --engine singularity --sif dndsr.sif
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The digest above is the v0.5.0 image, which includes HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1. Pin digests rather than tags, because tags can move. To see published tags: `curl -s "https://hub.docker.com/v2/repositories/scrumpis/dndsr/tags?page_size=20"`. The Docker route is in [INSTALL.md](../../INSTALL.md) and is untested.
+The digest above is the release image. It includes everything the commands below need: DIAMOND, MAFFT, HyPhy 2.5.103, PAML 4.10.10 and KaKs_Calculator 2.0.1. Pin digests rather than tags, because tags can move. The Docker route is in [INSTALL.md](../../INSTALL.md); the image is tested with Docker on Linux, but the installer's Docker mode is not.
 
 ## 3. Verify with the example
 
@@ -75,7 +75,7 @@ If the comparison file lists the same two genomes twice (same FASTA and GFF file
 
 Check `<comparison>/<genome>_CDS_qc.tsv` for exclusions, and the number of pairs in `<comparison>_dnds.tsv`, before interpreting results. `calculate_dnds` reports undefined, low-dS, high-dS, and outlier pairs: pass that on to the user.
 
-The McDonald-Kreitman test (`snp_file` and `snp_side` columns in the comparison file) is disabled in v0.5.0: a comparison file with values in those columns stops with a message before any work, because known defects can give wrong counts without a warning. Tell the user, and run the rest of the pipeline without those values or columns. Do not try to work around it.
+The McDonald-Kreitman test (`snp_file` and `snp_side` columns in the comparison file) is disabled since v0.5.0: a comparison file with values in those columns stops with a message before any work, because known defects can give wrong counts without a warning. Tell the user, and run the rest of the pipeline without those values or columns. Do not try to work around it.
 
 `covariate_enrichment` needs v0.4.0 or later, so check that `dndsr --help` lists it. `go_enrichment` and `term_enrichment` give a calibration warning on every run, and record it in `<comparison>_go_enrichment_notice.json` or `<comparison>_term_enrichment_notice.json`: pass it on to the user. Their defaults and tables are unchanged.
 
@@ -83,13 +83,13 @@ A complete run on public genomes, with measured time and memory: [docs/tutorials
 
 ## 4b. Selection tests across species (experimental, v0.5.0 and later)
 
-`phylo_prepare` and `phylo_busted` go from genomes and orthogroups to HyPhy BUSTED tests: does any site show dN/dS above 1 on chosen foreground branches? They are new in v0.5.0. Use them only if `dndsr --help` lists `phylo_prepare`, and tell the user they are experimental, and calibrated only in simulation on one five-taxon tree. They need MAFFT (in the dndsR image) and HyPhy 2.5.103, which published images up to v0.4.0 lack; the tested route installs HyPhy with micromamba and binds it into the container. Steps: [docs/tutorials/phylogenetic-selection.md](../../docs/tutorials/phylogenetic-selection.md).
+`phylo_prepare` and `phylo_busted` go from genomes and orthogroups to HyPhy BUSTED tests: does any site show dN/dS above 1 on chosen foreground branches? They are new in v0.5.0. Use them only if `dndsr --help` lists `phylo_prepare`, and tell the user they are experimental, and calibrated only in simulation on one five-taxon tree. They need MAFFT and HyPhy 2.5.103, which the release image and the conda environment include; with another installation, give HyPhy's path with `--hyphy`. Steps: [docs/tutorials/phylogenetic-selection.md](../../docs/tutorials/phylogenetic-selection.md).
 
 ```
 dndsr phylo_example
 cd dndsr_phylo_example
 dndsr phylo_prepare --genome-file genomes.tsv --orthogroup-file orthogroup_table.tsv --species-tree-file species_tree.nwk --foreground-file foreground.tsv -t 4
-dndsr phylo_busted --prepared-dir prepared --hyphy "$HOME/.dndsr/hyphy/bin/hyphy" -t 4
+dndsr phylo_busted --prepared-dir prepared -t 4
 dndsr verify_phylo_example
 ```
 
@@ -104,9 +104,9 @@ Success ends with `All 11 phylogenetic example checks passed.` On real data the 
 - The defaults are HyPhy's. Simulation recommends `--multiple-hits Double` and `--extra-seeds 2,3`, reading `lrt_best_fits`, `p_best_fits`, and its correction `p_best_fits_adj`; `p_adj` corrects only `p_value`, from the first start. Tell the user, and do not change settings without their choice. `--error-sink Yes` (BUSTED-E) is experimental: it costs power on clean data, and in simulation it did not protect against a non-homologous segment in a foreground sequence (32% false positives; [pilot](../../docs/validation/busted-e-pilot.md)), so do not offer it as a substitute for reviewing flagged alignments. Alignment errors cause most false positives: point out `dissimilar_window` flags. Masking them is a sensitivity analysis, not a dndsR feature. If a user asks what masking costs: in the mixtures, the lower power after correction came from BH once invalid discoveries were removed, not from masked signal; masking does cost real power when selected sites form one block (about 20 points in simulation). Evidence and limits: [docs/phylo-methods.md](../../docs/phylo-methods.md#calibration-in-simulation).
 - Methods and limits: [docs/phylo-methods.md](../../docs/phylo-methods.md).
 
-## 4c. Lineage-level selection (experimental, development code)
+## 4c. Lineage-level selection (experimental, v0.5.0 and later)
 
-To compare selection among lineages (for example against LTR activity or genome-size change), four commands run on the same `phylo_prepare` folder. Use them only if `dndsr --help` lists `phylo_branch_omega`; tell the user they are experimental and calibrated only in simulation. They need HyPhy 2.5.103 and PAML 4.10.10 (`--hyphy`, `--codeml`, or on `PATH`). Steps, with the example: [docs/tutorials/lineage-selection.md](../../docs/tutorials/lineage-selection.md); methods: [docs/lineage-selection.md](../../docs/lineage-selection.md).
+To compare selection among lineages (for example against LTR activity or genome-size change), four commands run on the same `phylo_prepare` folder. Use them only if `dndsr --help` lists `phylo_branch_omega`; tell the user they are experimental and calibrated only in simulation. They need HyPhy 2.5.103 and PAML 4.10.10, which the release image and the conda environment include; with another installation, give their paths with `--hyphy` and `--codeml`. Steps, with the example: [docs/tutorials/lineage-selection.md](../../docs/tutorials/lineage-selection.md); methods: [docs/lineage-selection.md](../../docs/lineage-selection.md).
 
 ```
 dndsr phylo_branch_omega --prepared-dir prepared -t 4
@@ -131,7 +131,7 @@ Read [docs/interpretation.md](../../docs/interpretation.md) before explaining re
 - **dN/dS above 1 is a candidate, not proof of positive selection.** dndsR applies a threshold to a point estimate. In simulations with realistic codon usage, about half of truly neutral genes exceed 1.
 - Look at dN and dS as well as the ratio. Small dS makes ratios unstable, and dS = 0 gives NA. Above dS 0.8, estimates of high ratios fall far short and ortholog pairs are often wrong: [docs/validation/estimators.md](../../docs/validation/estimators.md), [docs/validation/orthology.md](../../docs/validation/orthology.md).
 - From v0.5.0, `calculate_dnds` also writes `<comparison>_dnds_reliability.tsv`: flags per pair (few codons, few synonymous differences, dS far below the observed synonymous differences, dN/dS above 10, and low, high, or outlying dS). Mention flagged genes when you discuss them. The flags change no value, and an unflagged estimate is not proven reliable: [docs/output-files.md](../../docs/output-files.md).
-- McDonald-Kreitman tables: dndsR v0.5.0 does not write them (the test is disabled). Tables from a development build are not validated for use.
+- McDonald-Kreitman tables: dndsR v0.5.0 and later do not write them (the test is disabled). Tables from a development build are not validated for use.
 - Other methods (`--dnds-method NG`, `YN`, and others; v0.5.0 and later, needs KaKs_Calculator) use the same orthologs and alignments. Methods differ by a few percent per gene, and some differ systematically from PAML's versions: [docs/validation/estimators.md](../../docs/validation/estimators.md). Do not mix methods within one analysis, and say which one was used.
 - The default Comeron method compresses ratios: very low ones read high, and high ones read low, more so at high divergence. Evidence: [docs/validation/estimators.md](../../docs/validation/estimators.md). Agreement with PAML and KaKs_Calculator on real genes: [docs/validation/public-genome.md](../../docs/validation/public-genome.md).
 - Reciprocal best hits can mispair paralogs, especially in polyploids. Annotation errors can look like selection.
@@ -150,7 +150,7 @@ Report the version, commit, image digest, command, and the number of excluded ge
 - `command not found: dndsr`: add `~/.local/bin` to `PATH`, then run `hash -r`.
 - `Unknown command` or `Unknown option`: dndsR stops on typos. Run `dndsr --help` or `dndsr <command> --help`.
 - `Sequence files not found`: run `extract_cds` first, with the same `-o`.
-- Gene IDs: with **dndsR v0.2.0 to v0.4.0**, names that look like numbers or dates can silently become `NA` or other values in `_dnds.tsv`. Before using such a table, check that every `query_id` and `subject_id` is the first word of a header in the CDS files (`docs/advisories/gene-id-integrity.md`); if not, prefix every name in both CDS files and rerun, and tell the user (passing the check does not prove the IDs are right). Those versions also silently use one genome for two that share a file name, rewrite names such as `001`, and merge GFF IDs such as `gene-A` and `A`: follow `docs/advisories/gene-id-integrity.md`. This code stops on shared genome file names and keeps colliding GFF features apart, warning where a name fits two: tell the user. Development code handles this itself; if it reports that IDs do not match the input sequences, stop and report it.
+- Gene IDs: with **dndsR v0.2.0 to v0.4.0**, names that look like numbers or dates can silently become `NA` or other values in `_dnds.tsv`. Before using such a table, check that every `query_id` and `subject_id` is the first word of a header in the CDS files (`docs/advisories/gene-id-integrity.md`); if not, prefix every name in both CDS files and rerun, and tell the user (passing the check does not prove the IDs are right). Those versions also silently use one genome for two that share a file name, rewrite names such as `001`, and merge GFF IDs such as `gene-A` and `A`: follow `docs/advisories/gene-id-integrity.md`. dndsR v0.5.0 and later stop on shared genome file names and keep colliding GFF features apart, warning where a name fits two: tell the user. They also handle number-like names themselves; if dndsR reports that IDs do not match the input sequences, stop and report it.
 - `Some sequence names ... cannot be used` (v0.5.0 and later): GFF3 IDs, which become sequence names, contain whitespace or start with an NCBI tag such as `gnl|` or `ref|`, which DIAMOND rewrites. Rename them in the GFF3, with their `Parent` references, or use `--group-by gene` if only transcript IDs are affected. Evidence: [docs/validation/known-issues.md](../../docs/validation/known-issues.md).
 - `jobs failed`: the message gives each error, and logs are in the comparison folder. Retry with `-t 1`, and check memory if a worker died.
 - Enrichment writes no table: a small dataset may lose terms to `--max-prop` (default 0.2), `--min-pos`, or `--min-total`. Read the log before relaxing them.
@@ -159,4 +159,4 @@ Report the version, commit, image digest, command, and the number of excluded ge
 
 ## Citation
 
-No DOI exists yet. Use [CITATION.cff](../../CITATION.cff) with the exact commit, and also cite orthologr, DIAMOND, and Comeron (1995).
+Cite dndsR with [CITATION.cff](../../CITATION.cff): DOI [10.5281/zenodo.23879469](https://doi.org/10.5281/zenodo.23879469), which always resolves to the latest version, and give the version and commit used. Also cite orthologr, DIAMOND, and Comeron (1995), and HyPhy, PAML or KaKs_Calculator when their methods were used.

@@ -27,7 +27,7 @@
 On Linux with Singularity or Apptainer (replace `singularity` with `apptainer` if needed). This takes a few minutes and a 1.3 GB download. The commands install into your home directory.
 
 ```
-git clone --branch v0.5.0 https://github.com/Scrumpis/dndsR
+git clone --branch v0.5.1 https://github.com/Scrumpis/dndsR
 cd dndsR
 singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
 tools/dndsr-install install --engine singularity --sif dndsr.sif
@@ -47,10 +47,10 @@ The last command checks your results against independently established values an
 Every change is tested in CI before it is merged into `main`, and again on `main` after the merge (badges above; [testing strategy](docs/dev/TESTING.md)):
 
 - **R-CMD-check**: `R CMD check` on Linux (R release, devel and the previous release), macOS and Windows.
-- **container**: builds the release image from a clean checkout and, with every external program installed, runs the whole test suite (a skipped test fails the run), both R tutorials, and the documented installer, under Docker and Apptainer.
+- **container**: builds the release image from a clean checkout. With every external program installed, it runs the whole test suite (a skipped test fails the run) and both R tutorials under Docker, the image's own checks under Docker and Apptainer, and the documented installer under Apptainer.
 - **regression**: the full pipeline on 542 + 549 public *Arabidopsis* genes, compared byte for byte with a committed baseline.
 - **install**: a clean conda install following [INSTALL.md](INSTALL.md), then the bundled example.
-- **skill**: checks that the AI-agent skill and the tutorials agree with the code.
+- **skill**: checks that the AI-agent skill and the tutorials agree with the code, and, for a release, that every document names the published image.
 
 Expected values in the tests come from outside dndsR: hand calculation, and PAML, KaKs_Calculator and HyPhy run directly. Whole-genome comparisons with the previous release are rerun before a release that changes core code or dependencies. Evidence and its limits: [validation](docs/validation/README.md).
 

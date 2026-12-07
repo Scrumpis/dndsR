@@ -74,9 +74,9 @@ dndsr dnds_contrast -c comparison_file.txt --contrast-file contrast_file.txt
 
 `dnds_summary` and `dnds_contrast` read `--regions-bed` as BED by default: 0-based start, end not included. Use `--regions-coord gff1` with `dnds_contrast` for 1-based inclusive coordinates.
 
-## 6. McDonald-Kreitman test (disabled in v0.5.0)
+## 6. McDonald-Kreitman test (disabled since v0.5.0)
 
-> **Disabled in v0.5.0** (project maintainer, 2026-12-03, `docs/dev/DECISIONS.md`). A comparison file with `snp_file` or `snp_side` values stops with a message before any work; remove those values or columns to run the rest of the pipeline. Known defects can give wrong counts without a warning (`docs/dev/channels/mcdonald-kreitman.md`, messages 13-19). The method below is kept for its continued development and is not available to users in this release.
+> **Disabled since v0.5.0** (project maintainer, 2026-12-03, `docs/dev/DECISIONS.md`). A comparison file with `snp_file` or `snp_side` values stops with a message before any work; remove those values or columns to run the rest of the pipeline. Known defects can give wrong counts without a warning (`docs/dev/channels/mcdonald-kreitman.md`, messages 13-19). The method below is kept for its continued development and is not available to users in this release.
 
 To ask whether selection shapes a gene's polymorphism as well as its divergence, add a within-species SNP set. It must use the coordinates of one of the two genomes in the comparison: the genome FASTA and GFF3 for that side, already in the comparison file, are used to place each SNP in its codon.
 
