@@ -33,8 +33,8 @@ dndsr doctor
 The image is tested with Docker on Linux amd64, run directly, in continuous integration. The installer's Docker mode below has not been tested, nor has Docker on macOS or Windows. The image is `linux/amd64`, so Apple-silicon Macs would run it under emulation, which can be slow on large genomes.
 
 ```
-docker pull scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4
-tools/dndsr-install install --engine docker --image scrumpis/dndsr@sha256:c8af236143a710cb01bfc6f795d03f718af6c78af553dc73fd13b893445682b4 --docker-platform linux/amd64
+docker pull scrumpis/dndsr@sha256:4b504a265c2f31a94a79f9befa20199c52fc2c3205b8a367c1041c9d4da318d4
+tools/dndsr-install install --engine docker --image scrumpis/dndsr@sha256:4b504a265c2f31a94a79f9befa20199c52fc2c3205b8a367c1041c9d4da318d4 --docker-platform linux/amd64
 ```
 
 ## Conda or micromamba

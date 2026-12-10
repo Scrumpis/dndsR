@@ -28,12 +28,16 @@ Full list of changes: [NEWS.md](../../NEWS.md). dndsR 0.5.1 is the first release
 - **The McDonald-Kreitman test** (`snp_file` and `snp_side` columns of a comparison file) is disabled in this release: known defects can give wrong counts without a warning. A comparison file with values in those columns stops with a message before any work; without them, nothing changes. The implementation, contributed and maintained by a collaborator, stays in the package for a later release. [Status](../mcdonald-kreitman.md).
 - `dnds_state_contrast --level gene` stays disabled, as in v0.4.0.
 
+## Known issue
+
+- Two steps writing into the same output folder at the same moment (for example `term_enrichment`'s parallel query and subject jobs) can, rarely, stop with "... is part of an output that is being written, or whose writing was interrupted" although nothing is wrong. It fails safe: no file is accepted wrongly and no result changes. Run the step again. Other open issues: [known issues](../validation/known-issues.md).
+
 ## Verification
 
-- Package tests, `R CMD check`, tutorial, safeguards and skill checks, in the pinned image: `tools/dev/check.sh --rcmd-check --regression` gave 350 tests, 0 failed, 0 skipped, and the fixture regression byte-identical. On the final analysis code (`45b1f93`, identical in 0.5.1), `check.sh` gave 355 tests, 0 failed, 0 errors, 0 skipped, and the package tests passed under a 4-CPU, 16 GB limit like CI's. GitHub CI passed every workflow: `R-CMD-check` on Ubuntu (release, devel, oldrel-1), macOS and Windows; `container` (Docker and Apptainer image tests, tutorials, package tests in the image, fixture regression, documented installer); `regression`; `install`; `skill`. On the 0.5.1 release commit: TBD.
+- Package tests, `R CMD check`, tutorial, safeguards and skill checks, in the pinned image: `tools/dev/check.sh --rcmd-check --regression` gave 350 tests, 0 failed, 0 skipped, and the fixture regression byte-identical. On the final analysis code (`45b1f93`, identical in 0.5.1), `check.sh` gave 355 tests, 0 failed, 0 errors, 0 skipped, and the package tests passed under a 4-CPU, 16 GB limit like CI's. GitHub CI passed every workflow: `R-CMD-check` on Ubuntu (release, devel, oldrel-1), macOS and Windows; `container` (Docker and Apptainer image tests, tutorials, package tests in the image, fixture regression, documented installer); `regression`; `install`; `skill`. On the 0.5.1 release commit (`61cbd1f`, the merge into `main`), every workflow passed; one R-devel run hit the intermittent refusal under "Known issue" and passed when rerun.
 - The dependency lock is enforced: builds with a deliberately altered R or conda lock fail.
 - Whole genomes against v0.4.0 (the public *A. thaliana*–*A. lyrata* pair and two unpublished pairs), with the candidate code in v0.4.0's image and in the new pinned image: every CDS, dN/dS table and annotated table is byte-identical to v0.4.0. The only difference is the intended one: a QC table names 84 chloroplast transcripts by their GFF ID. [Details](RELEASE-READINESS.md).
-- The release image, pulled by its digest: TBD.
+- The release image, pulled by its digest and built by the publish workflow from `61cbd1f` after the same container checks: from a clean home folder, the getting-started tutorial with Singularity and with Apptainer, every runnable block of the phylogenetic and lineage tutorials with no tool paths, the image alone, the R tutorials, a source archive without Git, and the packaged skill all passed. Its dependencies are those of the v0.5.0 build, apart from dndsR's version and an Ubuntu security update (libexpat1).
 - The fixture regression runs in CI on every change to the code, byte for byte against a baseline. [Testing strategy](TESTING.md).
 
 ## Install
@@ -43,7 +47,7 @@ On Linux with Singularity or Apptainer; other routes are in [INSTALL.md](../../I
 ```
 git clone --branch v0.5.1 https://github.com/Scrumpis/dndsR
 cd dndsR
-singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:<published digest>
+singularity pull dndsr.sif docker://scrumpis/dndsr@sha256:4b504a265c2f31a94a79f9befa20199c52fc2c3205b8a367c1041c9d4da318d4
 tools/dndsr-install install --engine singularity --sif dndsr.sif
 ```
 

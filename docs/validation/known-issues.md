@@ -23,11 +23,11 @@ Interpretation limits and the estimator's bias are covered in [interpretation](.
 
 | Issue | Status |
 |---|---|
-| v0.2.0 to v0.4.0 can alter gene IDs that look like numbers or dates (fixed in development code; not yet released) | Check old tables: [advisory](../advisories/gene-id-integrity.md) |
-| v0.2.0 to v0.4.0: `extract_cds` silently uses one genome for two with the same file name; number-like names (`001`) are rewritten; GFF IDs differing only by a type prefix are merged (all fixed in development code) | `docs/advisories/gene-id-integrity.md` |
+| v0.2.0 to v0.4.0 can alter gene IDs that look like numbers or dates (fixed in v0.5.1) | Check old tables: [advisory](../advisories/gene-id-integrity.md) |
+| v0.2.0 to v0.4.0: `extract_cds` silently uses one genome for two with the same file name; number-like names (`001`) are rewritten; GFF IDs differing only by a type prefix are merged (all fixed in v0.5.1) | `docs/advisories/gene-id-integrity.md` |
 | Percent-encoded GFF IDs (`a%2Cb`) are decoded by extraction but not by annotation | Open. Check unmatched-gene messages |
 | `NA` written as a contig, comparison or orthogroup name is read as missing | Open. Use another name |
-| The published image, `v0.2.0`, predates this code. It works with the current code on the tested example. A new image is needed for each release | Needs maintainer approval to publish |
+| Two steps writing into the same output folder at the same moment (for example `term_enrichment`'s parallel query and subject jobs) can, rarely, stop with "... is part of an output that is being written, or whose writing was interrupted" although nothing is wrong. It fails safe: no file is accepted wrongly and no result changes | Open. Run the step again |
 | What was run on which route is in [installation](installation.md) | See there |
 | A `git pull` in the clone reinstalls dndsR automatically on the next run, so the analysis version can change silently. Provenance records the version | Open; pin a tag for production analyses |
 | `--threads` gives `append_annotations` no speedup, and `extract_cds` and the enrichment commands use at most 2 workers per comparison. See [thread scaling](performance.md) | Open |

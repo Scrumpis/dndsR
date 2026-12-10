@@ -97,7 +97,7 @@ fi
 
 # 4. Interim release wording
 stale='until the v[0-9]+\.[0-9]+\.[0-9]+ image|digest (is )?added here|is published and its digest|images? built from this version|Status:[^.]*development code|Draft until|not yet (published|released|tagged)|tag.s documents name|\b(TODO|TBD|FIXME)\b'
-hits=$(grep -rnE -i "$stale" "${docs[@]}" docs/*.md docs/advisories 2>/dev/null)
+hits=$(grep -rnE -i "$stale" "${docs[@]}" docs/*.md docs/advisories docs/validation 2>/dev/null)
 [ -z "$hits" ] && ok "no interim release wording" || fail "interim release wording: $(printf '%s' "$hits" | cut -c1-160 | head -10 | tr '\n' ' ')"
 
 if [ "$failures" -gt 0 ]; then

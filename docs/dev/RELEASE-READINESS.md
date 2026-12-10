@@ -16,7 +16,10 @@
 | Every distribution route from a clean `HOME` (TESTING.md, "Release validation") | Pass, Slurm 22437136, 22437714, 22437138: tutorial with Singularity and Apptainer; both phylogenetic tutorials with tools from the image; the image alone; R tutorials; source archive without Git; conda, including the phylogenetic and lineage examples; the packaged skill |
 | GitHub CI on the release candidate | Pass on `9844a6c`: all five workflows (R-CMD-check on Ubuntu devel, release and oldrel-1, macOS and Windows; install, conda; regression fixture; container build-and-test, 355 tests, 0 failed; skill validate). `9a30e28` (publish stops on unexpected dependency differences, from an independent review) changes only `publish.yaml` and release documents; its CI runs on push |
 | `dockerhub-release` environment allows deployments from `main` | Maintainer, GitHub settings (`GITHUB-SETUP.md`) |
-| Release PR; dry run; publish; digest PR with the image's results; release check on `main`; tag; release; version DOI | Maintainer gates, in order (`RELEASE.md`) |
+| Release PR | Merged, PR #13, `61cbd1f`; all five workflows passed on `main` (one R-devel run hit the intermittent refusal now listed as a known issue, and passed on rerun) |
+| Dry run; publish | Passed, runs 47755426917 and 47875582762: `scrumpis/dndsr:v0.5.1` = `sha256:4b504a265c2f31a94a79f9befa20199c52fc2c3205b8a367c1041c9d4da318d4`, revision `61cbd1f`, confirmed on Docker Hub |
+| Digest PR with the image's results | Prepared on `dev` (`dbffc38` and the records commit). Published image validated on every route, Slurm 22502795, 22504811; `release-check.sh --require-image` passes at HEAD |
+| Release check on `main`; tag; release; version DOI | Maintainer gates, in order (`RELEASE.md`) |
 | Dependency manifest of the v0.5.1 image against v0.5.0's | CI's build of `9844a6c` (same inputs): only dndsR's version differs, no other difference. The dry run repeats it on the build that is published; a real publish stops on any unexpected difference |
 
 ### Distribution audit, for every release

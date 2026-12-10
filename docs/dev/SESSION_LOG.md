@@ -2,6 +2,12 @@
 
 Summaries only. Full transcripts are local: see `RUNBOOK.md`. Newest first.
 
+## 2026-12-07 (release): v0.5.1 image published; digest pull request prepared
+
+- **Merged and published (maintainer):** PR #13 as `61cbd1f`. CI on `main` passed, except one R-devel run (non-blocking job) failing the continuous-writer test of `test-output-guarantees.R`: a fourth window of the 2026-12-05 race, which refused a valid input; it passed on rerun. The maintainer chose to release as is. Publish dry run (after one run refused the version `v0.5.1` as not X.Y.Z, as designed), then the real publish: `sha256:4b504a265c2f31a94a79f9befa20199c52fc2c3205b8a367c1041c9d4da318d4`, revision `61cbd1f`.
+- **Done:** `dbffc38`: the digest in README, INSTALL, getting-started, skill and release notes; `docs/validation/known-issues.md` still had "not yet released" and "the published image, v0.2.0" (missed by the audit because the release check did not scan `docs/validation/`; now it does); the race as a known issue in the release notes, known issues and the skill's gaps. Records commit: release-notes CI and image validation, verification row, readiness, STATUS.
+- **Verified:** the published image pulled by digest (labels v0.5.1, `61cbd1f`), every route from a clean `HOME` (Slurm 22502795; the source-archive route 22504811 after two errors in my adapted script); manifest against v0.5.0: dndsR's version and libexpat1 (an Ubuntu security update) only; `release-check.sh --require-image` passes at HEAD.
+
 ## 2026-12-06 (release): v0.5.1 prepared; release procedure revised
 
 - **Audit (maintainer's request):** the v0.5.0 tag's README, INSTALL, getting-started tutorial and skill name the v0.4.0 image, so a tag clone, the source archive (and a Zenodo copy) and the workflow's skill tarball lose HyPhy, PAML and KaKs_Calculator. `main` (`20c9e09`) still had development-stage statements: the phylogenetic tutorial's `--hyphy "$HOME/.dndsr/hyphy/bin/hyphy"` (an error for a user who skipped the micromamba step, as the text allowed), lineage commands as "development code", a command reference saying `calculate_dnds` runs the disabled MK test, the tag-and-digest note in `gaps.md`, Apptainer "untested", and `scrumpis/dndsr:v0.2.0` in the installer's help. The image's `/opt/dndsR` holds a copy of the whole repository, documents included. Verified the image itself is complete: a tag clone with the published image ran the phylogenetic and lineage tutorials and `--dnds-method YN` with no tool paths (Slurm 22435586).
